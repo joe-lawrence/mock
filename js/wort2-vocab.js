@@ -1,65 +1,16 @@
 /**
  * WortMatch vocab corpus + pack/compound enrichment.
- * Edit here instead of wort2.html.
+ * Dictionary facts (gloss / plural / examples) live in wort2-dict.js.
  */
-import { LEXICON, productivePluralSpec } from '../engine/nouns/index.js';
 import {
-  AUTHORED_PLURALS,
-  AUTHORED_PLURAL_SKIP,
-} from './wort2-authored-plurals.js';
+  buildWort2Dictionary,
+  pluralEndingTrait,
+  pluralHasUmlaut,
+  pluralNote,
+  resolvePluralForLemma,
+} from './wort2-dict.js';
 
-/** Map lexicon plural.ending → sort trait (n merges into +en). */
-export function pluralEndingTrait(ending) {
-  if (ending === 'n' || ending === 'en') return '+en';
-  if (ending === 'e') return '+e';
-  if (ending === 'er') return '+er';
-  if (ending === 's') return '+s';
-  if (ending === '—' || ending === '-') return '—';
-  return null;
-}
-
-/**
- * Resolve plural for a gender lemma: engine lexicon → authored TSV → productive rule.
- * @returns {{ form: string, stem: string, ending: string, source: string } | null}
- */
-export function resolvePluralForLemma(lemma) {
-  const word = String(lemma || '').trim();
-  if (!word) return null;
-  if (AUTHORED_PLURAL_SKIP.has(word)) return null;
-
-  const lex = LEXICON[word];
-  if (lex?.plural?.form) {
-    return {
-      form: lex.plural.form,
-      stem: lex.plural.stem || word,
-      ending: lex.plural.ending,
-      source: 'lexicon',
-    };
-  }
-  // Explicit mass / no-count in the engine lexicon.
-  if (lex && lex.plural === null) return null;
-
-  const authored = AUTHORED_PLURALS[word];
-  if (authored?.form) {
-    return {
-      form: authored.form,
-      stem: authored.stem || word,
-      ending: authored.ending,
-      source: 'authored',
-    };
-  }
-
-  const prod = productivePluralSpec(word);
-  if (prod?.form) {
-    return {
-      form: prod.form,
-      stem: prod.stem || word,
-      ending: prod.ending,
-      source: 'productive',
-    };
-  }
-  return null;
-}
+export { pluralEndingTrait, resolvePluralForLemma };
 
 function lemmaSlug(lemma) {
   return String(lemma)
@@ -69,28 +20,6 @@ function lemmaSlug(lemma) {
     .replace(/ü/g, 'ue')
     .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9]+/g, '-');
-}
-
-function pluralHasUmlaut(lemma, plural) {
-  const countUmlauts = (s) => (String(s || '').match(/[äöüÄÖÜ]/g) || []).length;
-  return countUmlauts(plural?.stem) > countUmlauts(lemma);
-}
-
-/**
- * Optional grammar note for Plurals cards.
- * Skip generic “ends in -e / no ending” lines — the ending column + citation
- * already show that. Keep only notes that teach something extra.
- */
-function pluralNote(lemma, plural) {
-  const trait = pluralEndingTrait(plural?.ending);
-  if (trait === '+en' && String(lemma).endsWith('in')) {
-    return 'Feminine -in doubles n → -innen';
-  }
-  // Zero ending but vowel change — “—” alone looks like “unchanged”.
-  if (trait === '—' && pluralHasUmlaut(lemma, plural)) {
-    return 'Plural takes umlaut (no ending)';
-  }
-  return '';
 }
 
 export const VOCAB_CORE = [
@@ -799,7 +728,11 @@ export const COMPOUND_BREAKDOWNS = {
 
 /**
  * Mutates a fresh vocab array: assigns packs, compounds, buildsCompounds.
- * @returns {{ VOCAB_DATA: object[], LEVEL_DEFINITIONS: { nouns: object[], case: object[], plurals: object[] } }}
+ * @returns {{
+ *   VOCAB_DATA: object[],
+ *   LEVEL_DEFINITIONS: { nouns: object[], case: object[], plurals: object[] },
+ *   DICTIONARY: { entries: object[], byLemma: Map<string, object>, byId: Map<string, object> },
+ * }}
  */
 export function buildWort2Vocab() {
   const VOCAB_DATA = VOCAB_CORE.map((w) => ({ ...w }));
@@ -982,16 +915,59 @@ export function buildWort2Vocab() {
     }
   });
 
-  // Attach resolved plurals onto gender nouns for dictionary display.
+  // —— Central dictionary index (lemma → gloss / plural / examples) ——
+  const dictSeeds = [];
+  const seenDictLemmas = new Set();
+  for (const w of VOCAB_DATA) {
+    if (!w.word || seenDictLemmas.has(w.word)) continue;
+    // Prefer noun gender rows for article; still index case lemmas.
+    if (w.domain === 'nouns' && w.rootOnly) continue;
+    seenDictLemmas.add(w.word);
+    dictSeeds.push({
+      lemma: w.word,
+      pos: w.pos || (w.domain === 'case' ? null : 'noun'),
+      article: ['der', 'die', 'das'].includes(w.trait) ? w.trait : null,
+      glossEn: w.meaning || '',
+      note: w.note || '',
+      vocabId: w.id,
+      compound: w.compound
+        ? {
+            prefix: w.compound.prefix,
+            rootWord: w.compound.rootWord,
+            rootId: w.compound.rootId,
+          }
+        : null,
+    });
+  }
+  // Fill pos for case items from trait-less rows.
+  dictSeeds.forEach((s) => {
+    if (!s.pos) {
+      const src = VOCAB_DATA.find((w) => w.word === s.lemma);
+      s.pos = src?.pos || 'noun';
+    }
+  });
+  const DICTIONARY = buildWort2Dictionary(dictSeeds);
+
+  // Attach resolved plurals onto gender nouns for dictionary display / Plurals.
   VOCAB_DATA.forEach((w) => {
     if (w.domain !== 'nouns' || w.pos !== 'noun') return;
-    const plural = resolvePluralForLemma(w.word);
+    const entry = DICTIONARY.byLemma.get(w.word);
+    const plural = entry?.grammar?.plural
+      ? {
+          form: entry.grammar.plural.form,
+          stem: entry.grammar.plural.stem,
+          ending: entry.grammar.plural.ending,
+          umlaut: entry.grammar.plural.umlaut,
+          source: entry.grammar.pluralSource,
+        }
+      : resolvePluralForLemma(w.word);
     if (!plural) return;
     w.pluralForm = plural.form;
     w.pluralEnding = plural.ending;
     w.pluralStem = plural.stem;
     w.pluralTrait = pluralEndingTrait(plural.ending);
-    w.hasUmlaut = pluralHasUmlaut(w.word, plural);
+    w.hasUmlaut = !!plural.umlaut || pluralHasUmlaut(w.word, plural);
+    w.dictId = entry?.id || null;
   });
 
   // —— Plurals domain: one item per gender sortable with a resolved plural ——
@@ -1004,7 +980,16 @@ export function buildWort2Vocab() {
 
   for (const w of genderSortables) {
     if (seenPluralLemmas.has(w.word)) continue;
-    const plural = resolvePluralForLemma(w.word);
+    const entry = DICTIONARY.byLemma.get(w.word);
+    const plural = entry?.grammar?.plural
+      ? {
+          form: entry.grammar.plural.form,
+          stem: entry.grammar.plural.stem,
+          ending: entry.grammar.plural.ending,
+          umlaut: entry.grammar.plural.umlaut,
+          source: entry.grammar.pluralSource,
+        }
+      : resolvePluralForLemma(w.word);
     if (!plural) continue;
     const trait = pluralEndingTrait(plural.ending);
     if (!trait || !pluralPools[trait]) continue;
@@ -1015,7 +1000,7 @@ export function buildWort2Vocab() {
       pos: 'noun',
       word: w.word,
       trait,
-      meaning: w.meaning || w.word,
+      meaning: w.meaning || entry?.gloss?.en || w.word,
       note: pluralNote(w.word, plural),
       initialScore: 0,
       pluralForm: plural.form,
@@ -1024,7 +1009,8 @@ export function buildWort2Vocab() {
       genderArticle: ['der', 'die', 'das'].includes(w.trait) ? w.trait : null,
       genderSourceId: w.id,
       pluralSource: plural.source,
-      hasUmlaut: pluralHasUmlaut(w.word, plural),
+      hasUmlaut: !!plural.umlaut,
+      dictId: entry?.id || null,
     });
   }
 
@@ -1062,5 +1048,5 @@ export function buildWort2Vocab() {
     VOCAB_DATA.push(...pluralPools[t]);
   }
 
-  return { VOCAB_DATA, LEVEL_DEFINITIONS };
+  return { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY };
 }

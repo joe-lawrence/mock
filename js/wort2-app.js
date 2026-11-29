@@ -6,17 +6,15 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-drop-plnotes';
-    import {
-      getExampleSentence
-    } from './wort2-definitions.js?v=wort2-content-5';
-    import { buildDictionaryCard } from './wort2-dictionary.js?v=dict1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-dict1';
+    import { getExampleSentence } from './wort2-dict.js?v=wort2-dict1';
+    import { buildDictionaryCard } from './wort2-citation.js?v=cite1';
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
     } from './karaoke-flow.js?v=20261127-karaoke';
     import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261127-karaoke';
-    const { VOCAB_DATA, LEVEL_DEFINITIONS } = buildWort2Vocab();
+    const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
 const __wortBootLine = document.getElementById('intro-build-line');
@@ -193,6 +191,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let bankQuery = '';
     let bankOpenId = null;        // expanded row in word bank
     let bankRenderLimit = 40;     // paginate — full list freezes iPhone Safari
+    /** 'full' = Word Bank drawer; 'pack' = lean pack score preview from home long-press. */
+    let bankViewMode = 'full';
     const BANK_PAGE_SIZE = 40;
     /** One-shot Bank → practice: force these into the next generateRound(). */
     let practiceFocus = null;     // { focusId, relatedIds: string[] } | null
@@ -444,6 +444,26 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (score >= 6) return 'mastered';
       if (score >= 3) return 'learned';
       return 'learning';
+    }
+
+    const TIER_LABEL = {
+      learning: 'Learning',
+      learned: 'Learned',
+      mastered: 'Mastered',
+    };
+
+    /** Score pill for the dictionary popup header (tier color + numeric score). */
+    function fillDictScorePill(el, wordObj) {
+      if (!el || !wordObj) return;
+      const score = appState.scores[wordObj.id] ?? 0;
+      const tier = getTier(score);
+      const label = TIER_LABEL[tier];
+      el.className = `bank-tier-pill bank-tier-${tier} wm-dict-score-pill`;
+      el.title = `${label} · ${score}/${MAX_SCORE}`;
+      el.setAttribute('aria-label', `${label}, score ${score} of ${MAX_SCORE}`);
+      el.removeAttribute('aria-hidden');
+      el.textContent = String(score);
+      el.classList.remove('hidden');
     }
 
     function isCompoundUnlocked(wordObj) {
@@ -1713,6 +1733,82 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let highlightedSide = null; // null | 'left' | 'right'
     let highlightedWordId = null; // word id currently highlighted during Answer Mode TTS
     let highlightedRootEl = null; // DOM node currently inverted for TTS readout
+    /** Pointers still down — long-press open must wait for release before text select. */
+    const activePointers = new Set();
+    let dictSelectUnlockCleanup = null;
+    let dictSelectLocked = false;
+
+    window.addEventListener('pointerdown', (e) => {
+      activePointers.add(e.pointerId);
+    }, true);
+    window.addEventListener('pointerup', (e) => {
+      activePointers.delete(e.pointerId);
+    }, true);
+    window.addEventListener('pointercancel', (e) => {
+      activePointers.delete(e.pointerId);
+    }, true);
+
+    function clearWindowSelection() {
+      try {
+        const sel = window.getSelection?.();
+        if (sel && sel.rangeCount) sel.removeAllRanges();
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function cleanupDictSelectArm() {
+      if (dictSelectUnlockCleanup) {
+        dictSelectUnlockCleanup();
+        dictSelectUnlockCleanup = null;
+      }
+      dictSelectLocked = false;
+    }
+
+    /**
+     * Long-press opens the card under a still-held finger; iOS then selects
+     * the newly selectable text. Keep selection off until that gesture ends
+     * so only a *new* press can select/copy.
+     */
+    function deferDictTextSelectUntilIdle() {
+      cleanupDictSelectArm();
+      dictSelectLocked = true;
+      elTransCard.classList.remove('wm-selectable');
+      clearWindowSelection();
+
+      const onSelChange = () => {
+        if (dictSelectLocked) clearWindowSelection();
+      };
+
+      const unlock = () => {
+        if (!dictSelectLocked) return;
+        if (activePointers.size > 0) return;
+        cleanupDictSelectArm();
+        requestAnimationFrame(() => {
+          clearWindowSelection();
+          if (!elTransPopover.classList.contains('hidden')) {
+            elTransCard.classList.add('wm-selectable');
+          }
+        });
+      };
+
+      const onPointerIdle = () => unlock();
+      document.addEventListener('selectionchange', onSelChange);
+      window.addEventListener('pointerup', onPointerIdle, true);
+      window.addEventListener('pointercancel', onPointerIdle, true);
+      const safety = setTimeout(unlock, 1200);
+
+      dictSelectUnlockCleanup = () => {
+        document.removeEventListener('selectionchange', onSelChange);
+        window.removeEventListener('pointerup', onPointerIdle, true);
+        window.removeEventListener('pointercancel', onPointerIdle, true);
+        clearTimeout(safety);
+        dictSelectLocked = false;
+      };
+
+      // Tap-to-open path: finger already up → unlock on the next turn.
+      queueMicrotask(unlock);
+    }
 
     const BUILDS_EXAMPLE_LIMIT = 3;
 
@@ -1884,6 +1980,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const st = TRAIT_STYLES[wordObj.trait];
       const pillEl = document.getElementById('trans-pill');
       const headerLineEl = document.getElementById('trans-header-line');
+      const scorePillEl = document.getElementById('trans-score-pill');
       const defEl = document.getElementById('trans-definition');
       const noteEl = document.getElementById('trans-note');
       const compEl = document.getElementById('trans-compound');
@@ -1900,10 +1997,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const card = buildDictionaryCard(wordObj, { full, revealAnswer });
       const definitionText = card.gloss || dictionaryDefinition(wordObj);
       // Examples carry articles / case / plural forms — answer mode only.
-      const example = revealAnswer ? getExampleSentence(wordObj) : null;
+      const example = revealAnswer ? getExampleSentence(wordObj, DICTIONARY) : null;
 
       headerLineEl.textContent = card.citation;
       defEl.textContent = definitionText;
+      fillDictScorePill(scorePillEl, wordObj);
 
       if (bulletsEl) {
         if (card.bullets?.length) {
@@ -1973,6 +2071,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       // Divider before Builds only when example (or prior block) is above it.
       hrBuilds?.classList.toggle('hidden', !compoundHint);
+
+      // Don't let the opening long-press also select dictionary text (iOS).
+      deferDictTextSelectUntilIdle();
 
       elTransPopover.classList.remove('hidden');
       requestAnimationFrame(() => {
@@ -2138,12 +2239,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         transHideTimer = null;
       }
       clearDictKaraoke();
+      cleanupDictSelectArm();
+      clearWindowSelection();
       const cb = transDismissCallback;
       transDismissCallback = null;
       elTransCard.classList.remove('scale-100', 'opacity-100');
       elTransCard.classList.add('scale-95', 'opacity-0');
       setTimeout(() => {
         elTransPopover.classList.add('hidden');
+        // Ready for next open; selection re-armed only after that gesture settles.
+        elTransCard.classList.add('wm-selectable');
         if (cb) cb();
       }, 180);
     }
@@ -3266,19 +3371,42 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }).join('');
 
       packGrid.querySelectorAll('[data-pack-id]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.packId);
+        const id = Number(btn.dataset.packId);
+        btn.style.touchAction = 'manipulation';
+        btn.title = 'Tap to toggle · long-press for words & scores';
+        let suppressClick = false;
+
+        const togglePack = () => {
           const nextSet = getSelectedPackSet(domain);
           if (nextSet.has(id)) {
-            if (nextSet.size > 1) {
-              nextSet.delete(id);
-            }
+            if (nextSet.size > 1) nextSet.delete(id);
           } else {
             nextSet.add(id);
           }
           appState.selectedPacks[domain] = [...nextSet].sort((a, b) => a - b);
           saveState();
           updateHeaderAndLegend();
+        };
+
+        bindShortLongPress(btn, {
+          onShort: () => {
+            suppressClick = true;
+            togglePack();
+          },
+          onLong: () => {
+            suppressClick = true;
+            // Inspect pack contents without also toggling selection.
+            openWordBank({ packId: id });
+          }
+        });
+
+        // Swallow the click that follows pointer short/long so we don't double-toggle.
+        btn.addEventListener('click', (e) => {
+          if (suppressClick) {
+            suppressClick = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }
         });
       });
 
@@ -3547,11 +3675,55 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       elBankPackFilter.value = String(bankPackFilter);
     }
 
-    function openWordBank() {
+    function syncBankModalTitle() {
+      const titleEl = document.getElementById('bank-modal-title');
+      if (!titleEl) return;
+      const levels = LEVEL_DEFINITIONS[appState.domain] || [];
+      const lvl = bankPackFilter !== 'all'
+        ? levels.find((l) => String(l.id) === String(bankPackFilter))
+        : null;
+      if (bankViewMode === 'pack' && lvl) {
+        titleEl.textContent = lvl.title;
+      } else {
+        titleEl.textContent = 'Word Bank';
+      }
+    }
+
+    function syncBankChrome() {
+      const pack = bankViewMode === 'pack';
+      document.getElementById('bank-filters-search')?.classList.toggle('hidden', pack);
+      document.getElementById('bank-filters-tier')?.classList.toggle('hidden', pack);
+      document.getElementById('bank-modal-footer')?.classList.toggle('hidden', pack);
+    }
+
+    function closeWordBank() {
+      elBankModal.classList.add('hidden');
+      bankOpenId = null;
+      bankViewMode = 'full';
+      syncBankChrome();
+      syncBankModalTitle();
+    }
+
+    /**
+     * @param {{ packId?: number|string }} [opts]
+     */
+    function openWordBank(opts = {}) {
       bankOpenId = null;
       bankRenderLimit = BANK_PAGE_SIZE;
+      if (opts.packId != null && opts.packId !== '') {
+        bankViewMode = 'pack';
+        bankPackFilter = String(opts.packId);
+        bankFilter = 'all';
+        bankTraitFilter = 'all';
+        bankQuery = '';
+        bankSort = 'score-asc';
+      } else {
+        bankViewMode = 'full';
+      }
       syncBankPackOptions();
       syncBankTraitFilterButtons();
+      syncBankModalTitle();
+      syncBankChrome();
       if (elBankSearch) elBankSearch.value = bankQuery;
       if (elBankSort) elBankSort.value = bankSort;
       document.querySelectorAll('#bank-tier-filters [data-bank-filter]').forEach(b => {
@@ -3561,25 +3733,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       renderWordBank();
       elBankModal.classList.remove('hidden');
       // Don't autofocus search on iOS — opens keyboard and can steal the first tap.
-      if (!isIOSAudioDevice()) {
+      if (bankViewMode === 'full' && !isIOSAudioDevice()) {
         requestAnimationFrame(() => elBankSearch?.focus());
       }
     }
 
-    document.getElementById('btn-open-bank-intro').addEventListener('click', openWordBank);
-    document.getElementById('btn-open-bank-game').addEventListener('click', openWordBank);
+    document.getElementById('btn-open-bank-intro').addEventListener('click', () => openWordBank());
+    document.getElementById('btn-open-bank-game').addEventListener('click', () => openWordBank());
 
-    document.getElementById('btn-close-bank').addEventListener('click', () => {
-      elBankModal.classList.add('hidden');
-      bankOpenId = null;
-    });
+    document.getElementById('btn-close-bank').addEventListener('click', closeWordBank);
 
     elBankModal.addEventListener('click', (e) => {
       if (hasTextSelection()) return;
-      if (e.target === elBankModal) {
-        elBankModal.classList.add('hidden');
-        bankOpenId = null;
-      }
+      if (e.target === elBankModal) closeWordBank();
     });
 
     document.querySelectorAll('#bank-tier-filters [data-bank-filter]').forEach(btn => {
@@ -3610,6 +3776,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       bankPackFilter = elBankPackFilter.value;
       bankOpenId = null;
       bankRenderLimit = BANK_PAGE_SIZE;
+      syncBankModalTitle();
       renderWordBank();
     });
 
@@ -3663,11 +3830,18 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const visible = items.slice(0, bankRenderLimit);
       const remaining = Math.max(0, items.length - visible.length);
+      const packPreview = bankViewMode === 'pack';
 
       if (elBankCountLine) {
-        elBankCountLine.textContent = remaining
-          ? `Showing ${visible.length} of ${items.length} matches · tap a row for gloss + example`
-          : `Showing ${items.length} of ${domainItems.length} · tap a row for gloss + example`;
+        if (packPreview) {
+          elBankCountLine.textContent = remaining
+            ? `${visible.length} of ${items.length} · long-press for dictionary`
+            : `${items.length} words · long-press for dictionary`;
+        } else {
+          elBankCountLine.textContent = remaining
+            ? `Showing ${visible.length} of ${items.length} matches · tap a row for gloss + example`
+            : `Showing ${items.length} of ${domainItems.length} · tap a row for gloss + example`;
+        }
       }
 
       if (items.length === 0) {
@@ -3675,6 +3849,44 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           <div class="rounded-xl border border-dashed p-4 text-center text-xs" style="border-color:var(--line);color:var(--muted)">
             No words match these filters.
           </div>`;
+        return;
+      }
+
+      if (packPreview) {
+        elBankList.innerHTML = visible.map((w) => {
+          const score = appState.scores[w.id] ?? 0;
+          const tier = getTier(score);
+          const pct = Math.round((score / MAX_SCORE) * 100);
+          const unlocked = isCompoundUnlocked(w);
+          const lock = unlocked ? '' : '🔒 ';
+          return `
+            <div class="bank-pack-row${unlocked ? '' : ' opacity-70'}"
+                 data-bank-word-id="${escapeBankHtml(w.id)}" role="button" tabindex="0"
+                 title="Long-press for dictionary">
+              <span class="min-w-0 flex-1 truncate text-sm font-semibold" style="color:var(--ink)">${lock}${escapeBankHtml(formatDisplayWord(w))}</span>
+              <div class="bank-pack-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+              <span class="bank-tier-pill bank-tier-${tier} wm-dict-score-pill">${score}</span>
+            </div>
+          `;
+        }).join('') + (remaining
+          ? `<button type="button" id="bank-show-more" class="w-full py-2.5 rounded-xl text-xs font-bold wm-chip">Show ${Math.min(BANK_PAGE_SIZE, remaining)} more (${remaining} left)</button>`
+          : '');
+
+        document.getElementById('bank-show-more')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          bankRenderLimit += BANK_PAGE_SIZE;
+          renderWordBank();
+        });
+
+        elBankList.querySelectorAll('[data-bank-word-id]').forEach((row) => {
+          const wordObj = VOCAB_DATA.find((w) => w.id === row.dataset.bankWordId);
+          if (!wordObj) return;
+          bindShortLongPress(row, {
+            onLong: () => {
+              showTranslationPopup(wordObj, true);
+            }
+          });
+        });
         return;
       }
 
@@ -3688,7 +3900,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const missAt = appState.lastMissAt?.[w.id] || 0;
         const open = bankOpenId === w.id;
         const def = dictionaryDefinition(w);
-        const example = getExampleSentence(w);
+        const example = getExampleSentence(w, DICTIONARY);
         const buildsHint = !w.compound ? formatBuildsHint(w) : '';
 
         const tierBadge = tier === 'mastered'
@@ -3812,7 +4024,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const wordObj = VOCAB_DATA.find(w => w.id === btn.dataset.bankSpeakExample);
-          const example = getExampleSentence(wordObj);
+          const example = getExampleSentence(wordObj, DICTIONARY);
           if (!example?.de) return;
           initAudio();
           void (async () => {

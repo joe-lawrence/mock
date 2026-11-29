@@ -662,10 +662,61 @@
       opacity: 0.95;
     }
 
+    .wm-dict-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .wm-dict-score-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 0.15rem;
+      min-width: 1.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0;
+    }
+    .bank-pack-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .bank-pack-row .bank-pack-bar {
+      width: 3.5rem;
+      height: 0.35rem;
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--surface-2);
+    }
+    .bank-pack-row .bank-pack-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--ink);
+    }
+    .bank-pack-row .wm-dict-score-pill {
+      margin-top: 0;
+    }
     #translation-card {
       background: var(--surface) !important;
       color: var(--ink) !important;
       border-color: var(--line-strong) !important;
+      /* Suppress iOS callout/selection until we re-arm .wm-selectable after open. */
+      -webkit-touch-callout: none;
+    }
+    #translation-card.wm-selectable {
+      -webkit-touch-callout: default;
     }
     #trans-definition { color: var(--ink) !important; }
     #trans-compound { color: var(--amber) !important; }
@@ -1018,7 +1069,7 @@
             <button id="btn-packs-none" type="button" class="wm-chip px-2 py-0.5 text-[10px]">1st</button>
           </div>
         </div>
-        <div id="pack-grid" class="wm-pack-grid grid grid-cols-3 gap-1.5 max-h-[112px] overflow-y-auto thin-scroll p-1 rounded-xl">
+        <div id="pack-grid" class="wm-pack-grid grid grid-cols-3 gap-1.5 max-h-[112px] overflow-y-auto thin-scroll p-1 rounded-xl" title="Tap to toggle · long-press for words">
         </div>
       </div>
 
@@ -1154,11 +1205,14 @@
   <!-- ===================================================================== -->
   <!-- TRANSLATION POPOVER (LONG-PRESS WORD; HOLDS UNTIL TAP TO DISMISS)     -->
   <!-- ===================================================================== -->
-  <div id="translation-popover" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background:rgba(18,21,26,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)">
+  <div id="translation-popover" class="fixed inset-0 z-[60] hidden items-center justify-center p-4" style="background:rgba(18,21,26,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)">
     <div id="translation-card" class="wm-surface wm-selectable rounded-2xl px-4 py-3.5 shadow-2xl border max-w-[340px] w-full text-center transition-all duration-200 scale-95 opacity-0" style="border-color:var(--line-strong)">
-      <div class="wm-anchor-card text-left">
-        <span id="trans-pill" class="wm-anchor-pill wm-badge hidden">der</span>
-        <span id="trans-header-line" class="wm-display wm-anchor-word tracking-tight wm-word-scroll" style="font-size:1.15rem;line-height:1.35">Lehrer</span>
+      <div class="wm-dict-header">
+        <div class="wm-anchor-card text-left min-w-0 flex-1">
+          <span id="trans-pill" class="wm-anchor-pill wm-badge hidden">der</span>
+          <span id="trans-header-line" class="wm-display wm-anchor-word tracking-tight wm-word-scroll" style="font-size:1.15rem;line-height:1.35">Lehrer</span>
+        </div>
+        <span id="trans-score-pill" class="bank-tier-pill wm-dict-score-pill hidden" aria-hidden="true"></span>
       </div>
       <div id="trans-karaoke" class="wm-dict-karaoke hidden" lang="de" aria-live="polite"></div>
       <div id="trans-definition-box" class="mt-2.5 pt-2.5 border-t" style="border-color:var(--line)">
@@ -1200,7 +1254,7 @@
       <!-- Modal Header -->
       <div class="px-4 py-3.5 border-b border-zinc-100 flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <h2 class="text-sm font-extrabold text-zinc-900">Word Bank</h2>
+          <h2 id="bank-modal-title" class="text-sm font-extrabold text-zinc-900">Word Bank</h2>
           <p id="bank-count-line" class="text-[11px] text-zinc-500 mt-0.5">Search, filter, tap a word for gloss + example</p>
         </div>
         <button id="btn-close-bank" type="button" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-600 font-bold text-sm shrink-0">
@@ -1208,8 +1262,8 @@
         </button>
       </div>
 
-      <!-- Search + pack -->
-      <div class="px-4 pt-2.5 pb-2 bg-zinc-50 border-b border-zinc-100 space-y-2">
+      <!-- Search + pack (hidden in pack-preview mode) -->
+      <div id="bank-filters-search" class="px-4 pt-2.5 pb-2 bg-zinc-50 border-b border-zinc-100 space-y-2">
         <div class="relative">
           <input id="bank-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search word or meaning…"
             class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-400"
@@ -1230,8 +1284,8 @@
         </div>
       </div>
 
-      <!-- Tier + trait filters -->
-      <div class="px-4 py-2 bg-zinc-50 border-b border-zinc-100 space-y-1.5">
+      <!-- Tier + trait filters (hidden in pack-preview mode) -->
+      <div id="bank-filters-tier" class="px-4 py-2 bg-zinc-50 border-b border-zinc-100 space-y-1.5">
         <div id="bank-tier-filters" class="flex items-center gap-1.5 text-xs font-semibold flex-wrap">
           <button type="button" data-bank-filter="all" class="bank-filter-btn is-on px-2.5 py-1 rounded-lg">All</button>
           <button type="button" data-bank-filter="learning" class="bank-filter-btn px-2.5 py-1 rounded-lg">Learning</button>
@@ -1248,8 +1302,8 @@
         <!-- Populated dynamically -->
       </div>
 
-      <!-- Modal Footer Actions -->
-      <div class="px-4 py-2.5 border-t border-zinc-100 bg-zinc-50 flex items-center justify-between gap-2">
+      <!-- Modal Footer Actions (hidden in pack-preview mode) -->
+      <div id="bank-modal-footer" class="px-4 py-2.5 border-t border-zinc-100 bg-zinc-50 flex items-center justify-between gap-2">
         <button id="btn-clear-combos" type="button" class="text-xs font-semibold text-zinc-600 hover:text-zinc-900 underline underline-offset-2">
           Clear seen sets
         </button>
@@ -1291,7 +1345,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1127drop-plnotes').catch((err) => {
+    import('./js/wort2-app.js?v=1129packprev').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

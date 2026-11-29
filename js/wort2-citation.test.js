@@ -4,9 +4,9 @@ import {
   buildDictionaryCard,
   formatDictionaryCitation,
   dictionaryRevealFlags,
-} from './wort2-dictionary.js';
+} from './wort2-citation.js';
 
-describe('wort2-dictionary', () => {
+describe('wort2-citation', () => {
   const noun = {
     pos: 'noun',
     domain: 'nouns',

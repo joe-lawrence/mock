@@ -1,6 +1,6 @@
 /**
- * WortMatch example sentences.
- * Dictionary glosses live on each vocab item's `meaning` field.
+ * WortMatch example sentences (raw table).
+ * Prefer wort2-dict.js entries for lookup — examples are merged onto lemma records there.
  */
 export const EXAMPLE_SENTENCES = {
   "Abfahrtstafel": { de: "Ich sehe die Abfahrtstafel.", en: "I see the departure board." },
@@ -530,6 +530,7 @@ export const EXAMPLE_SENTENCES = {
   "Ärztin": { de: "Die Ärztin hilft dem Kind.", en: "The doctor is helping the child." }
 };
 
+/** @deprecated use getExampleSentence from wort2-dict.js when a DICTIONARY is available */
 export function getExampleSentence(wordObj) {
   if (!wordObj) return null;
   return EXAMPLE_SENTENCES[wordObj.word] || null;
