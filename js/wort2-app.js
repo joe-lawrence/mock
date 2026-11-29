@@ -8,7 +8,7 @@ import {
     } from './piper-tts.js?v=wort2-piper-4';
     import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-dict1';
     import { getExampleSentence } from './wort2-dict.js?v=wort2-dict1';
-    import { buildDictionaryCard } from './wort2-citation.js?v=cite1';
+    import { buildDictionaryCard } from './wort2-citation.js?v=cite2';
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
@@ -162,6 +162,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Hard cap so column chips + learning anchors still fit on one screen. */
     const MAX_ROUND_SORTABLES = 6;
 
+    const SORT_MODE_CAPTIONS = {
+      focus: 'Misses come back sooner',
+      sequential: 'Classic balanced rounds',
+      unfinished: 'Finish open packs'
+    };
+    const SORT_MODES = new Set(['focus', 'sequential', 'unfinished']);
+
     let appState = {
       domain: 'nouns',          // 'nouns' | 'case' | 'plurals'
       selectedPacks: {
@@ -169,6 +176,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         case: [1],
         plurals: [1]
       },
+      sortMode: 'sequential',   // 'focus' | 'sequential' | 'unfinished' — Sort policy only
       soundEnabled: true,
       speechEnabled: true,
       streak: 0,
@@ -392,6 +400,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       if (!appState.lastMissAt || typeof appState.lastMissAt !== 'object') {
         appState.lastMissAt = {};
+      }
+      if (!SORT_MODES.has(appState.sortMode)) {
+        appState.sortMode = 'sequential';
       }
 
       ['nouns', 'case', 'plurals'].forEach(dom => {
@@ -1238,6 +1249,49 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return filtered[Math.floor(Math.random() * filtered.length)];
     }
 
+    /** Weighted pick; weightFn returns non-negative weight (0 = still eligible at epsilon). */
+    function pickWeighted(pool, excludeIds = new Set(), weightFn = null) {
+      const filtered = pool.filter(item => item && !excludeIds.has(item.id));
+      if (filtered.length === 0) return null;
+      if (!weightFn) return filtered[Math.floor(Math.random() * filtered.length)];
+      const weights = filtered.map((item) => Math.max(0, Number(weightFn(item)) || 0));
+      const total = weights.reduce((sum, w) => sum + w, 0);
+      if (total <= 0) return filtered[Math.floor(Math.random() * filtered.length)];
+      let r = Math.random() * total;
+      for (let i = 0; i < filtered.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return filtered[i];
+      }
+      return filtered[filtered.length - 1];
+    }
+
+    function getSortModePickWeight(word) {
+      const mode = appState.sortMode;
+      if (mode === 'focus') {
+        const missAt = appState.lastMissAt?.[word.id] || 0;
+        if (!missAt) return 1;
+        // Recent misses dominate (decay over ~2 days).
+        const ageMs = Math.max(0, Date.now() - missAt);
+        const day = 24 * 60 * 60 * 1000;
+        const freshness = Math.max(0.15, 1 - ageMs / (2 * day));
+        return 1 + freshness * 24;
+      }
+      if (mode === 'unfinished') {
+        const stats = getLevelStats(appState.domain, word.level);
+        const incompleteBoost = stats.graduated ? 1 : 1 + (1 - stats.ratio) * 8;
+        const belowLearned = (appState.scores[word.id] ?? 0) < 3 ? 3 : 1;
+        return incompleteBoost * belowLearned;
+      }
+      return 1;
+    }
+
+    function pickForSortMode(pool, excludeIds = new Set()) {
+      if (appState.sortMode === 'sequential') {
+        return pickRandom(pool, excludeIds);
+      }
+      return pickWeighted(pool, excludeIds, getSortModePickWeight);
+    }
+
     function pickRelatedPracticeIds(focusWord) {
       const packSet = getSelectedPackSet(appState.domain);
       const pool = VOCAB_DATA.filter(w =>
@@ -1448,10 +1502,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         // Keep the focus word as a sortable drill target, not an anchor.
         if (focusWord) usedIds.add(focusWord.id);
 
-        const leftAnchor = pickRandom(getAnchorPool(leftTrait), usedIds);
+        const leftAnchor = pickForSortMode(getAnchorPool(leftTrait), usedIds);
         if (leftAnchor) usedIds.add(leftAnchor.id);
 
-        const rightAnchor = pickRandom(getAnchorPool(rightTrait), usedIds);
+        const rightAnchor = pickForSortMode(getAnchorPool(rightTrait), usedIds);
         if (rightAnchor) usedIds.add(rightAnchor.id);
 
         // Focus was reserved — allow it into sortables now.
@@ -1469,7 +1523,23 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           if (traitOk(rel)) pushSortable(sortableWords, usedIds, rel);
         });
 
+        // Focus mode: seed recent misses into the round before normal fill.
+        if (appState.sortMode === 'focus' && !focusWord) {
+          const recentMisses = domainItems
+            .filter((w) => traitOk(w) && appState.lastMissAt?.[w.id] && !usedIds.has(w.id))
+            .sort((a, b) => (appState.lastMissAt[b.id] || 0) - (appState.lastMissAt[a.id] || 0));
+          const missCap = Math.min(3, totalNeeded);
+          for (const miss of recentMisses) {
+            if (sortableWords.length >= missCap) break;
+            // Prefer introduced learning / learned+; allow cold only if needed later.
+            const tier = getTier(appState.scores[miss.id] ?? 0);
+            if (tier === 'learning' && !isIntroduced(miss.id)) continue;
+            pushSortable(sortableWords, usedIds, miss);
+          }
+        }
+
         // Prefer Learned, then Mastered; dip into introduced Learning only if still short.
+        // Focus mode soft-caps fresh learned fillers when misses already seeded.
         const fillOrder = [
           ...Array(totalNeeded).fill('learned'),
           ...Array(totalNeeded).fill('mastered'),
@@ -1477,11 +1547,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         ];
         for (const tier of fillOrder) {
           if (sortableWords.length >= totalNeeded) break;
+          if (
+            appState.sortMode === 'focus' &&
+            tier === 'learned' &&
+            sortableWords.some((w) => appState.lastMissAt?.[w.id]) &&
+            sortableWords.length >= Math.ceil(totalNeeded * 0.5)
+          ) {
+            // Leave room for mastered/learning miss recycling.
+            continue;
+          }
           const targetTrait = pairTraits[Math.floor(Math.random() * 2)];
-          let w = pickRandom(getSortablePool(tier, targetTrait), usedIds);
+          let w = pickForSortMode(getSortablePool(tier, targetTrait), usedIds);
           if (!w) {
             const altTrait = targetTrait === leftTrait ? rightTrait : leftTrait;
-            w = pickRandom(getSortablePool(tier, altTrait), usedIds);
+            w = pickForSortMode(getSortablePool(tier, altTrait), usedIds);
           }
           pushSortable(sortableWords, usedIds, w);
         }
@@ -3337,6 +3416,25 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       sess.peakStreak = Math.max(sess.peakStreak, appState.streak);
 
       autoAdvanceGraduatedPacks(appState.domain);
+
+      // Focus mode: queue the most recent miss (and related) into the next round.
+      if (appState.sortMode === 'focus' && !allRight) {
+        const wrongItems = currentRound.items.filter((item) => item.isCorrect === false);
+        if (wrongItems.length > 0) {
+          const focusTarget = wrongItems[wrongItems.length - 1];
+          const relatedIds = pickRelatedPracticeIds(focusTarget);
+          wrongItems.forEach((item) => {
+            if (item.id !== focusTarget.id && !relatedIds.includes(item.id)) {
+              relatedIds.push(item.id);
+            }
+          });
+          practiceFocus = {
+            focusId: focusTarget.id,
+            relatedIds: relatedIds.slice(0, 3)
+          };
+        }
+      }
+
       saveState();
 
       renderColumnItems(elColLeftItems, 'left');
@@ -3357,78 +3455,66 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const packSet = getSelectedPackSet(domain);
 
       const packGrid = document.getElementById('pack-grid');
-      packGrid.className = levels.length <= 2
-        ? 'wm-pack-grid grid grid-cols-2 gap-1.5 p-1 rounded-xl'
-        : 'wm-pack-grid grid grid-cols-3 gap-1.5 max-h-[112px] overflow-y-auto thin-scroll p-1 rounded-xl';
+      if (packGrid) {
+        packGrid.className = 'wm-pack-list thin-scroll';
+        packGrid.innerHTML = levels.map(lvl => {
+          const stats = getLevelStats(domain, lvl.id);
+          const isSelected = packSet.has(lvl.id);
+          const packPct = Math.round(stats.ratio * 100);
+          const countText = `${stats.learnedOrBetter}/${stats.total}`;
+          return `
+            <button type="button" data-pack-id="${lvl.id}" class="wm-pack-row${isSelected ? ' is-on' : ''}" aria-pressed="${isSelected}">
+              <span class="wm-pack-check" aria-hidden="true">${isSelected ? '✓' : ''}</span>
+              <span class="wm-pack-title">${lvl.title}</span>
+              <span class="wm-pack-count">${countText}</span>
+              <span class="wm-pack-bar" aria-hidden="true"><span style="width:${packPct}%"></span></span>
+            </button>
+          `;
+        }).join('');
 
-      packGrid.innerHTML = levels.map(lvl => {
-        const stats = getLevelStats(domain, lvl.id);
-        const isSelected = packSet.has(lvl.id);
-        const badgeText = stats.graduated ? '✓' : `${stats.learnedOrBetter}/${stats.total}`;
-        const packPct = Math.round(stats.ratio * 100);
+        packGrid.querySelectorAll('[data-pack-id]').forEach(btn => {
+          const id = Number(btn.dataset.packId);
+          btn.style.touchAction = 'manipulation';
+          btn.title = 'Tap to toggle · long-press for words & scores';
+          let suppressClick = false;
 
-        return `
-          <button type="button" data-pack-id="${lvl.id}" class="p-1.5 rounded-xl border text-left transition flex flex-col gap-1 ${
-            isSelected ? 'is-on' : ''
-          }" style="${isSelected
-            ? 'background:var(--signal-soft);border-color:var(--signal);color:var(--signal)'
-            : 'background:var(--surface);border-color:var(--line);color:var(--ink)'}">
-            <div class="w-full flex items-center justify-between gap-1">
-              <span class="text-[11px] font-bold truncate">${lvl.title}</span>
-              <span class="text-[9px] wm-mono px-1 py-0.5 rounded shrink-0" style="${
-                stats.graduated
-                  ? 'background:var(--ok);color:#fff'
-                  : (isSelected ? 'background:var(--surface);color:var(--signal)' : 'background:var(--surface-2);color:var(--muted)')
-              }">${badgeText}</span>
-            </div>
-            <div class="w-full h-1 rounded-full overflow-hidden" style="background:${isSelected ? 'rgba(47,111,237,0.25)' : 'var(--surface-2)'}">
-              <div class="h-full rounded-full transition-all duration-300" style="width:${packPct}%;background:var(--ok)"></div>
-            </div>
-          </button>
-        `;
-      }).join('');
+          const togglePack = () => {
+            const nextSet = getSelectedPackSet(domain);
+            if (nextSet.has(id)) {
+              if (nextSet.size > 1) nextSet.delete(id);
+            } else {
+              nextSet.add(id);
+            }
+            appState.selectedPacks[domain] = [...nextSet].sort((a, b) => a - b);
+            saveState();
+            updateHeaderAndLegend();
+          };
 
-      packGrid.querySelectorAll('[data-pack-id]').forEach(btn => {
-        const id = Number(btn.dataset.packId);
-        btn.style.touchAction = 'manipulation';
-        btn.title = 'Tap to toggle · long-press for words & scores';
-        let suppressClick = false;
+          bindShortLongPress(btn, {
+            onShort: () => {
+              suppressClick = true;
+              togglePack();
+            },
+            onLong: () => {
+              suppressClick = true;
+              openWordBank({ packId: id });
+            }
+          });
 
-        const togglePack = () => {
-          const nextSet = getSelectedPackSet(domain);
-          if (nextSet.has(id)) {
-            if (nextSet.size > 1) nextSet.delete(id);
-          } else {
-            nextSet.add(id);
-          }
-          appState.selectedPacks[domain] = [...nextSet].sort((a, b) => a - b);
-          saveState();
-          updateHeaderAndLegend();
-        };
-
-        bindShortLongPress(btn, {
-          onShort: () => {
-            suppressClick = true;
-            togglePack();
-          },
-          onLong: () => {
-            suppressClick = true;
-            // Inspect pack contents without also toggling selection.
-            openWordBank({ packId: id });
-          }
+          btn.addEventListener('click', (e) => {
+            if (suppressClick) {
+              suppressClick = false;
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          });
         });
+      }
 
-        // Swallow the click that follows pointer short/long so we don't double-toggle.
-        btn.addEventListener('click', (e) => {
-          if (suppressClick) {
-            suppressClick = false;
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        });
-      });
+      const packSummary = document.getElementById('pack-selection-summary');
+      if (packSummary) packSummary.textContent = `${packSet.size}/${levels.length}`;
 
-      document.getElementById('pack-selection-summary').textContent = `${packSet.size}/${levels.length} Packs`;
+      syncSortModeUI();
 
       const activePool = getActiveWorkingPool(domain);
       const lockedCompoundsCount = VOCAB_DATA.filter(
@@ -3453,9 +3539,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const streakText = sessionStats && sessionStats.rounds > 0
         ? `Streak ${appState.streak} · Peak ${sessionStats.peakStreak} · Best ${appState.bestStreak}`
         : `Streak ${appState.streak} · Best ${appState.bestStreak}`;
-      document.getElementById('combo-badge').textContent = streakText;
-      document.getElementById('intro-streak-badge').textContent =
-        `Streak ${appState.streak} · Best ${appState.bestStreak}`;
+      const comboBadge = document.getElementById('combo-badge');
+      if (comboBadge) comboBadge.textContent = streakText;
       document.getElementById('tier-summary-pill').textContent = `${mCount}/${lCount}/${nCount}`;
       document.getElementById('intro-pool-breakdown').textContent = lockedCompoundsCount > 0
         ? `${mCount}M · ${lCount}L · ${nCount} New (${lockedCompoundsCount} compounds gated)`
@@ -3469,21 +3554,44 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       ['nouns', 'case', 'plurals'].forEach(dom => {
         const btn = document.getElementById(`domain-${dom}`);
         if (!btn) return;
-        btn.className = `domain-btn py-2 px-2.5 rounded-xl border text-left transition flex flex-col justify-between${
+        btn.className = `domain-btn py-2.5 px-2 rounded-xl border text-center transition${
           appState.domain === dom ? ' is-on' : ''
         }`;
       });
 
       const sndBtn = document.getElementById('toggle-sound');
-      sndBtn.className = `audio-toggle wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1${
-        appState.soundEnabled ? ' is-on' : ''
-      }`;
-      document.getElementById('sound-icon').textContent = appState.soundEnabled ? '🔊' : '🔇';
+      if (sndBtn) {
+        sndBtn.setAttribute('aria-checked', String(!!appState.soundEnabled));
+        const soundIcon = document.getElementById('sound-icon');
+        if (soundIcon) soundIcon.textContent = appState.soundEnabled ? '🔊' : '🔇';
+      }
 
       const spkBtn = document.getElementById('toggle-speech');
-      spkBtn.className = `audio-toggle wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1${
-        appState.speechEnabled ? ' is-on' : ''
-      }`;
+      if (spkBtn) {
+        spkBtn.setAttribute('aria-checked', String(!!appState.speechEnabled));
+        const speechIcon = document.getElementById('speech-icon');
+        if (speechIcon) speechIcon.textContent = appState.speechEnabled ? '🗣️' : '🔇';
+      }
+    }
+
+    function setWortBrandMenuOpen(open) {
+      const btn = document.getElementById('wort-brand-menu-btn');
+      const panel = document.getElementById('wort-brand-menu-panel');
+      if (!btn || !panel) return;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(!!open));
+    }
+
+    function syncSortModeUI() {
+      const mode = SORT_MODES.has(appState.sortMode) ? appState.sortMode : 'sequential';
+      appState.sortMode = mode;
+      document.querySelectorAll('[data-sort-mode]').forEach((btn) => {
+        const on = btn.dataset.sortMode === mode;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-checked', String(on));
+      });
+      const caption = document.getElementById('sort-mode-caption');
+      if (caption) caption.textContent = SORT_MODE_CAPTIONS[mode] || '';
     }
 
     function applyWortTheme(pref) {
@@ -3499,9 +3607,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (meta) meta.setAttribute('content', dark ? '#12151a' : '#f4f6f8');
       document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
         const on = btn.dataset.themeChoice === pref;
-        btn.setAttribute('aria-pressed', String(on));
-        btn.style.background = on ? 'var(--signal-soft)' : 'transparent';
-        btn.style.color = on ? 'var(--signal)' : 'var(--muted)';
+        btn.setAttribute('aria-checked', String(on));
+        btn.removeAttribute('aria-pressed');
+        btn.style.background = '';
+        btn.style.color = '';
       });
     }
 
@@ -3547,17 +3656,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     });
 
-    document.getElementById('btn-packs-all').addEventListener('click', () => {
-      const levels = LEVEL_DEFINITIONS[appState.domain] || [];
-      appState.selectedPacks[appState.domain] = levels.map(l => l.id);
-      saveState();
-      updateHeaderAndLegend();
-    });
-
-    document.getElementById('btn-packs-none').addEventListener('click', () => {
-      appState.selectedPacks[appState.domain] = [1];
-      saveState();
-      updateHeaderAndLegend();
+    document.querySelectorAll('[data-sort-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.sortMode;
+        if (!SORT_MODES.has(next) || appState.sortMode === next) return;
+        appState.sortMode = next;
+        saveState();
+        syncSortModeUI();
+      });
     });
 
     document.getElementById('btn-back-setup').addEventListener('click', () => {
@@ -3610,14 +3716,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     });
 
-    document.getElementById('toggle-sound').addEventListener('click', () => {
+    document.getElementById('toggle-sound')?.addEventListener('click', () => {
       appState.soundEnabled = !appState.soundEnabled;
       if (appState.soundEnabled) playSound('sort');
       saveState();
       updateHeaderAndLegend();
     });
 
-    document.getElementById('toggle-speech').addEventListener('click', () => {
+    document.getElementById('toggle-speech')?.addEventListener('click', () => {
       appState.speechEnabled = !appState.speechEnabled;
       if (appState.speechEnabled) {
         initAudio();
@@ -3627,6 +3733,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       saveState();
       updateHeaderAndLegend();
+    });
+
+    document.getElementById('wort-brand-menu-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.getElementById('wort-brand-menu-panel');
+      setWortBrandMenuOpen(!!panel?.hidden);
+    });
+
+    document.getElementById('wort-brand-menu-panel')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    document.addEventListener('click', () => setWortBrandMenuOpen(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setWortBrandMenuOpen(false);
     });
 
     // Word Bank Modal

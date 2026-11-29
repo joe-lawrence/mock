@@ -3,8 +3,8 @@
  *
  * Full form examples:
  *   Zeitung, die; -, -en
- *   sehen <V. mit Akk.>
- *   mit <Präp. mit Dat.>
+ *   sehen, V. + Akk.
+ *   mit, Präp. + Dat.
  *
  * Sorting (non-learning): bare lemma only — no gender / case / plural spoilers.
  */
@@ -96,7 +96,7 @@ export function formatDictionaryCitation(wordObj, flags = {}) {
 
   if (pos === 'prep') {
     const cas = caseGov ? caseLong(wordObj.trait) : null;
-    if (cas) return `${lemma} <Präp. mit ${cas}>`;
+    if (cas) return `${lemma}, Präp. + ${cas}`;
     return lemma;
   }
 
@@ -107,40 +107,40 @@ export function formatDictionaryCitation(wordObj, flags = {}) {
     const kind = wordObj.verbKind || (parts ? 'V.' : 'V.');
     if (parts && caseGov) {
       const gov = cas ? `; + ${cas}` : '';
-      return `${lemma} <${kind}; ${parts}${gov}>`;
+      return `${lemma}, ${kind}; ${parts}${gov}`;
     }
-    if (parts) return `${lemma} <${kind}; ${parts}>`;
-    if (cas) return `${lemma} <V. mit ${cas}>`;
+    if (parts) return `${lemma}, ${kind}; ${parts}`;
+    if (cas) return `${lemma}, V. + ${cas}`;
     return lemma;
   }
 
   if (pos === 'verb+prep') {
     const cas = caseGov ? caseLong(wordObj.trait) : null;
-    if (cas) return `${lemma} <V. + Präp. mit ${cas}>`;
+    if (cas) return `${lemma}, V. + Präp. + ${cas}`;
     return lemma;
   }
 
   if (pos === 'adj' || pos === 'adjective') {
     const cmp = wordObj.comparative;
     const sup = wordObj.superlative;
-    if (cmp && sup) return `${lemma} <Adj.; ${cmp}, ${sup}>`;
-    return `${lemma} <Adj.>`;
+    if (cmp && sup) return `${lemma}, Adj.; ${cmp}, ${sup}`;
+    return `${lemma}, Adj.`;
   }
 
   if (pos === 'adv' || pos === 'adverb') {
-    return `${lemma} <Adv.>`;
+    return `${lemma}, Adv.`;
   }
 
   if (pos === 'pronoun') {
     const forms = wordObj.caseForms;
-    if (forms) return `${lemma} <Pers.-Pron.; ${forms}>`;
-    return `${lemma} <Pers.-Pron.>`;
+    if (forms) return `${lemma}, Pers.-Pron.; ${forms}`;
+    return `${lemma}, Pers.-Pron.`;
   }
 
   if (pos === 'article') {
     const forms = wordObj.articleForms || lemma;
     const kind = wordObj.articleKind === 'indef' ? 'unbest. Art.' : 'best. Art.';
-    return `${forms} <${kind}>`;
+    return `${forms}, ${kind}`;
   }
 
   return lemma;
@@ -194,9 +194,9 @@ export function formatDictionaryBullets(wordObj, flags = {}) {
     if (caseGov) {
       const cas = caseLong(wordObj.trait);
       if (cas === 'Dat.') {
-        bullets.push(`Präp. mit Dat.: Preposition requiring the dative.`);
+        bullets.push(`Präp. + Dat.: Preposition requiring the dative.`);
       } else if (cas === 'Akk.') {
-        bullets.push(`Präp. mit Akk.: Preposition requiring the accusative.`);
+        bullets.push(`Präp. + Akk.: Preposition requiring the accusative.`);
       }
     }
     return bullets;
@@ -210,13 +210,13 @@ export function formatDictionaryBullets(wordObj, flags = {}) {
         bullets.push(
           pos === 'verb+prep'
             ? `+ Dat.: Verb + preposition requiring the dative.`
-            : `V. mit Dat.: Verb requiring the dative.`,
+            : `V. + Dat.: Verb requiring the dative.`,
         );
       } else if (cas === 'Akk.') {
         bullets.push(
           pos === 'verb+prep'
             ? `+ Akk.: Verb + preposition requiring the accusative.`
-            : `V. mit Akk.: Verb requiring the accusative.`,
+            : `V. + Akk.: Verb requiring the accusative.`,
         );
       }
     }

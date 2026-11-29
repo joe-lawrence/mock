@@ -371,11 +371,87 @@
       font-weight: 700;
     }
 
-    .wm-howto {
+    .wm-brand-menu {
+      position: relative;
+    }
+    .wm-brand-menu-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      text-align: left;
+      border-radius: 0.75rem;
+    }
+    .wm-brand-menu-btn:focus-visible {
+      outline: 2px solid var(--signal);
+      outline-offset: 2px;
+    }
+    .wm-brand-menu-panel {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 0.35rem);
+      z-index: 40;
+      min-width: 11.5rem;
+      padding: 0.4rem;
+      border-radius: 0.85rem;
       background: var(--surface);
-      border: 1px solid var(--line);
-      color: var(--muted);
+      border: 1px solid var(--line-strong);
       box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .wm-brand-menu-panel[hidden] {
+      display: none !important;
+    }
+    .wm-brand-menu-panel .wm-menu-label {
+      padding: 0.35rem 0.55rem 0.15rem;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .wm-brand-menu-panel .wm-menu-sep {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 0.3rem 0.25rem;
+    }
+    .wm-brand-menu-panel button[role="menuitem"],
+    .wm-brand-menu-panel button[role="menuitemcheckbox"],
+    .wm-brand-menu-panel button[role="menuitemradio"] {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border: 0;
+      border-radius: 0.55rem;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wm-brand-menu-panel button[role="menuitem"]:hover,
+    .wm-brand-menu-panel button[role="menuitemcheckbox"]:hover,
+    .wm-brand-menu-panel button[role="menuitemradio"]:hover {
+      background: var(--surface-2);
+    }
+    .wm-brand-menu-panel .wm-menu-check {
+      width: 0.9rem;
+      flex-shrink: 0;
+      text-align: center;
+      color: var(--signal);
+      font-size: 0.75rem;
+    }
+    .wm-brand-menu-panel button[aria-checked="false"] .wm-menu-check {
+      visibility: hidden;
     }
 
     .wm-section-label {
@@ -411,9 +487,123 @@
     html[data-theme="dark"] .wm-mode-sort { background: linear-gradient(145deg, #5b8fff, #6b8ff7); }
     html[data-theme="dark"] .wm-mode-sprint { background: linear-gradient(145deg, #2ec4a8, #1a5a3d); }
 
-    .wm-pack-grid {
+    .wm-pack-list {
       background: var(--surface-2);
       border: 1px solid var(--line);
+      border-radius: 0.85rem;
+      max-height: 9.5rem;
+      overflow-y: auto;
+      padding: 0.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .wm-pack-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.55rem 0.65rem;
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border-radius: 0.65rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+    }
+    .wm-pack-row.is-on {
+      background: var(--signal-soft);
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+    .wm-pack-row .wm-pack-check {
+      width: 1rem;
+      height: 1rem;
+      border-radius: 0.3rem;
+      border: 1.5px solid var(--line-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      color: transparent;
+      background: var(--surface);
+    }
+    .wm-pack-row.is-on .wm-pack-check {
+      border-color: var(--signal);
+      background: var(--signal);
+      color: #fff;
+    }
+    .wm-pack-row .wm-pack-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wm-pack-row .wm-pack-count {
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .wm-pack-row.is-on .wm-pack-count {
+      color: var(--signal);
+    }
+    .wm-pack-row .wm-pack-bar {
+      grid-column: 2 / 4;
+      height: 0.28rem;
+      border-radius: 999px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .wm-pack-row.is-on .wm-pack-bar {
+      background: rgba(47, 111, 237, 0.22);
+    }
+    .wm-pack-row .wm-pack-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--ok);
+    }
+
+    .wm-mode-scroll {
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.1rem 0.1rem 0.25rem;
+      scrollbar-width: none;
+    }
+    .wm-mode-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .wm-sort-mode-btn {
+      flex: 0 0 auto;
+      padding: 0.55rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .wm-sort-mode-btn.is-on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--on-ink);
+    }
+    .wm-sort-mode-caption {
+      font-size: 0.7rem;
+      line-height: 1.3;
+      color: var(--muted);
+      min-height: 1.1em;
+      padding: 0 0.15rem;
     }
 
     .wm-stepper {
@@ -1060,22 +1250,48 @@
   <!-- ===================================================================== -->
   <section id="intro-screen" class="wm-screen is-active justify-between px-4 py-3 overflow-y-auto thin-scroll">
     <div class="flex items-center justify-between pt-0.5 shrink-0">
-      <div class="flex items-center gap-2">
-        <div class="wm-mark w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs">WM</div>
-        <div>
-          <h1 class="wm-display text-base font-semibold tracking-tight leading-none">WortMatch</h1>
-          <p id="intro-build-line" class="text-[10px] font-medium mt-0.5" style="color:var(--muted)">German grammar sort</p>
+      <div class="wm-brand-menu">
+        <button
+          type="button"
+          id="wort-brand-menu-btn"
+          class="wm-brand-menu-btn"
+          aria-expanded="false"
+          aria-haspopup="true"
+          aria-controls="wort-brand-menu-panel"
+        >
+          <div class="wm-mark w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs">WM</div>
+          <div>
+            <h1 class="wm-display text-base font-semibold tracking-tight leading-none">WortMatch</h1>
+            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5" style="color:var(--muted)">German grammar sort</p>
+          </div>
+        </button>
+        <div id="wort-brand-menu-panel" class="wm-brand-menu-panel" role="menu" hidden>
+          <p class="wm-menu-label">Appearance</p>
+          <button type="button" role="menuitemradio" data-theme-choice="light" aria-checked="false">
+            <span class="wm-menu-check" aria-hidden="true">✓</span>
+            <span>Light</span>
+          </button>
+          <button type="button" role="menuitemradio" data-theme-choice="dark" aria-checked="false">
+            <span class="wm-menu-check" aria-hidden="true">✓</span>
+            <span>Dark</span>
+          </button>
+          <button type="button" role="menuitemradio" data-theme-choice="system" aria-checked="true">
+            <span class="wm-menu-check" aria-hidden="true">✓</span>
+            <span>Auto</span>
+          </button>
+          <hr class="wm-menu-sep" />
+          <p class="wm-menu-label">Audio</p>
+          <button type="button" role="menuitemcheckbox" id="toggle-sound" class="audio-toggle" aria-checked="true">
+            <span class="wm-menu-check" aria-hidden="true">✓</span>
+            <span id="sound-icon" aria-hidden="true">🔊</span>
+            <span>SFX</span>
+          </button>
+          <button type="button" role="menuitemcheckbox" id="toggle-speech" class="audio-toggle" aria-checked="true">
+            <span class="wm-menu-check" aria-hidden="true">✓</span>
+            <span id="speech-icon" aria-hidden="true">🗣️</span>
+            <span>TTS</span>
+          </button>
         </div>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <div class="flex items-center gap-0.5 p-0.5 rounded-full wm-surface" role="group" aria-label="Theme">
-          <button type="button" data-theme-choice="light" class="theme-chip px-2 py-0.5 rounded-full text-[10px] font-bold" aria-pressed="false">Light</button>
-          <button type="button" data-theme-choice="dark" class="theme-chip px-2 py-0.5 rounded-full text-[10px] font-bold" aria-pressed="false">Dark</button>
-          <button type="button" data-theme-choice="system" class="theme-chip px-2 py-0.5 rounded-full text-[10px] font-bold" aria-pressed="true">Auto</button>
-        </div>
-        <span id="intro-streak-badge" class="wm-mono text-[11px] font-semibold wm-chip px-2.5 py-1">
-          Streak 0 · Best 0
-        </span>
       </div>
     </div>
 
@@ -1090,36 +1306,44 @@
     </div>
 
     <div class="wm-surface rounded-2xl p-3.5 my-2 space-y-3 shrink-0">
-      <div class="wm-howto rounded-xl p-2.5">
-        <p class="text-xs leading-snug">
-          Tap a <strong style="color:var(--ink)">column</strong> (or its bottom anchor) to place the word above. Tap a sorted chip to undo.
-        </p>
-      </div>
-
       <div class="space-y-1.5">
         <label class="wm-section-label block">Domain</label>
         <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Grammatical Domain">
-          <button id="domain-nouns" type="button" class="domain-btn py-2 px-2 rounded-xl border text-left transition flex flex-col justify-between">
+          <button id="domain-nouns" type="button" class="domain-btn py-2.5 px-2 rounded-xl border text-center transition">
             <span class="text-xs font-bold">Gender</span>
-            <span class="text-[10px] opacity-75 mt-0.5">der · die · das</span>
           </button>
-          <button id="domain-case" type="button" class="domain-btn py-2 px-2 rounded-xl border text-left transition flex flex-col justify-between">
+          <button id="domain-case" type="button" class="domain-btn py-2.5 px-2 rounded-xl border text-center transition">
             <span class="text-xs font-bold">Case</span>
-            <span class="text-[10px] opacity-75 mt-0.5">Akk · Dat</span>
           </button>
-          <button id="domain-plurals" type="button" class="domain-btn py-2 px-2 rounded-xl border text-left transition flex flex-col justify-between">
+          <button id="domain-plurals" type="button" class="domain-btn py-2.5 px-2 rounded-xl border text-center transition">
             <span class="text-xs font-bold">Plurals</span>
-            <span class="text-[10px] opacity-75 mt-0.5">+en · +e · +er · +s · —</span>
           </button>
         </div>
       </div>
 
       <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <label class="wm-section-label">Packs</label>
+          <span id="pack-selection-summary" class="wm-mono text-[11px] font-semibold" style="color:var(--muted)">1/17</span>
+        </div>
+        <div id="pack-grid" class="wm-pack-list thin-scroll" title="Tap to toggle · long-press for words" role="group" aria-label="Packs"></div>
+      </div>
+
+      <div class="space-y-1.5">
         <label class="wm-section-label block">Mode</label>
+        <div id="sort-mode-scroll" class="wm-mode-scroll" role="radiogroup" aria-label="Sort mode">
+          <button type="button" class="wm-sort-mode-btn" role="radio" data-sort-mode="focus" aria-checked="false">Focus</button>
+          <button type="button" class="wm-sort-mode-btn is-on" role="radio" data-sort-mode="sequential" aria-checked="true">Sequential</button>
+          <button type="button" class="wm-sort-mode-btn" role="radio" data-sort-mode="unfinished" aria-checked="false">Unfinished</button>
+        </div>
+        <p id="sort-mode-caption" class="wm-sort-mode-caption">Classic balanced rounds</p>
+      </div>
+
+      <div class="space-y-1.5 pt-1 border-t" style="border-color:var(--line)">
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-start-game" type="button" class="wm-mode-card wm-mode-sort active:scale-[0.99] transition">
             <b>Sort</b>
-            <small>Tap columns</small>
+            <small>Classify words</small>
           </button>
           <button id="btn-bootstrap-intro" type="button" title="Quickly classify unlearned words to seed Learned anchors" class="wm-mode-card wm-mode-sprint active:scale-[0.99] transition">
             <b>Sprint</b>
@@ -1129,30 +1353,7 @@
         <span id="btn-start-label" class="sr-only">Start Game</span>
       </div>
 
-      <div class="space-y-2 pt-1 border-t" style="border-color:var(--line)">
-        <div class="flex items-center justify-between gap-2">
-          <label class="wm-section-label">Active packs</label>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="pack-selection-summary" class="wm-mono text-[11px] font-semibold" style="color:var(--muted)">1/17 Packs</span>
-            <button id="btn-packs-all" type="button" class="wm-chip px-2 py-0.5 text-[10px]">All</button>
-            <button id="btn-packs-none" type="button" class="wm-chip px-2 py-0.5 text-[10px]">1st</button>
-          </div>
-        </div>
-        <div id="pack-grid" class="wm-pack-grid grid grid-cols-3 gap-1.5 max-h-[112px] overflow-y-auto thin-scroll p-1 rounded-xl" title="Tap to toggle · long-press for words">
-        </div>
-      </div>
-
-      <div class="pt-1 border-t flex items-center justify-between gap-2" style="border-color:var(--line)">
-        <div class="flex items-center gap-1.5">
-          <button id="toggle-sound" type="button" class="audio-toggle wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1">
-            <span id="sound-icon">🔊</span>
-            <span>SFX</span>
-          </button>
-          <button id="toggle-speech" type="button" class="audio-toggle wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1">
-            <span id="speech-icon">🗣️</span>
-            <span>TTS</span>
-          </button>
-        </div>
+      <div class="pt-1 border-t flex items-center justify-end gap-2" style="border-color:var(--line)">
         <button id="btn-open-bank-intro" type="button" class="wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1.5">
           <span>Words</span>
           <span id="tier-summary-pill" class="wm-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--surface-2)">0/0/0</span>
@@ -1414,7 +1615,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1129icons').catch((err) => {
+    import('./js/wort2-app.js?v=1129setupmodes').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

@@ -62,15 +62,15 @@ describe('wort2-citation', () => {
     assert.equal(formatDictionaryCitation(pl, flags), 'Zeitung, die; -');
   });
 
-  it('prep after Check: Präp. mit Dat.', () => {
+  it('prep after Check: Präp. + Dat.', () => {
     const card = buildDictionaryCard(prep, { full: true, revealAnswer: true });
-    assert.equal(card.citation, 'mit <Präp. mit Dat.>');
+    assert.equal(card.citation, 'mit, Präp. + Dat.');
     assert.equal(card.showTraitPill, false);
   });
 
-  it('verb after Check: V. mit Akk.', () => {
+  it('verb after Check: V. + Akk.', () => {
     const card = buildDictionaryCard(verb, { full: true, revealAnswer: true });
-    assert.equal(card.citation, 'sehen <V. mit Akk.>');
+    assert.equal(card.citation, 'sehen, V. + Akk.');
   });
 
   it('case Learning while sorting: no case governance', () => {
