@@ -484,8 +484,153 @@
     .wm-mode-card small { opacity: 0.9; font-size: 0.65rem; }
     .wm-mode-sort { background: linear-gradient(145deg, #2f6fed, #4d7ef5); }
     .wm-mode-sprint { background: linear-gradient(145deg, #0f7a6e, #1a5a3d); }
+    .wm-mode-meaning { background: linear-gradient(145deg, #8a5a2b, #b07a3a); }
     html[data-theme="dark"] .wm-mode-sort { background: linear-gradient(145deg, #5b8fff, #6b8ff7); }
     html[data-theme="dark"] .wm-mode-sprint { background: linear-gradient(145deg, #2ec4a8, #1a5a3d); }
+    html[data-theme="dark"] .wm-mode-meaning { background: linear-gradient(145deg, #c4924a, #8a5a2b); }
+
+    .wm-meaning-mc {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .wm-meaning-mc button {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 0.9rem;
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 650;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wm-meaning-mc button:active {
+      transform: scale(0.99);
+    }
+    .wm-meaning-mc button.is-correct {
+      border-color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    }
+    .wm-meaning-mc button.is-wrong {
+      border-color: var(--bad);
+      background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+    }
+    .wm-meaning-mc button.is-leaving {
+      opacity: 0;
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      margin: 0;
+      border-width: 0;
+      overflow: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, max-height 0.25s ease, padding 0.25s ease, margin 0.25s ease;
+    }
+    .wm-meaning-mc button {
+      max-height: 4.5rem;
+      transition: opacity 0.2s ease, max-height 0.25s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .wm-meaning-dontknow {
+      width: 100%;
+      margin-top: 0.15rem;
+      padding: 0.65rem 1rem;
+      border-radius: 0.85rem;
+      border: 1px dashed var(--line-strong);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .wm-meaning-type-row {
+      display: flex;
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .wm-meaning-type-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.75rem 0.9rem;
+      border-radius: 0.85rem;
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.95rem;
+    }
+    .wm-meaning-type-row input:focus {
+      outline: 2px solid var(--signal);
+      outline-offset: 1px;
+    }
+    .wm-meaning-citation {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    #meaning-prompt {
+      display: flex;
+      justify-content: flex-start;
+      margin: 0;
+    }
+    #meaning-prompt .prompt-lang {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.45rem;
+      font: inherit;
+      color: inherit;
+      font-weight: inherit;
+    }
+    #meaning-prompt .lang-flag {
+      flex: 0 0 auto;
+      width: 1.35rem;
+      height: auto;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+    }
+    #meaning-prompt .prompt-lang-text {
+      min-width: 0;
+    }
+    .wm-meaning-study-gloss {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .wm-meaning-rate {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.45rem;
+      width: 100%;
+    }
+    .wm-meaning-rate button {
+      padding: 0.75rem 0.4rem;
+      border-radius: 0.85rem;
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .wm-meaning-rate button:active {
+      transform: scale(0.98);
+    }
+    .wm-meaning-rate-prompt {
+      font-size: 0.9rem;
+      font-weight: 650;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 0.45rem;
+    }
+    .bank-meaning-pill {
+      font-size: 0.65rem;
+      min-width: 1.35rem;
+      opacity: 0.9;
+    }
 
     .wm-pack-list {
       background: var(--surface-2);
@@ -1331,7 +1476,7 @@
 
       <div class="space-y-1.5">
         <label class="wm-section-label block">Mode</label>
-        <div id="sort-mode-scroll" class="wm-mode-scroll" role="radiogroup" aria-label="Sort mode">
+        <div id="sort-mode-scroll" class="wm-mode-scroll" role="radiogroup" aria-label="Session mode">
           <button type="button" class="wm-sort-mode-btn" role="radio" data-sort-mode="focus" aria-checked="false">Focus</button>
           <button type="button" class="wm-sort-mode-btn is-on" role="radio" data-sort-mode="sequential" aria-checked="true">Sequential</button>
           <button type="button" class="wm-sort-mode-btn" role="radio" data-sort-mode="unfinished" aria-checked="false">Unfinished</button>
@@ -1340,14 +1485,18 @@
       </div>
 
       <div class="space-y-1.5 pt-1 border-t" style="border-color:var(--line)">
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-3 gap-2">
           <button id="btn-start-game" type="button" class="wm-mode-card wm-mode-sort active:scale-[0.99] transition">
             <b>Sort</b>
-            <small>Classify words</small>
+            <small>Grammar</small>
           </button>
           <button id="btn-bootstrap-intro" type="button" title="Quickly classify unlearned words to seed Learned anchors" class="wm-mode-card wm-mode-sprint active:scale-[0.99] transition">
             <b>Sprint</b>
-            <small>Rapid calibrate</small>
+            <small>Calibrate</small>
+          </button>
+          <button id="btn-start-meaning" type="button" title="Study and quiz English meanings" class="wm-mode-card wm-mode-meaning active:scale-[0.99] transition">
+            <b>Meaning</b>
+            <small>Gloss drill</small>
           </button>
         </div>
         <span id="btn-start-label" class="sr-only">Start Game</span>
@@ -1409,6 +1558,74 @@
         <span>Don’t know</span>
         <span class="text-[10px] font-medium" style="color:var(--muted)">(keep in Learning)</span>
       </button>
+    </footer>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1C: MEANING MODE (STUDY → MC → TYPE, SEPARATE SCORES)          -->
+  <!-- ===================================================================== -->
+  <section id="meaning-screen" class="wm-screen justify-between px-3.5 py-3 overflow-hidden">
+    <header class="flex items-center justify-between shrink-0">
+      <button id="btn-meaning-exit" type="button" class="wm-btn-ghost px-2.5 py-1 text-xs flex items-center gap-1 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <span>Setup</span>
+      </button>
+      <div class="flex items-center gap-1.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="color:#8a5a2b;background:color-mix(in srgb,#8a5a2b 14%,transparent);border:1px solid #8a5a2b">
+          Meaning
+        </span>
+        <span id="meaning-counter" class="wm-mono text-[11px] font-bold wm-chip px-2 py-0.5">
+          1 / 12
+        </span>
+      </div>
+      <button id="btn-meaning-skip" type="button" class="wm-btn-ghost px-2.5 py-1 text-xs active:scale-95 transition">
+        Skip
+      </button>
+    </header>
+
+    <main class="flex-1 flex flex-col items-center justify-start pt-3 my-2 min-h-0 w-full overflow-y-auto thin-scroll">
+      <div id="meaning-card" class="wm-surface w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
+        <div class="wm-dict-header">
+          <h2 id="meaning-prompt" class="wm-display text-2xl font-semibold tracking-tight wm-word-scroll min-w-0 flex-1 text-left">Zeitung</h2>
+          <span id="meaning-score-pill" class="bank-tier-pill wm-dict-score-pill" aria-hidden="true">0</span>
+        </div>
+        <div id="meaning-karaoke" class="wm-dict-karaoke hidden" lang="de" aria-live="polite"></div>
+        <p id="meaning-citation" class="wm-meaning-citation hidden text-left"></p>
+        <p id="meaning-study-gloss" class="wm-meaning-study-gloss hidden text-left"></p>
+        <p id="meaning-feedback" class="h-5 text-xs font-bold text-transparent transition-colors text-left">—</p>
+      </div>
+    </main>
+
+    <footer class="shrink-0 pb-1 space-y-2 w-full max-w-[340px] mx-auto">
+      <div id="meaning-mc-actions" class="wm-meaning-mc hidden"></div>
+      <div id="meaning-type-actions" class="hidden space-y-2">
+        <p id="meaning-article-hint" class="hidden text-center text-[13px] font-semibold leading-snug" style="color:var(--amber)">Reminder: add the article!</p>
+        <div class="wm-meaning-type-row">
+          <input id="meaning-type-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" />
+          <button id="btn-meaning-check" type="button" class="wm-chip px-3 py-2 text-xs font-bold shrink-0">Check</button>
+        </div>
+      </div>
+      <div id="meaning-rate-actions" class="hidden">
+        <p class="wm-meaning-rate-prompt">How well did you know it?</p>
+        <div class="wm-meaning-rate">
+          <button type="button" data-meaning-rate="guessed">Guessed</button>
+          <button type="button" data-meaning-rate="familiar">Familiar</button>
+          <button type="button" data-meaning-rate="knew">Knew it</button>
+        </div>
+      </div>
+      <div id="meaning-gotit-actions" class="hidden">
+        <button id="btn-meaning-gotit" type="button" class="w-full py-3 px-4 rounded-full text-sm font-bold transition active:scale-[0.99]" style="background:var(--ink);color:var(--on-ink)">
+          Got it
+        </button>
+      </div>
+      <div id="meaning-override-actions" class="hidden space-y-2">
+        <button id="btn-meaning-close-enough" type="button" class="w-full py-3 px-4 rounded-full text-sm font-bold transition active:scale-[0.99]" style="background:var(--ink);color:var(--on-ink)">
+          Close enough
+        </button>
+        <button id="btn-meaning-override-miss" type="button" class="w-full py-2.5 px-4 rounded-full text-xs font-bold transition active:scale-[0.99]" style="background:var(--surface-2);border:1px solid var(--line);color:var(--ink)">
+          Count as miss
+        </button>
+      </div>
     </footer>
   </section>
 
@@ -1615,7 +1832,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1129setupmodes').catch((err) => {
+    import('./js/wort2-app.js?v=1129dontknow').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

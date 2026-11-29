@@ -6,9 +6,23 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-dict1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-meaning3';
     import { getExampleSentence } from './wort2-dict.js?v=wort2-dict1';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite2';
+    import {
+      primaryMeaningGloss,
+      getMeaningAcceptSet,
+      getLemmaAcceptSet,
+      answersMatchAcceptSet,
+      normalizeMeaningAnswer,
+      formatGermanLemmaWithArticle,
+      nounArticle,
+      scoreTypedGermanAnswer,
+      meaningInvertChance,
+      pickMeaningDistractors,
+      buildMeaningMcOptions,
+    } from './wort2-meaning.js?v=meaning4';
+    import { flaggedCueHtml } from './lang-flags.js?v=20261030-langflag';
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
@@ -176,14 +190,17 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         case: [1],
         plurals: [1]
       },
-      sortMode: 'sequential',   // 'focus' | 'sequential' | 'unfinished' — Sort policy only
+      sortMode: 'sequential',   // 'focus' | 'sequential' | 'unfinished' — Sort + Meaning policy
       soundEnabled: true,
       speechEnabled: true,
       streak: 0,
       bestStreak: 0,
-      scores: {},               // { [wordId]: number (0..8) }
+      scores: {},               // { [wordId]: number (0..8) } — grammar / Sort lane
+      meaningScores: {},        // { [wordId]: number (0..8) } — Meaning lane
+      meaningUserAliases: {},   // { [wordId]: string[] } — learner-accepted gloss/lemma overrides
       introduced: {},           // { [wordId]: true } — taught as anchor or sprint before sortable
       lastMissAt: {},           // { [wordId]: timestamp } — last wrong sort
+      meaningLastMissAt: {},    // { [wordId]: timestamp } — last wrong meaning card
       seenCombinations: []      // Array of sorted ID strings
     };
 
@@ -206,7 +223,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     const BANK_PAGE_SIZE = 40;
     /** One-shot Bank → practice: force these into the next generateRound(). */
     let practiceFocus = null;     // { focusId, relatedIds: string[] } | null
-    let activeScreen = 'intro'; // 'intro' | 'sprint' | 'game'
+    let activeScreen = 'intro'; // 'intro' | 'sprint' | 'meaning' | 'game'
+    const MEANING_SESSION_LENGTH = 12;
+    let meaningState = null;    // { queue, index, locked, card } | null
 
     /** Per play-session stats (reset when starting game/sprint from setup). */
     let sessionStats = null;
@@ -214,6 +233,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function createEmptySessionStats() {
       return {
+        mode: 'sort', // 'sort' | 'sprint' | 'meaning'
         startedAt: Date.now(),
         rounds: 0,
         perfectRounds: 0,
@@ -240,6 +260,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!sessionStats || sessionStats.rounds < 1) return null;
       const s = sessionStats;
       return {
+        mode: s.mode || 'sort',
         startedAt: s.startedAt,
         endedAt: Date.now(),
         rounds: s.rounds,
@@ -285,8 +306,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const body = document.getElementById('session-report-body');
       const sub = document.getElementById('session-report-sub');
       if (!body || !report) return;
+      const isMeaning = report.mode === 'meaning';
       const dur = formatSessionDuration(report.endedAt - report.startedAt);
-      if (sub) sub.textContent = `${dur} · ${report.rounds} round${report.rounds === 1 ? '' : 's'}`;
+      const unit = isMeaning ? 'card' : 'round';
+      if (sub) {
+        sub.textContent = `${dur} · ${report.rounds} ${unit}${report.rounds === 1 ? '' : 's'}${isMeaning ? ' · Meaning' : ''}`;
+      }
       const accuracy = report.sortsCorrect + report.sortsWrong > 0
         ? Math.round((report.sortsCorrect / (report.sortsCorrect + report.sortsWrong)) * 100)
         : 0;
@@ -295,6 +320,22 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             `<li class="flex items-center gap-2 py-0.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0" style="background:var(--surface-2)">${m.trait}</span><span class="wm-word-scroll font-semibold">${m.pluralForm || m.word}</span></li>`
           ).join('')
         : '<li style="color:var(--muted)">No misses this session</li>';
+
+      const thirdTile = isMeaning
+        ? `<div class="rounded-xl px-3 py-2.5" style="background:var(--surface-2)">
+            <p class="wm-section-label mb-0.5">Cards</p>
+            <p class="wm-display text-xl font-semibold">${report.sortsCorrect}/${report.rounds}</p>
+            <p class="text-[10px]" style="color:var(--muted)">right / answered</p>
+          </div>`
+        : `<div class="rounded-xl px-3 py-2.5" style="background:var(--surface-2)">
+            <p class="wm-section-label mb-0.5">Rounds</p>
+            <p class="wm-display text-xl font-semibold">${report.perfectRounds}/${report.rounds}</p>
+            <p class="text-[10px]" style="color:var(--muted)">perfect / played</p>
+          </div>`;
+
+      const progressHint = isMeaning
+        ? 'first looks · to Learned'
+        : 'introduced · graduated';
 
       body.innerHTML = `
         <div class="grid grid-cols-2 gap-2">
@@ -308,15 +349,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             <p class="wm-display text-xl font-semibold">${report.peakStreak}</p>
             <p class="text-[10px]" style="color:var(--muted)">peak · best ever ${report.bestAllTime}</p>
           </div>
-          <div class="rounded-xl px-3 py-2.5" style="background:var(--surface-2)">
-            <p class="wm-section-label mb-0.5">Rounds</p>
-            <p class="wm-display text-xl font-semibold">${report.perfectRounds}/${report.rounds}</p>
-            <p class="text-[10px]" style="color:var(--muted)">perfect / played</p>
-          </div>
+          ${thirdTile}
           <div class="rounded-xl px-3 py-2.5" style="background:var(--surface-2)">
             <p class="wm-section-label mb-0.5">Progress</p>
             <p class="wm-display text-lg font-semibold">+${report.introduced} · ↑${report.graduated}</p>
-            <p class="text-[10px]" style="color:var(--muted)">introduced · graduated</p>
+            <p class="text-[10px]" style="color:var(--muted)">${progressHint}</p>
           </div>
         </div>
         ${report.demoted ? `<p class="text-[11px]" style="color:var(--muted)">${report.demoted} word${report.demoted === 1 ? '' : 's'} slipped below Learned</p>` : ''}
@@ -353,7 +390,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const accuracy = r.sortsCorrect + r.sortsWrong > 0
         ? Math.round((r.sortsCorrect / (r.sortsCorrect + r.sortsWrong)) * 100)
         : 0;
-      line.textContent = `${r.rounds} rounds · ${accuracy}% · peak streak ${r.peakStreak} · +${r.introduced} introduced`;
+      const unit = r.mode === 'meaning' ? 'cards' : 'rounds';
+      line.textContent = r.mode === 'meaning'
+        ? `${r.rounds} ${unit} · ${accuracy}% · peak streak ${r.peakStreak} · ↑${r.graduated} to Learned`
+        : `${r.rounds} ${unit} · ${accuracy}% · peak streak ${r.peakStreak} · +${r.introduced} introduced`;
       card.classList.remove('hidden');
     }
 
@@ -361,6 +401,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const report = snapshotSessionReport();
       if (report) persistLastSessionReport(report);
       sessionStats = null;
+      meaningState = null;
+      sprintState = null;
       showScreen('intro');
       refreshIntroSessionCard();
       if (showReport && report) openSessionReport(report);
@@ -379,7 +421,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             ...parsed,
             selectedPacks: { ...appState.selectedPacks, ...(parsed.selectedPacks || {}) },
             introduced: { ...(parsed.introduced || {}) },
-            lastMissAt: { ...(parsed.lastMissAt || {}) }
+            lastMissAt: { ...(parsed.lastMissAt || {}) },
+            meaningScores: { ...(parsed.meaningScores || {}) },
+            meaningLastMissAt: { ...(parsed.meaningLastMissAt || {}) }
           };
         }
       } catch (e) {
@@ -400,6 +444,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       if (!appState.lastMissAt || typeof appState.lastMissAt !== 'object') {
         appState.lastMissAt = {};
+      }
+      if (!appState.meaningScores || typeof appState.meaningScores !== 'object') {
+        appState.meaningScores = {};
+      }
+      if (!appState.meaningLastMissAt || typeof appState.meaningLastMissAt !== 'object') {
+        appState.meaningLastMissAt = {};
+      }
+      if (!appState.meaningUserAliases || typeof appState.meaningUserAliases !== 'object') {
+        appState.meaningUserAliases = {};
       }
       if (!SORT_MODES.has(appState.sortMode)) {
         appState.sortMode = 'sequential';
@@ -424,6 +477,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (typeof appState.scores[item.id] !== 'number' || reseedFromInitial) {
           appState.scores[item.id] =
             typeof item.initialScore === 'number' ? item.initialScore : 0;
+        }
+        if (typeof appState.meaningScores[item.id] !== 'number') {
+          appState.meaningScores[item.id] = 0;
         }
         if (getTier(appState.scores[item.id]) !== 'learning') {
           appState.introduced[item.id] = true;
@@ -499,6 +555,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       el.className = `bank-tier-pill bank-tier-${tier} wm-dict-score-pill`;
       el.title = `${label} · ${score}/${MAX_SCORE}`;
       el.setAttribute('aria-label', `${label}, score ${score} of ${MAX_SCORE}`);
+      el.removeAttribute('aria-hidden');
+      el.textContent = String(score);
+      el.classList.remove('hidden');
+    }
+
+    /** Meaning-lane score pill (same look as dict card). */
+    function fillMeaningScorePill(el, wordObj) {
+      if (!el || !wordObj) return;
+      const score = getMeaningScore(wordObj.id);
+      const tier = getTier(score);
+      const label = TIER_LABEL[tier];
+      el.className = `bank-tier-pill bank-tier-${tier} wm-dict-score-pill`;
+      el.title = `Meaning · ${label} · ${score}/${MAX_SCORE}`;
+      el.setAttribute('aria-label', `Meaning ${label}, score ${score} of ${MAX_SCORE}`);
       el.removeAttribute('aria-hidden');
       el.textContent = String(score);
       el.classList.remove('hidden');
@@ -829,7 +899,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function stopSpeech() {
       piperSpeakGen += 1;
       clearKaraokeTimers(dictKaraokeTimers);
-      document.querySelectorAll('#trans-karaoke .wm-syl.is-active').forEach((el) => {
+      document.querySelectorAll('#trans-karaoke .wm-syl.is-active, #meaning-karaoke .wm-syl.is-active').forEach((el) => {
         el.classList.remove('is-active');
       });
       try {
@@ -1684,6 +1754,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 4B. BOOTSTRAP SPRINT ENGINE (RAPID COLD-START TIER SEEDING)
     // =========================================================================
     const elSprintScreen = document.getElementById('sprint-screen');
+    const elMeaningScreen = document.getElementById('meaning-screen');
     let sprintState = null;
 
     function startBootstrapSprint() {
@@ -1809,6 +1880,665 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         sprintState.locked = false;
         renderSprintCard();
       }, 650);
+    }
+
+    // =========================================================================
+    // 4b. MEANING MODE (SEPARATE SCORE LANE)
+    // =========================================================================
+    function getMeaningScore(wordId) {
+      return appState.meaningScores[wordId] ?? 0;
+    }
+
+    function getMeaningLevelStats(domain, levelId) {
+      const items = VOCAB_DATA.filter(w => w.domain === domain && w.level === levelId);
+      const learnedOrBetter = items.filter(w => getMeaningScore(w.id) >= 3).length;
+      const ratio = items.length > 0 ? learnedOrBetter / items.length : 1;
+      return { total: items.length, learnedOrBetter, ratio, graduated: ratio >= GRADUATION_RATIO };
+    }
+
+    function meaningPickWeight(word) {
+      const mode = appState.sortMode;
+      const score = getMeaningScore(word.id);
+      const underMastered = score < MAX_SCORE ? (MAX_SCORE - score + 1) : 1;
+      if (mode === 'focus') {
+        const missAt = appState.meaningLastMissAt?.[word.id] || 0;
+        if (!missAt) return underMastered;
+        const ageMs = Math.max(0, Date.now() - missAt);
+        const day = 24 * 60 * 60 * 1000;
+        const freshness = Math.max(0.15, 1 - ageMs / (2 * day));
+        return underMastered + freshness * 24;
+      }
+      if (mode === 'unfinished') {
+        const stats = getMeaningLevelStats(appState.domain, word.level);
+        const incompleteBoost = stats.graduated ? 1 : 1 + (1 - stats.ratio) * 8;
+        const belowLearned = score < 3 ? 3 : 1;
+        return incompleteBoost * belowLearned * underMastered;
+      }
+      return underMastered;
+    }
+
+    function buildMeaningQueue(domain) {
+      const pool = getActiveWorkingPool(domain);
+      if (pool.length === 0) return [];
+      // Bootstrap-first: while any selected-pack word is still Learning (score < 3),
+      // only deal those — so "How well?" never interleaves with steady MC/type.
+      const learning = pool.filter((w) => getMeaningScore(w.id) < 3);
+      const source = learning.length > 0 ? learning : pool;
+      const remaining = source.map((w) => ({
+        w,
+        weight: Math.max(0.05, meaningPickWeight(w))
+      }));
+      const picked = [];
+      const n = Math.min(MEANING_SESSION_LENGTH, remaining.length);
+      while (picked.length < n && remaining.length > 0) {
+        const total = remaining.reduce((s, row) => s + row.weight, 0);
+        let r = Math.random() * total;
+        let idx = remaining.length - 1;
+        for (let i = 0; i < remaining.length; i++) {
+          r -= remaining[i].weight;
+          if (r <= 0) {
+            idx = i;
+            break;
+          }
+        }
+        picked.push(remaining[idx].w);
+        remaining.splice(idx, 1);
+      }
+      return picked;
+    }
+
+    function startMeaningSession() {
+      resetSessionStats();
+      ensureSessionStats().mode = 'meaning';
+      const queue = buildMeaningQueue(appState.domain);
+      meaningState = {
+        queue,
+        index: 0,
+        locked: false,
+        card: null,
+        served: 0
+      };
+      showScreen('meaning');
+      renderMeaningCard();
+      try {
+        initAudio();
+      } catch (_) { /* ignore */ }
+      if (appState.speechEnabled) warmPiperVoice();
+    }
+
+    function hideMeaningActionPanels() {
+      document.getElementById('meaning-mc-actions')?.classList.add('hidden');
+      document.getElementById('meaning-type-actions')?.classList.add('hidden');
+      document.getElementById('meaning-rate-actions')?.classList.add('hidden');
+      document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      document.getElementById('meaning-article-hint')?.classList.add('hidden');
+      const mc = document.getElementById('meaning-mc-actions');
+      if (mc) mc.innerHTML = '';
+      const input = document.getElementById('meaning-type-input');
+      if (input) {
+        input.value = '';
+        input.disabled = false;
+      }
+    }
+
+    function meaningAcceptSetFor(wordObj, direction) {
+      const set =
+        direction === 'de-en'
+          ? getMeaningAcceptSet(wordObj)
+          : getLemmaAcceptSet(wordObj);
+      const extras = appState.meaningUserAliases?.[wordObj.id];
+      if (Array.isArray(extras)) {
+        for (const a of extras) {
+          const n = normalizeMeaningAnswer(a);
+          if (n) set.add(n);
+        }
+      }
+      return set;
+    }
+
+    function rememberMeaningAlias(wordId, raw) {
+      const n = normalizeMeaningAnswer(raw);
+      if (!n || !wordId) return;
+      if (!appState.meaningUserAliases || typeof appState.meaningUserAliases !== 'object') {
+        appState.meaningUserAliases = {};
+      }
+      const list = Array.isArray(appState.meaningUserAliases[wordId])
+        ? appState.meaningUserAliases[wordId]
+        : [];
+      if (!list.some((x) => normalizeMeaningAnswer(x) === n)) {
+        list.push(String(raw || '').trim());
+        appState.meaningUserAliases[wordId] = list;
+      }
+    }
+
+    /** Keep Meaning running: refill queue instead of bouncing to setup. */
+    function refillMeaningQueueOrStay() {
+      if (!meaningState) return false;
+      const next = buildMeaningQueue(appState.domain);
+      if (!next.length) return false;
+      meaningState.queue = next;
+      meaningState.index = 0;
+      return true;
+    }
+
+    function buildMeaningMcOptionsFor(wordObj, direction) {
+      const packSet = getSelectedPackSet(appState.domain);
+      const domainPool = VOCAB_DATA.filter(
+        (w) => w.domain === appState.domain && !w.rootOnly && w.level != null
+      );
+      const distractors = pickMeaningDistractors(wordObj, domainPool, {
+        direction,
+        preferPackIds: packSet,
+        count: 3
+      });
+      return buildMeaningMcOptions(wordObj, distractors, direction);
+    }
+
+    function buildMeaningCardModel(wordObj) {
+      const score = getMeaningScore(wordObj.id);
+      const tier = getTier(score);
+      // Learning = bootstrap MC + self-rate; Learned = MC ±1; Mastered = type ±1.
+      let format = 'bootstrap';
+      if (tier === 'learned') format = 'mc';
+      else if (tier === 'mastered') format = 'type';
+
+      let inverted = false;
+      if (format === 'mc' || format === 'type') {
+        inverted = Math.random() < meaningInvertChance(score);
+      }
+      const direction = inverted ? 'en-de' : 'de-en';
+
+      let options = null;
+      if (format === 'bootstrap' || format === 'mc') {
+        // Bootstrap always DE→EN (no invert) so the rating is about knowing the gloss.
+        const dir = format === 'bootstrap' ? 'de-en' : direction;
+        options = buildMeaningMcOptionsFor(wordObj, dir);
+      }
+
+      const effectiveDirection = format === 'bootstrap' ? 'de-en' : direction;
+      const prompt =
+        effectiveDirection === 'de-en'
+          ? formatGermanLemmaWithArticle(wordObj)
+          : primaryMeaningGloss(wordObj);
+      const citationCard = buildDictionaryCard(wordObj, { full: true, revealAnswer: true });
+
+      return {
+        wordObj,
+        score,
+        tier,
+        format,
+        direction: effectiveDirection,
+        inverted: format === 'bootstrap' ? false : inverted,
+        prompt,
+        citation: citationCard.citation,
+        gloss: primaryMeaningGloss(wordObj),
+        fullGloss: wordObj.meaning || '',
+        options,
+        awaitingRate: false,
+        articleNudgeUsed: false
+      };
+    }
+
+    function renderMeaningMcButtons(card) {
+      const mcEl = document.getElementById('meaning-mc-actions');
+      if (!mcEl) return;
+      mcEl.classList.remove('hidden');
+      const optsHtml = (card.options || [])
+        .map(
+          (opt, i) => `
+        <button type="button" data-meaning-opt="${i}">${escapeBankHtml(opt.label)}</button>
+      `
+        )
+        .join('');
+      mcEl.innerHTML =
+        optsHtml +
+        `<button type="button" class="wm-meaning-dontknow" data-meaning-dontknow="1">Don’t know</button>`;
+      mcEl.querySelectorAll('[data-meaning-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.meaningOpt);
+          handleMeaningMc(idx);
+        });
+      });
+      mcEl.querySelector('[data-meaning-dontknow]')?.addEventListener('click', () => {
+        handleMeaningDontKnow();
+      });
+    }
+
+    /** Clear MC choices after answer — gloss lives on the dictionary card below. */
+    function clearMeaningMcChoices() {
+      const mcEl = document.getElementById('meaning-mc-actions');
+      if (!mcEl) return;
+      mcEl.innerHTML = '';
+      mcEl.classList.add('hidden');
+    }
+
+    function renderMeaningCard() {
+      if (!meaningState) return;
+      if (meaningState.index >= meaningState.queue.length) {
+        if (refillMeaningQueueOrStay()) {
+          renderMeaningCard();
+          return;
+        }
+        // Empty pool — only then return to setup.
+        leavePlayToIntro({ showReport: true });
+        meaningState = null;
+        return;
+      }
+
+      const wordObj = meaningState.queue[meaningState.index];
+      const card = buildMeaningCardModel(wordObj);
+      meaningState.card = card;
+      meaningState.locked = false;
+
+      hideMeaningActionPanels();
+
+      document.getElementById('meaning-counter').textContent =
+        `${(meaningState.served || 0) + 1}`;
+      fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
+
+      const promptEl = document.getElementById('meaning-prompt');
+      if (promptEl) {
+        // DE→EN: German cue + DE flag; EN→DE: English cue + EN flag.
+        const flagLang = card.direction === 'en-de' ? 'en' : 'de';
+        const inner =
+          card.direction === 'de-en'
+            ? formatMeaningGermanHtml(wordObj)
+            : escapeBankHtml(card.prompt);
+        promptEl.innerHTML = flaggedCueHtml(flagLang, inner);
+      }
+      document.getElementById('meaning-citation')?.classList.add('hidden');
+      document.getElementById('meaning-study-gloss')?.classList.add('hidden');
+      document.getElementById('meaning-article-hint')?.classList.add('hidden');
+      const fb = document.getElementById('meaning-feedback');
+      fb.textContent = '—';
+      fb.className = 'h-5 text-xs font-bold text-transparent transition-colors';
+      fb.style.color = '';
+
+      const cardEl = document.getElementById('meaning-card');
+      if (cardEl) cardEl.style.borderColor = 'var(--line-strong)';
+
+      if (card.format === 'bootstrap' || card.format === 'mc') {
+        renderMeaningMcButtons(card);
+      } else {
+        document.getElementById('meaning-type-actions')?.classList.remove('hidden');
+        const input = document.getElementById('meaning-type-input');
+        if (input) {
+          input.value = '';
+          input.disabled = false;
+          input.placeholder =
+            card.direction === 'de-en'
+              ? 'English meaning'
+              : nounArticle(wordObj)
+                ? 'German with article (die …)'
+                : 'German word';
+          requestAnimationFrame(() => input.focus());
+        }
+      }
+
+      // Stop prior cue; DE prompts get TTS + karaoke (EN cues stay silent to avoid spoilers).
+      stopSpeech();
+      clearDictKaraoke('meaning-karaoke');
+      if (card.direction === 'de-en') {
+        const spoken = wordObj;
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (!meaningState || meaningState.queue[meaningState.index] !== spoken) return;
+            speakMeaningCue(spoken);
+          }, 0);
+        });
+      }
+    }
+
+    function advanceMeaningCard(delayMs = 700) {
+      setTimeout(() => {
+        if (!meaningState) return;
+        meaningState.served = (meaningState.served || 0) + 1;
+        meaningState.index += 1;
+        meaningState.locked = false;
+        renderMeaningCard();
+      }, delayMs);
+    }
+
+    function trackMeaningSessionResult(wordObj, correct, prevScore, nextScore) {
+      const sess = ensureSessionStats();
+      sess.mode = 'meaning';
+      const prev = typeof prevScore === 'number' ? prevScore : 0;
+      const next = typeof nextScore === 'number' ? nextScore : prev;
+
+      if (correct) sess.sortsCorrect += 1;
+      else {
+        sess.sortsWrong += 1;
+        if (!sess.mistakes.some((m) => m.id === wordObj.id)) {
+          sess.mistakes.push({
+            id: wordObj.id,
+            word: wordObj.word,
+            trait: wordObj.trait,
+            genderArticle: wordObj.genderArticle || null
+          });
+        }
+      }
+      // One Meaning card ≈ one "round" unit in the shared report snapshot.
+      sess.rounds += 1;
+
+      // First Meaning look this ladder (cold → practiced).
+      if (prev === 0) sess.introducedIds.add(wordObj.id);
+      if (prev < 3 && next >= 3) sess.graduatedIds.add(wordObj.id);
+      if (prev >= 3 && next < 3) sess.demotedIds.add(wordObj.id);
+
+      if (correct) {
+        appState.streak += 1;
+        appState.bestStreak = Math.max(appState.bestStreak, appState.streak);
+      } else {
+        appState.streak = 0;
+      }
+      sess.peakStreak = Math.max(sess.peakStreak, appState.streak);
+    }
+
+    /** Refresh top-right Meaning pill after a score change (answer/reveal). */
+    function refreshMeaningScorePill(wordObj) {
+      if (!wordObj || !meaningState?.card) return;
+      if (meaningState.card.wordObj?.id !== wordObj.id) return;
+      fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
+    }
+
+    function applyMeaningScoreDelta(wordObj, correct) {
+      const prev = getMeaningScore(wordObj.id);
+      const next = correct
+        ? Math.min(MAX_SCORE, prev + 1)
+        : Math.max(0, prev - 1);
+      appState.meaningScores[wordObj.id] = next;
+      if (correct) playSound('correct');
+      else {
+        appState.meaningLastMissAt[wordObj.id] = Date.now();
+        playSound('wrong');
+      }
+      trackMeaningSessionResult(wordObj, correct, prev, next);
+      saveState();
+      updateHeaderAndLegend();
+      refreshMeaningScorePill(wordObj);
+    }
+
+    function setMeaningScoreAbsolute(wordObj, nextScore, { correct, play } = {}) {
+      const prev = getMeaningScore(wordObj.id);
+      const next = Math.max(0, Math.min(MAX_SCORE, nextScore));
+      appState.meaningScores[wordObj.id] = next;
+      if (!correct) appState.meaningLastMissAt[wordObj.id] = Date.now();
+      if (play === 'correct') playSound('correct');
+      else if (play === 'wrong') playSound('wrong');
+      else if (play === 'sort') playSound('sort');
+      trackMeaningSessionResult(wordObj, !!correct, prev, next);
+      saveState();
+      updateHeaderAndLegend();
+      refreshMeaningScorePill(wordObj);
+    }
+
+    function revealMeaningAnswer(correct) {
+      const card = meaningState?.card;
+      if (!card) return;
+      const fb = document.getElementById('meaning-feedback');
+      const answer =
+        card.direction === 'de-en'
+          ? card.fullGloss || card.gloss
+          : formatGermanLemmaWithArticle(card.wordObj);
+      if (fb) {
+        fb.textContent = correct ? `✓ ${answer}` : `✗ ${answer}`;
+        fb.className = 'h-5 text-xs font-extrabold';
+        fb.style.color = correct ? 'var(--ok)' : 'var(--bad)';
+      }
+      // Grow dictionary body after reveal (bootstrap + typed miss/override).
+      if (card.format === 'bootstrap' || card.format === 'type') {
+        const citeEl = document.getElementById('meaning-citation');
+        const glossEl = document.getElementById('meaning-study-gloss');
+        if (citeEl) {
+          citeEl.textContent = card.citation;
+          citeEl.classList.remove('hidden');
+        }
+        if (glossEl) {
+          glossEl.textContent = card.fullGloss || card.gloss;
+          glossEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    function showBootstrapFollowup(correct) {
+      document.getElementById('meaning-rate-actions')?.classList.add('hidden');
+      document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      if (correct) {
+        document.getElementById('meaning-rate-actions')?.classList.remove('hidden');
+        if (meaningState?.card) meaningState.card.awaitingRate = true;
+      } else {
+        // Miss: always allow Close enough override (or Count as miss).
+        showMeaningOverrideFollowup();
+        return;
+      }
+      meaningState.locked = false;
+    }
+
+    /** After any miss, offer Close enough / Count as miss before scoring. */
+    function showMeaningOverrideFollowup() {
+      document.getElementById('meaning-type-actions')?.classList.add('hidden');
+      document.getElementById('meaning-rate-actions')?.classList.add('hidden');
+      document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      document.getElementById('meaning-override-actions')?.classList.remove('hidden');
+      if (meaningState?.card) {
+        meaningState.card.awaitingOverride = true;
+        meaningState.card.awaitingRate = false;
+      }
+      meaningState.locked = false;
+    }
+
+    function handleMeaningMc(optionIndex) {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || !card.options) return;
+      if (card.format !== 'mc' && card.format !== 'bootstrap') return;
+      if (card.awaitingRate || card.awaitingOverride) return;
+      const opt = card.options[optionIndex];
+      if (!opt) return;
+      meaningState.locked = true;
+      initAudio();
+
+      const correct = !!opt.correct;
+      clearMeaningMcChoices();
+      revealMeaningAnswer(correct);
+
+      if (card.format === 'bootstrap') {
+        if (correct) playSound('correct');
+        else playSound('wrong');
+        showBootstrapFollowup(correct);
+        return;
+      }
+
+      if (correct) {
+        applyMeaningScoreDelta(card.wordObj, true);
+        advanceMeaningCard(850);
+        return;
+      }
+
+      playSound('wrong');
+      card.pendingTyped = opt.label || '';
+      showMeaningOverrideFollowup();
+    }
+
+    /** Score + advance as a miss (no Close enough offer). */
+    function commitMeaningAsMiss(card) {
+      if (!card?.wordObj) return;
+      card.awaitingOverride = false;
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      if (card.format === 'bootstrap') {
+        setMeaningScoreAbsolute(card.wordObj, 0, { correct: false, play: 'sort' });
+        advanceMeaningCard(450);
+        return;
+      }
+      applyMeaningScoreDelta(card.wordObj, false);
+      advanceMeaningCard(500);
+    }
+
+    function handleMeaningDontKnow() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || !card.options) return;
+      if (card.format !== 'mc' && card.format !== 'bootstrap') return;
+      if (card.awaitingRate || card.awaitingOverride) return;
+      meaningState.locked = true;
+      initAudio();
+
+      clearMeaningMcChoices();
+      revealMeaningAnswer(false);
+      card.pendingTyped = '';
+      // Don’t know = immediate miss (no override).
+      commitMeaningAsMiss(card);
+    }
+
+    function handleMeaningRate(rating) {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || card.format !== 'bootstrap' || !card.awaitingRate) return;
+      meaningState.locked = true;
+      initAudio();
+
+      // Correct bootstrap only — map self-assess onto ladder rungs.
+      let next = 0;
+      if (rating === 'familiar' || rating === 'unsure') next = 3;
+      else if (rating === 'knew') next = 6;
+      else next = 0; // guessed
+
+      setMeaningScoreAbsolute(card.wordObj, next, {
+        correct: true,
+        play: rating === 'guessed' ? 'sort' : 'correct'
+      });
+      advanceMeaningCard(500);
+    }
+
+    function handleMeaningGotIt() {
+      // Legacy bootstrap miss button — treat as Count as miss.
+      handleMeaningOverrideMiss();
+    }
+
+    function handleMeaningTypeCheck() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || card.format !== 'type') return;
+      if (card.awaitingOverride) return;
+      const input = document.getElementById('meaning-type-input');
+      const raw = (input?.value || '').trim();
+      meaningState.locked = true;
+      initAudio();
+      if (input) input.disabled = true;
+
+      // Blank field = don’t know → immediate miss (no override).
+      if (!raw) {
+        document.getElementById('meaning-article-hint')?.classList.add('hidden');
+        clearMeaningMcChoices();
+        revealMeaningAnswer(false);
+        card.pendingTyped = '';
+        commitMeaningAsMiss(card);
+        return;
+      }
+
+      if (card.direction === 'en-de') {
+        const judged = scoreTypedGermanAnswer(raw, card.wordObj);
+        // Also allow remembered user aliases (may include article forms).
+        const aliasOk = answersMatchAcceptSet(
+          raw,
+          meaningAcceptSetFor(card.wordObj, 'en-de')
+        );
+        if (judged.correct || aliasOk) {
+          document.getElementById('meaning-article-hint')?.classList.add('hidden');
+          revealMeaningAnswer(true);
+          applyMeaningScoreDelta(card.wordObj, true);
+          advanceMeaningCard(900);
+          return;
+        }
+        if (judged.missingArticle && !card.articleNudgeUsed) {
+          card.articleNudgeUsed = true;
+          nudgeMeaningArticleReminder();
+          if (input) {
+            input.disabled = false;
+            // Keep their lemma; focus so they can prepend the article.
+            requestAnimationFrame(() => {
+              input.focus();
+              try {
+                input.setSelectionRange(0, 0);
+              } catch (_) { /* ignore */ }
+            });
+          }
+          meaningState.locked = false;
+          return;
+        }
+      } else {
+        const accept = meaningAcceptSetFor(card.wordObj, card.direction);
+        if (answersMatchAcceptSet(raw, accept)) {
+          revealMeaningAnswer(true);
+          applyMeaningScoreDelta(card.wordObj, true);
+          advanceMeaningCard(900);
+          return;
+        }
+      }
+
+      document.getElementById('meaning-article-hint')?.classList.add('hidden');
+      revealMeaningAnswer(false);
+      playSound('wrong');
+      card.pendingTyped = raw;
+      showMeaningOverrideFollowup();
+    }
+
+    function handleMeaningCloseEnough() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || !card.awaitingOverride) return;
+      meaningState.locked = true;
+      initAudio();
+      if (card.pendingTyped) {
+        rememberMeaningAlias(card.wordObj.id, card.pendingTyped);
+      }
+
+      if (card.format === 'bootstrap') {
+        // Treat as a successful bootstrap attempt → self-rate ladder.
+        card.awaitingOverride = false;
+        document.getElementById('meaning-override-actions')?.classList.add('hidden');
+        playSound('correct');
+        const fb = document.getElementById('meaning-feedback');
+        if (fb) {
+          fb.textContent = `✓ ${card.fullGloss || card.gloss}`;
+          fb.className = 'h-5 text-xs font-extrabold';
+          fb.style.color = 'var(--ok)';
+        }
+        showBootstrapFollowup(true);
+        return;
+      }
+
+      applyMeaningScoreDelta(card.wordObj, true);
+      const fb = document.getElementById('meaning-feedback');
+      if (fb) {
+        const shown =
+          card.direction === 'en-de'
+            ? formatGermanLemmaWithArticle(card.wordObj)
+            : card.fullGloss || card.gloss || formatDisplayWord(card.wordObj);
+        fb.textContent = `✓ accepted · ${shown}`;
+        fb.className = 'h-5 text-xs font-extrabold';
+        fb.style.color = 'var(--ok)';
+      }
+      advanceMeaningCard(650);
+    }
+
+    function handleMeaningOverrideMiss() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || !card.awaitingOverride) return;
+      meaningState.locked = true;
+      initAudio();
+      commitMeaningAsMiss(card);
+    }
+
+    function handleMeaningSkip() {
+      if (!meaningState || meaningState.locked) return;
+      // Don't skip mid self-rate / override — finish the card.
+      if (meaningState.card?.awaitingRate || meaningState.card?.awaitingOverride) return;
+      meaningState.locked = true;
+      advanceMeaningCard(200);
     }
 
     // =========================================================================
@@ -1976,9 +2706,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     let transDismissCallback = null;
 
-    function clearDictKaraoke() {
+    function clearDictKaraoke(rootId = 'trans-karaoke') {
       clearKaraokeTimers(dictKaraokeTimers);
-      const row = document.getElementById('trans-karaoke');
+      const row = document.getElementById(rootId);
       if (!row) return;
       row.querySelectorAll('.wm-syl.is-active').forEach((el) => {
         el.classList.remove('is-active');
@@ -1991,8 +2721,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
      * Mount compact orthographic karaoke chips (SYL·a·bel).
      * @returns {HTMLElement[]}
      */
-    function mountDictKaraoke(syllables) {
-      const row = document.getElementById('trans-karaoke');
+    function mountDictKaraoke(syllables, rootId = 'trans-karaoke') {
+      const row = document.getElementById(rootId);
       if (!row) return [];
       row.replaceChildren();
       if (!syllables?.length) {
@@ -2020,11 +2750,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /**
      * Speak phrase with Schnapp-style duration-weighted syllable highlight.
      */
-    function speakGermanWithKaraoke(phrase, wordObj, gen, onDone) {
+    function speakGermanWithKaraoke(phrase, wordObj, gen, onDone, karaokeRootId = 'trans-karaoke') {
       const syllables = karaokeSyllablesForPhrase(phrase, {
         compound: wordObj?.compound || null,
       });
-      const nodes = mountDictKaraoke(syllables);
+      const nodes = mountDictKaraoke(syllables, karaokeRootId);
       if (!nodes.length) {
         speakGermanUtterance(phrase, gen, onDone);
         return;
@@ -2048,6 +2778,50 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           if (onDone) onDone();
         },
       });
+    }
+
+    /** Meaning-card cue: German TTS + karaoke when speech is on (with article). */
+    function speakMeaningCue(wordObj) {
+      clearDictKaraoke('meaning-karaoke');
+      if (!appState.speechEnabled || !wordObj) return;
+
+      const gen = ++piperSpeakGen;
+      try {
+        void unlockPiperAudio();
+        initAudio();
+      } catch (_) { /* ignore */ }
+
+      const phrase = formatSpokenPhrase(wordObj, true);
+      speakGermanWithKaraoke(phrase, wordObj, gen, null, 'meaning-karaoke');
+    }
+
+    /** Colored article + lemma for Meaning DE cues (HTML, already escaped lemma). */
+    function formatMeaningGermanHtml(wordObj) {
+      if (!wordObj) return '';
+      if (wordObj.domain === 'nouns' && ['der', 'die', 'das'].includes(wordObj.trait)) {
+        return formatGenderArticleHtml(wordObj);
+      }
+      const art = nounArticle(wordObj);
+      if (art) {
+        const st = TRAIT_STYLES[art];
+        const colorClass = st?.titleText || '';
+        return `<span class="wm-gender-article-text ${colorClass}">${art}</span>\u00a0${escapeBankHtml(wordObj.word)}`;
+      }
+      return escapeBankHtml(wordObj.word);
+    }
+
+    function nudgeMeaningArticleReminder() {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([28, 36, 28]);
+        }
+      } catch (_) { /* ignore */ }
+      const hint = document.getElementById('meaning-article-hint');
+      if (hint) {
+        hint.textContent = 'Reminder: add the article!';
+        hint.classList.remove('hidden');
+      }
+      playSound('sort');
     }
 
     function showTranslationPopup(wordObj, revealAnswer = false, options = {}) {
@@ -2743,6 +3517,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       hideTranslationPopup();
       setScreenVisible(elIntroScreen, false);
       setScreenVisible(elSprintScreen, false);
+      setScreenVisible(elMeaningScreen, false);
       setScreenVisible(elGameScreen, false);
 
       if (screenName === 'intro') {
@@ -2750,6 +3525,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         updateHeaderAndLegend();
       } else if (screenName === 'sprint') {
         setScreenVisible(elSprintScreen, true);
+      } else if (screenName === 'meaning') {
+        setScreenVisible(elMeaningScreen, true);
       } else if (screenName === 'game') {
         setScreenVisible(elGameScreen, true);
         startNewRound();
@@ -3622,8 +4399,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       resetSessionStats();
       try {
         if (needsBootstrapSprint(appState.domain)) {
+          ensureSessionStats().mode = 'sprint';
           startBootstrapSprint();
         } else {
+          ensureSessionStats().mode = 'sort';
           showScreen('game');
         }
       } catch (err) {
@@ -3641,6 +4420,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     document.getElementById('btn-bootstrap-intro').addEventListener('click', () => {
       resetSessionStats();
+      ensureSessionStats().mode = 'sprint';
       try {
         startBootstrapSprint();
       } catch (err) {
@@ -3653,6 +4433,53 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       if (appState.speechEnabled) {
         setTimeout(() => warmPiperVoice(), 280);
+      }
+    });
+
+    document.getElementById('btn-start-meaning')?.addEventListener('click', () => {
+      try {
+        startMeaningSession();
+      } catch (err) {
+        console.warn('[wort2] meaning navigation failed', err);
+      }
+    });
+
+    document.getElementById('btn-meaning-exit')?.addEventListener('click', () => {
+      meaningState = null;
+      clearDictKaraoke('meaning-karaoke');
+      leavePlayToIntro({ showReport: true });
+    });
+
+    document.getElementById('btn-meaning-skip')?.addEventListener('click', () => {
+      handleMeaningSkip();
+    });
+
+    document.getElementById('btn-meaning-check')?.addEventListener('click', () => {
+      handleMeaningTypeCheck();
+    });
+
+    document.getElementById('btn-meaning-gotit')?.addEventListener('click', () => {
+      handleMeaningGotIt();
+    });
+
+    document.getElementById('btn-meaning-close-enough')?.addEventListener('click', () => {
+      handleMeaningCloseEnough();
+    });
+
+    document.getElementById('btn-meaning-override-miss')?.addEventListener('click', () => {
+      handleMeaningOverrideMiss();
+    });
+
+    document.querySelectorAll('[data-meaning-rate]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleMeaningRate(btn.dataset.meaningRate);
+      });
+    });
+
+    document.getElementById('meaning-type-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleMeaningTypeCheck();
       }
     });
 
@@ -3997,6 +4824,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const scoreRowHtml = (w) => {
         const score = appState.scores[w.id] ?? 0;
         const tier = getTier(score);
+        const mScore = getMeaningScore(w.id);
+        const mTier = getTier(mScore);
         const pct = Math.round((score / MAX_SCORE) * 100);
         const unlocked = isCompoundUnlocked(w);
         const lock = unlocked
@@ -4008,7 +4837,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
                title="Long-press for dictionary">
             <span class="min-w-0 flex-1 truncate text-sm font-semibold inline-flex items-center gap-1" style="color:var(--ink)">${lock}<span class="truncate">${escapeBankHtml(formatDisplayWord(w))}</span></span>
             <div class="bank-pack-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-            <span class="bank-tier-pill bank-tier-${tier} wm-dict-score-pill">${score}</span>
+            <span class="bank-tier-pill bank-tier-${tier} wm-dict-score-pill" title="Grammar score">${score}</span>
+            <span class="bank-tier-pill bank-tier-${mTier} wm-dict-score-pill bank-meaning-pill" title="Meaning score">${mScore}</span>
           </div>
         `;
       };
@@ -4107,9 +4937,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     document.getElementById('confirm-toast-yes').addEventListener('click', () => {
       appState.introduced = {};
       appState.lastMissAt = {};
+      appState.meaningLastMissAt = {};
+      appState.meaningUserAliases = {};
       VOCAB_DATA.forEach(item => {
         const seed = typeof item.initialScore === 'number' ? item.initialScore : 0;
         appState.scores[item.id] = seed;
+        appState.meaningScores[item.id] = 0;
         if (getTier(seed) !== 'learning') {
           appState.introduced[item.id] = true;
         }

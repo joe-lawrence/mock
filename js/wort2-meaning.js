@@ -1,0 +1,302 @@
+/**
+ * Meaning-mode helpers: gloss aliases, answer matching, MC distractors.
+ */
+
+/** Normalize for answer compare: NFKC, lower, ß↔ss, strip punct, collapse space. */
+export function normalizeMeaningAnswer(raw) {
+  let s = String(raw || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+/** Token set for synonym overlap checks. */
+export function meaningTokens(raw) {
+  const n = normalizeMeaningAnswer(raw);
+  if (!n) return new Set();
+  return new Set(n.split(' ').filter((t) => t.length >= 2));
+}
+
+/**
+ * Split a gloss into raw alias candidates (before normalize).
+ * Always keeps the full string; also splits on / , " or ", ;
+ */
+export function splitGlossParts(meaning) {
+  const full = String(meaning || '').trim();
+  if (!full) return [];
+  const parts = new Set([full]);
+  const chunks = full.split(/\s*\/\s*|\s+or\s+|;\s*/i);
+  for (const c of chunks) {
+    const t = c.trim();
+    if (t.length >= 2) parts.add(t);
+  }
+  return [...parts];
+}
+
+/** Primary display gloss (first slash segment, else full). */
+export function primaryMeaningGloss(wordObj) {
+  const full = String(wordObj?.meaning || '').trim();
+  if (!full) return '';
+  const first = full.split(/\s*\/\s*|\s+or\s+|;\s*/i)[0]?.trim();
+  return first || full;
+}
+
+/**
+ * Accept set for EN answers (normalized strings).
+ * Includes full gloss, slash parts, and optional meaningAliases[].
+ */
+export function getMeaningAcceptSet(wordObj) {
+  const out = new Set();
+  const add = (raw) => {
+    const n = normalizeMeaningAnswer(raw);
+    if (n) out.add(n);
+  };
+  for (const part of splitGlossParts(wordObj?.meaning)) add(part);
+  const curated = wordObj?.meaningAliases;
+  if (Array.isArray(curated)) {
+    for (const a of curated) add(a);
+  }
+  return out;
+}
+
+/** Nominative article for Meaning prompts/answers, when known. */
+export function nounArticle(wordObj) {
+  if (!wordObj) return null;
+  if (wordObj.pos === 'noun' && ['der', 'die', 'das'].includes(wordObj.trait)) {
+    return wordObj.trait;
+  }
+  if (['der', 'die', 'das'].includes(wordObj.genderArticle)) {
+    return wordObj.genderArticle;
+  }
+  return null;
+}
+
+/** `die Zeitung` when an article is known; otherwise bare lemma. */
+export function formatGermanLemmaWithArticle(wordObj) {
+  const lemma = String(wordObj?.word || '').trim();
+  if (!lemma) return '';
+  const art = nounArticle(wordObj);
+  return art ? `${art} ${lemma}` : lemma;
+}
+
+/** Accept set for DE answers (invert type) — article required for nouns. */
+export function getLemmaAcceptSet(wordObj) {
+  const out = new Set();
+  const full = formatGermanLemmaWithArticle(wordObj);
+  const n = normalizeMeaningAnswer(full);
+  if (n) out.add(n);
+  return out;
+}
+
+export function answersMatchAcceptSet(userRaw, acceptSet) {
+  const n = normalizeMeaningAnswer(userRaw);
+  if (!n || !acceptSet || acceptSet.size === 0) return false;
+  if (acceptSet.has(n)) return true;
+  return false;
+}
+
+/**
+ * Score a typed German answer.
+ * @returns {{ correct: boolean, missingArticle?: boolean, article?: string|null, wrongArticle?: boolean }}
+ */
+export function scoreTypedGermanAnswer(userRaw, wordObj) {
+  const accept = getLemmaAcceptSet(wordObj);
+  if (answersMatchAcceptSet(userRaw, accept)) {
+    return { correct: true };
+  }
+  const art = nounArticle(wordObj);
+  const lemma = String(wordObj?.word || '').trim();
+  if (!art || !lemma) return { correct: false };
+
+  const n = normalizeMeaningAnswer(userRaw);
+  const bare = normalizeMeaningAnswer(lemma);
+  if (n === bare) {
+    return { correct: false, missingArticle: true, article: art };
+  }
+  for (const a of ['der', 'die', 'das']) {
+    if (n === normalizeMeaningAnswer(`${a} ${lemma}`) && a !== art) {
+      // Wrong article ≠ missing — no second-chance nudge.
+      return { correct: false, wrongArticle: true, article: art };
+    }
+  }
+  return { correct: false };
+}
+
+/** True if two gloss accept-sets share a content token (synonym-ish). */
+export function glossSetsOverlap(aSet, bSet) {
+  if (!aSet?.size || !bSet?.size) return false;
+  const tokensA = new Set();
+  for (const s of aSet) {
+    for (const t of s.split(' ')) {
+      if (t.length >= 2) tokensA.add(t);
+    }
+  }
+  for (const s of bSet) {
+    for (const t of s.split(' ')) {
+      if (t.length >= 2 && tokensA.has(t)) return true;
+    }
+  }
+  return false;
+}
+
+/** Cheap string similarity 0..1 (shared prefix + length). */
+export function stringSimilarity(a, b) {
+  const x = normalizeMeaningAnswer(a);
+  const y = normalizeMeaningAnswer(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  let pref = 0;
+  const lim = Math.min(x.length, y.length);
+  while (pref < lim && x[pref] === y[pref]) pref += 1;
+  const prefScore = pref / Math.max(x.length, y.length);
+  const lenScore = 1 - Math.abs(x.length - y.length) / Math.max(x.length, y.length);
+  // Bigram Jaccard for a bit of mid-string similarity.
+  const grams = (s) => {
+    const g = new Set();
+    for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2));
+    return g;
+  };
+  const ga = grams(x);
+  const gb = grams(y);
+  let inter = 0;
+  for (const g of ga) if (gb.has(g)) inter += 1;
+  const union = ga.size + gb.size - inter || 1;
+  const jacc = inter / union;
+  return prefScore * 0.35 + lenScore * 0.15 + jacc * 0.5;
+}
+
+/**
+ * Invert probability by meaning score (Learned+ only).
+ * 3→0.30 … 5→0.45 … 6→0.50 … 8→0.70
+ */
+export function meaningInvertChance(score) {
+  const s = Number(score) || 0;
+  if (s < 3) return 0;
+  if (s <= 5) return 0.3 + ((s - 3) / 2) * 0.15;
+  if (s <= 8) return 0.5 + ((s - 6) / 2) * 0.2;
+  return 0.7;
+}
+
+/**
+ * Pick up to `count` distractor words.
+ * @param {object} target
+ * @param {object[]} pool same-domain candidates
+ * @param {{ direction: 'de-en'|'en-de', preferPackIds?: Set<number>, count?: number }} opts
+ */
+export function pickMeaningDistractors(target, pool, opts = {}) {
+  const direction = opts.direction || 'de-en';
+  const count = opts.count ?? 3;
+  const preferPackIds = opts.preferPackIds || null;
+  const targetAccept = getMeaningAcceptSet(target);
+  const targetLemmaLabel = formatGermanLemmaWithArticle(target);
+  const targetPrimary = primaryMeaningGloss(target);
+
+  const usedLabels = new Set();
+  if (direction === 'de-en') {
+    usedLabels.add(normalizeMeaningAnswer(targetPrimary));
+    for (const a of targetAccept) usedLabels.add(a);
+  } else {
+    usedLabels.add(normalizeMeaningAnswer(targetLemmaLabel));
+  }
+
+  const scored = [];
+  for (const w of pool || []) {
+    if (!w || w.id === target.id) continue;
+    const candAccept = getMeaningAcceptSet(w);
+    if (glossSetsOverlap(targetAccept, candAccept)) continue;
+
+    let label;
+    if (direction === 'de-en') {
+      label = primaryMeaningGloss(w);
+      const n = normalizeMeaningAnswer(label);
+      if (!n || usedLabels.has(n)) continue;
+      // Also skip if this primary is an accepted alias of the target.
+      if (targetAccept.has(n)) continue;
+    } else {
+      label = formatGermanLemmaWithArticle(w);
+      const n = normalizeMeaningAnswer(label);
+      if (!n || usedLabels.has(n)) continue;
+    }
+
+    const samePos = w.pos && target.pos && w.pos === target.pos ? 1 : 0;
+    const samePack =
+      preferPackIds && preferPackIds.has(w.level) ? 1 : w.level === target.level ? 0.75 : 0;
+    // Always rank by German lemma spelling (even when MC labels are English).
+    const sim = stringSimilarity(target.word, w.word);
+
+    scored.push({
+      word: w,
+      label,
+      score: samePos * 2 + samePack * 1.5 + sim * 3,
+    });
+  }
+
+  scored.sort((a, b) => b.score - a.score || Math.random() - 0.5);
+
+  const picked = [];
+  for (const row of scored) {
+    if (picked.length >= count) break;
+    const n = normalizeMeaningAnswer(row.label);
+    if (usedLabels.has(n)) continue;
+    usedLabels.add(n);
+    picked.push(row.word);
+  }
+
+  // Fill randomly if thin.
+  if (picked.length < count) {
+    const rest = shuffleCopy(
+      (pool || []).filter(
+        (w) =>
+          w &&
+          w.id !== target.id &&
+          !picked.some((p) => p.id === w.id) &&
+          !glossSetsOverlap(targetAccept, getMeaningAcceptSet(w)),
+      ),
+    );
+    for (const w of rest) {
+      if (picked.length >= count) break;
+      const label =
+        direction === 'de-en' ? primaryMeaningGloss(w) : formatGermanLemmaWithArticle(w);
+      const n = normalizeMeaningAnswer(label);
+      if (!n || usedLabels.has(n)) continue;
+      usedLabels.add(n);
+      picked.push(w);
+    }
+  }
+
+  return picked.slice(0, count);
+}
+
+/**
+ * Build 4 shuffled MC options.
+ * @returns {{ label: string, wordId: string, correct: boolean }[]}
+ */
+export function buildMeaningMcOptions(target, distractors, direction = 'de-en') {
+  const correctLabel =
+    direction === 'de-en'
+      ? primaryMeaningGloss(target)
+      : formatGermanLemmaWithArticle(target);
+  const options = [
+    { label: correctLabel, wordId: target.id, correct: true },
+    ...distractors.map((w) => ({
+      label:
+        direction === 'de-en' ? primaryMeaningGloss(w) : formatGermanLemmaWithArticle(w),
+      wordId: w.id,
+      correct: false,
+    })),
+  ];
+  return shuffleCopy(options);
+}
+
+function shuffleCopy(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}

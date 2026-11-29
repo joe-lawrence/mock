@@ -1,0 +1,146 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeMeaningAnswer,
+  splitGlossParts,
+  primaryMeaningGloss,
+  getMeaningAcceptSet,
+  getLemmaAcceptSet,
+  answersMatchAcceptSet,
+  formatGermanLemmaWithArticle,
+  scoreTypedGermanAnswer,
+  glossSetsOverlap,
+  stringSimilarity,
+  meaningInvertChance,
+  pickMeaningDistractors,
+  buildMeaningMcOptions,
+} from './wort2-meaning.js';
+
+describe('wort2-meaning', () => {
+  const wohnung = {
+    id: 'vocab.nouns.wohnung',
+    word: 'Wohnung',
+    meaning: 'apartment / flat',
+    pos: 'noun',
+    level: 1,
+    domain: 'nouns',
+  };
+  const um = {
+    id: 'vocab.case.um',
+    word: 'um',
+    meaning: 'around / for',
+    meaningAliases: ['about'],
+    pos: 'prep',
+    level: 1,
+    domain: 'case',
+  };
+
+  it('normalizes ß and punctuation', () => {
+    assert.equal(normalizeMeaningAnswer('Straße!'), 'strasse');
+    assert.equal(normalizeMeaningAnswer('  Bill / Invoice '), 'bill invoice');
+  });
+
+  it('splits slash glosses and keeps full string', () => {
+    const parts = splitGlossParts('apartment / flat');
+    assert.ok(parts.includes('apartment / flat'));
+    assert.ok(parts.includes('apartment'));
+    assert.ok(parts.includes('flat'));
+  });
+
+  it('primary gloss is first segment', () => {
+    assert.equal(primaryMeaningGloss(wohnung), 'apartment');
+  });
+
+  it('accept set includes aliases and curated meaningAliases', () => {
+    const set = getMeaningAcceptSet(um);
+    assert.ok(answersMatchAcceptSet('around', set));
+    assert.ok(answersMatchAcceptSet('for', set));
+    assert.ok(answersMatchAcceptSet('about', set));
+    assert.ok(answersMatchAcceptSet('Around / For', set));
+  });
+
+  it('detects synonym gloss overlap', () => {
+    const a = getMeaningAcceptSet({ meaning: 'bill / invoice' });
+    const b = getMeaningAcceptSet({ meaning: 'invoice' });
+    assert.equal(glossSetsOverlap(a, b), true);
+    const c = getMeaningAcceptSet({ meaning: 'newspaper' });
+    assert.equal(glossSetsOverlap(a, c), false);
+  });
+
+  it('invert chance rises with score', () => {
+    assert.equal(meaningInvertChance(2), 0);
+    assert.ok(Math.abs(meaningInvertChance(3) - 0.3) < 1e-9);
+    assert.ok(Math.abs(meaningInvertChance(5) - 0.45) < 1e-9);
+    assert.ok(Math.abs(meaningInvertChance(8) - 0.7) < 1e-9);
+  });
+
+  it('distractors prefer similarly spelled German lemmas and skip synonym glosses', () => {
+    const target = {
+      id: 't1',
+      word: 'Rechnung',
+      meaning: 'bill / invoice',
+      pos: 'noun',
+      level: 1,
+      domain: 'nouns',
+    };
+    const pool = [
+      { id: 'a', word: 'Meinung', meaning: 'opinion', pos: 'noun', level: 1, domain: 'nouns' },
+      { id: 'b', word: 'Zeitung', meaning: 'newspaper', pos: 'noun', level: 1, domain: 'nouns' },
+      { id: 'c', word: 'Invoice', meaning: 'invoice', pos: 'noun', level: 1, domain: 'nouns' },
+      { id: 'd', word: 'Wohnung', meaning: 'apartment / flat', pos: 'noun', level: 2, domain: 'nouns' },
+      { id: 'e', word: 'helfen', meaning: 'to help', pos: 'verb', level: 1, domain: 'nouns' },
+    ];
+    const picks = pickMeaningDistractors(target, pool, {
+      direction: 'de-en',
+      preferPackIds: new Set([1]),
+      count: 3,
+    });
+    assert.ok(!picks.some((p) => p.id === 'c'), 'synonym gloss excluded');
+    assert.equal(picks.length, 3);
+    // -ung neighbors should outrank unrelated helfen when filling by DE similarity.
+    assert.ok(
+      picks.filter((p) => ['a', 'b', 'd'].includes(p.id)).length >= 2,
+      'prefer German near-spellings',
+    );
+    const opts = buildMeaningMcOptions(target, picks, 'de-en');
+    assert.equal(opts.length, 4);
+    assert.equal(opts.filter((o) => o.correct).length, 1);
+    assert.ok(opts.some((o) => o.label === 'bill'));
+  });
+
+  it('stringSimilarity ranks German near-spellings higher', () => {
+    assert.ok(stringSimilarity('Rechnung', 'Meinung') > stringSimilarity('Rechnung', 'helfen'));
+  });
+
+  it('German answers require article; bare lemma nudges missingArticle', () => {
+    const n = {
+      word: 'Zeitung',
+      pos: 'noun',
+      trait: 'die',
+      meaning: 'newspaper',
+    };
+    assert.equal(formatGermanLemmaWithArticle(n), 'die Zeitung');
+    assert.ok(answersMatchAcceptSet('die Zeitung', getLemmaAcceptSet(n)));
+    assert.equal(answersMatchAcceptSet('Zeitung', getLemmaAcceptSet(n)), false);
+    const miss = scoreTypedGermanAnswer('zeitung', n);
+    assert.equal(miss.correct, false);
+    assert.equal(miss.missingArticle, true);
+    assert.equal(miss.article, 'die');
+    assert.equal(scoreTypedGermanAnswer('die Zeitung', n).correct, true);
+  });
+
+  it('wrong article is a miss, not a missing-article nudge', () => {
+    const n = {
+      word: 'Statue',
+      pos: 'noun',
+      trait: 'die',
+      meaning: 'statue',
+    };
+    const wrong = scoreTypedGermanAnswer('das Statue', n);
+    assert.equal(wrong.correct, false);
+    assert.equal(wrong.wrongArticle, true);
+    assert.equal(wrong.missingArticle, undefined);
+    assert.equal(wrong.article, 'die');
+    assert.equal(scoreTypedGermanAnswer('der Statue', n).missingArticle, undefined);
+  });
+});
