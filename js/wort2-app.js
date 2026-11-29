@@ -189,8 +189,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let bankPackFilter = 'all';   // pack id or 'all'
     let bankSort = 'pack';
     let bankQuery = '';
-    let bankOpenId = null;        // expanded row in word bank
-    let bankRenderLimit = 40;     // paginate — full list freezes iPhone Safari
+    let bankOpenId = null;        // legacy expanded-row id (unused in lean bank)
+    let bankRenderLimit = 40;
+    /** Which pack/deck is expanded in All-words bank (`null` = all collapsed). */
+    let bankExpandedPackId = null;
     /** 'full' = Word Bank drawer; 'pack' = lean pack score preview from home long-press. */
     let bankViewMode = 'full';
     const BANK_PAGE_SIZE = 40;
@@ -451,6 +453,31 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       learned: 'Learned',
       mastered: 'Mastered',
     };
+
+    /*
+     * Bootstrap Icons (lock / chevron-down) — MIT License.
+     * Copyright (c) 2019-2024 The Bootstrap Authors
+     *
+     * Permission is hereby granted, free of charge, to any person obtaining a copy
+     * of this software and associated documentation files (the "Software"), to deal
+     * in the Software without restriction, including without limitation the rights
+     * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     * copies of the Software, and to permit persons to whom the Software is
+     * furnished to do so, subject to the following conditions:
+     *
+     * The above copyright notice and this permission notice shall be included in
+     * all copies or substantial portions of the Software.
+     *
+     * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+     * THE SOFTWARE.
+     */
+    const ICON_LOCK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-lock bank-lock-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M8 0a4 4 0 0 1 4 4v2.05a2.5 2.5 0 0 1 2 2.45v5a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 13.5v-5a2.5 2.5 0 0 1 2-2.45V4a4 4 0 0 1 4-4M4.5 7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7zM8 1a3 3 0 0 0-3 3v2h6V4a3 3 0 0 0-3-3"/></svg>`;
+    const ICON_CHEVRON_DOWN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-chevron-down bank-deck-chevron-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/></svg>`;
 
     /** Score pill for the dictionary popup header (tier color + numeric score). */
     function fillDictScorePill(el, wordObj) {
@@ -1733,20 +1760,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let highlightedSide = null; // null | 'left' | 'right'
     let highlightedWordId = null; // word id currently highlighted during Answer Mode TTS
     let highlightedRootEl = null; // DOM node currently inverted for TTS readout
-    /** Pointers still down — long-press open must wait for release before text select. */
-    const activePointers = new Set();
     let dictSelectUnlockCleanup = null;
     let dictSelectLocked = false;
-
-    window.addEventListener('pointerdown', (e) => {
-      activePointers.add(e.pointerId);
-    }, true);
-    window.addEventListener('pointerup', (e) => {
-      activePointers.delete(e.pointerId);
-    }, true);
-    window.addEventListener('pointercancel', (e) => {
-      activePointers.delete(e.pointerId);
-    }, true);
 
     function clearWindowSelection() {
       try {
@@ -1767,8 +1782,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     /**
      * Long-press opens the card under a still-held finger; iOS then selects
-     * the newly selectable text. Keep selection off until that gesture ends
-     * so only a *new* press can select/copy.
+     * the newly selectable text. Keep selection off until that opening
+     * gesture ends (or a short safety timeout), then re-enable for a new press.
      */
     function deferDictTextSelectUntilIdle() {
       cleanupDictSelectArm();
@@ -1776,14 +1791,18 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       elTransCard.classList.remove('wm-selectable');
       clearWindowSelection();
 
+      let unlocked = false;
+
       const onSelChange = () => {
         if (dictSelectLocked) clearWindowSelection();
       };
 
       const unlock = () => {
-        if (!dictSelectLocked) return;
-        if (activePointers.size > 0) return;
+        if (unlocked) return;
+        unlocked = true;
         cleanupDictSelectArm();
+        // Next frame: clear any residual selection from the open gesture, then
+        // allow a fresh press to select/copy.
         requestAnimationFrame(() => {
           clearWindowSelection();
           if (!elTransPopover.classList.contains('hidden')) {
@@ -1792,22 +1811,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         });
       };
 
-      const onPointerIdle = () => unlock();
       document.addEventListener('selectionchange', onSelChange);
-      window.addEventListener('pointerup', onPointerIdle, true);
-      window.addEventListener('pointercancel', onPointerIdle, true);
-      const safety = setTimeout(unlock, 1200);
+      window.addEventListener('pointerup', unlock, true);
+      window.addEventListener('pointercancel', unlock, true);
+      window.addEventListener('touchend', unlock, true);
+      // Always recover even if iOS drops the pointerup (leaked/missing events).
+      const safety = setTimeout(unlock, 450);
 
       dictSelectUnlockCleanup = () => {
         document.removeEventListener('selectionchange', onSelChange);
-        window.removeEventListener('pointerup', onPointerIdle, true);
-        window.removeEventListener('pointercancel', onPointerIdle, true);
+        window.removeEventListener('pointerup', unlock, true);
+        window.removeEventListener('pointercancel', unlock, true);
+        window.removeEventListener('touchend', unlock, true);
         clearTimeout(safety);
         dictSelectLocked = false;
       };
-
-      // Tap-to-open path: finger already up → unlock on the next turn.
-      queueMicrotask(unlock);
     }
 
     const BUILDS_EXAMPLE_LIMIT = 3;
@@ -3691,8 +3709,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function syncBankChrome() {
       const pack = bankViewMode === 'pack';
+      // Pack preview: title only. All-words: search + footer (Reset).
       document.getElementById('bank-filters-search')?.classList.toggle('hidden', pack);
-      document.getElementById('bank-filters-tier')?.classList.toggle('hidden', pack);
+      document.getElementById('bank-filters-pack-sort')?.classList.add('hidden');
+      document.getElementById('bank-filters-tier')?.classList.add('hidden');
       document.getElementById('bank-modal-footer')?.classList.toggle('hidden', pack);
     }
 
@@ -3712,6 +3732,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       bankRenderLimit = BANK_PAGE_SIZE;
       if (opts.packId != null && opts.packId !== '') {
         bankViewMode = 'pack';
+        bankExpandedPackId = null;
         bankPackFilter = String(opts.packId);
         bankFilter = 'all';
         bankTraitFilter = 'all';
@@ -3719,6 +3740,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         bankSort = 'score-asc';
       } else {
         bankViewMode = 'full';
+        bankExpandedPackId = null;
+        bankPackFilter = 'all';
+        bankFilter = 'all';
+        bankTraitFilter = 'all';
+        bankSort = 'pack';
       }
       syncBankPackOptions();
       syncBankTraitFilterButtons();
@@ -3768,6 +3794,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         bankQuery = elBankSearch.value.trim();
         bankOpenId = null;
         bankRenderLimit = BANK_PAGE_SIZE;
+        // Searching: auto-open the first matching deck.
+        bankExpandedPackId = null;
         renderWordBank();
       }, 120);
     });
@@ -3825,59 +3853,46 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           if (bankSort === 'score-desc') return sb - sa || a.word.localeCompare(b.word, 'de');
           if (bankSort === 'alpha') return a.word.localeCompare(b.word, 'de');
           if (bankSort === 'miss') return mb - ma || a.level - b.level || a.word.localeCompare(b.word, 'de');
-          return a.level - b.level || sb - sa || a.word.localeCompare(b.word, 'de');
+          // Default / pack: group by pack, learning-first within pack.
+          return a.level - b.level || sa - sb || a.word.localeCompare(b.word, 'de');
         });
 
-      const visible = items.slice(0, bankRenderLimit);
-      const remaining = Math.max(0, items.length - visible.length);
       const packPreview = bankViewMode === 'pack';
 
       if (elBankCountLine) {
-        if (packPreview) {
-          elBankCountLine.textContent = remaining
-            ? `${visible.length} of ${items.length} · long-press for dictionary`
-            : `${items.length} words · long-press for dictionary`;
-        } else {
-          elBankCountLine.textContent = remaining
-            ? `Showing ${visible.length} of ${items.length} matches · tap a row for gloss + example`
-            : `Showing ${items.length} of ${domainItems.length} · tap a row for gloss + example`;
-        }
+        elBankCountLine.textContent = packPreview
+          ? `${items.length} words · long-press for dictionary`
+          : `${items.length} words · tap a deck · long-press a word for dictionary`;
       }
 
       if (items.length === 0) {
         elBankList.innerHTML = `
           <div class="rounded-xl border border-dashed p-4 text-center text-xs" style="border-color:var(--line);color:var(--muted)">
-            No words match these filters.
+            No words match.
           </div>`;
         return;
       }
 
-      if (packPreview) {
-        elBankList.innerHTML = visible.map((w) => {
-          const score = appState.scores[w.id] ?? 0;
-          const tier = getTier(score);
-          const pct = Math.round((score / MAX_SCORE) * 100);
-          const unlocked = isCompoundUnlocked(w);
-          const lock = unlocked ? '' : '🔒 ';
-          return `
-            <div class="bank-pack-row${unlocked ? '' : ' opacity-70'}"
-                 data-bank-word-id="${escapeBankHtml(w.id)}" role="button" tabindex="0"
-                 title="Long-press for dictionary">
-              <span class="min-w-0 flex-1 truncate text-sm font-semibold" style="color:var(--ink)">${lock}${escapeBankHtml(formatDisplayWord(w))}</span>
-              <div class="bank-pack-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-              <span class="bank-tier-pill bank-tier-${tier} wm-dict-score-pill">${score}</span>
-            </div>
-          `;
-        }).join('') + (remaining
-          ? `<button type="button" id="bank-show-more" class="w-full py-2.5 rounded-xl text-xs font-bold wm-chip">Show ${Math.min(BANK_PAGE_SIZE, remaining)} more (${remaining} left)</button>`
-          : '');
+      const scoreRowHtml = (w) => {
+        const score = appState.scores[w.id] ?? 0;
+        const tier = getTier(score);
+        const pct = Math.round((score / MAX_SCORE) * 100);
+        const unlocked = isCompoundUnlocked(w);
+        const lock = unlocked
+          ? ''
+          : `<span class="bank-lock" title="Locked: learn the root word to Learned first" aria-label="Locked until root is Learned">${ICON_LOCK_SVG}</span>`;
+        return `
+          <div class="bank-pack-row${unlocked ? '' : ' opacity-70'}"
+               data-bank-word-id="${escapeBankHtml(w.id)}" role="button" tabindex="0"
+               title="Long-press for dictionary">
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold inline-flex items-center gap-1" style="color:var(--ink)">${lock}<span class="truncate">${escapeBankHtml(formatDisplayWord(w))}</span></span>
+            <div class="bank-pack-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+            <span class="bank-tier-pill bank-tier-${tier} wm-dict-score-pill">${score}</span>
+          </div>
+        `;
+      };
 
-        document.getElementById('bank-show-more')?.addEventListener('click', (e) => {
-          e.stopPropagation();
-          bankRenderLimit += BANK_PAGE_SIZE;
-          renderWordBank();
-        });
-
+      const bindDictLongPress = () => {
         elBankList.querySelectorAll('[data-bank-word-id]').forEach((row) => {
           const wordObj = VOCAB_DATA.find((w) => w.id === row.dataset.bankWordId);
           if (!wordObj) return;
@@ -3887,156 +3902,70 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             }
           });
         });
+      };
+
+      // Single-pack preview: flat list (small), no pagination.
+      if (packPreview) {
+        elBankList.innerHTML = items.map(scoreRowHtml).join('');
+        bindDictLongPress();
         return;
       }
 
-      elBankList.innerHTML = visible.map(w => {
-        const score = appState.scores[w.id] ?? 0;
-        const tier = getTier(score);
-        const st = TRAIT_STYLES[w.trait];
-        const unlocked = isCompoundUnlocked(w);
-        const pct = Math.round((score / MAX_SCORE) * 100);
-        const taught = isIntroduced(w.id);
-        const missAt = appState.lastMissAt?.[w.id] || 0;
-        const open = bankOpenId === w.id;
-        const def = dictionaryDefinition(w);
-        const example = getExampleSentence(w, DICTIONARY);
-        const buildsHint = !w.compound ? formatBuildsHint(w) : '';
+      // All-words: decks collapsed; tap a deck to expand its words.
+      const levels = LEVEL_DEFINITIONS[appState.domain] || [];
+      const byPack = new Map();
+      for (const w of items) {
+        const key = w.level;
+        if (!byPack.has(key)) byPack.set(key, []);
+        byPack.get(key).push(w);
+      }
 
-        const tierBadge = tier === 'mastered'
-          ? '<span class="bank-tier-pill bank-tier-mastered">Mastered</span>'
-          : tier === 'learned'
-            ? '<span class="bank-tier-pill bank-tier-learned">Learned</span>'
-            : '<span class="bank-tier-pill bank-tier-learning">Learning</span>';
+      // If searching and nothing expanded yet, open the first matching deck.
+      if (bankQuery && bankExpandedPackId == null && byPack.size > 0) {
+        bankExpandedPackId = [...byPack.keys()][0];
+      }
 
-        const statusChips = [
-          taught
-            ? '<span class="bank-chip-taught px-1.5 py-0.5 rounded text-[9px] font-bold">Taught</span>'
-            : '<span class="bank-chip-cold px-1.5 py-0.5 rounded text-[9px] font-bold">Not taught</span>',
-          missAt
-            ? `<span class="bank-chip-miss px-1.5 py-0.5 rounded text-[9px] font-bold">Miss ${escapeBankHtml(formatMissAge(missAt))}</span>`
-            : ''
-        ].filter(Boolean).join('');
-
-        const compoundSub = w.compound
-          ? `<p class="text-[10px] font-mono ${unlocked ? 'text-amber-700' : 'text-zinc-400'} mt-0.5">${unlocked ? '' : '🔒 '}${escapeBankHtml(w.compound.prefix)} + ${escapeBankHtml(w.compound.rootTrait)} ${escapeBankHtml(w.compound.rootWord)}</p>`
-          : buildsHint
-            ? `<p class="text-[10px] font-mono text-amber-700 mt-0.5">${escapeBankHtml(buildsHint)}</p>`
-            : '';
-
-        const dictCard = buildDictionaryCard(w, { full: true, revealAnswer: true });
-        const pluralLine = dictCard.showPluralLine
-          ? `<p class="text-[11px] font-semibold" style="color:var(--ink)">Plural: die ${escapeBankHtml(w.pluralForm)}</p>`
-          : '';
-        const bulletLines = dictCard.bullets?.length
-          ? `<ul class="text-[12px] leading-snug space-y-0.5" style="color:var(--muted)">${dictCard.bullets.map((b) => `<li>• ${escapeBankHtml(b)}</li>`).join('')}</ul>`
-          : '';
-
-        const detail = open ? `
-          <div class="mt-2.5 pt-2.5 border-t space-y-1.5 text-left" style="border-color:var(--line)" data-bank-detail>
-            <p class="text-xs leading-snug" style="color:var(--ink)">${escapeBankHtml(def)}</p>
-            ${bulletLines}
-            ${pluralLine}
-            ${example ? `
-              <p class="text-[11px] leading-snug font-semibold" style="color:var(--ink)">${escapeBankHtml(example.de)}</p>
-              <p class="text-[10px] leading-snug" style="color:var(--muted)">${escapeBankHtml(example.en)}</p>
-            ` : ''}
-            ${w.note ? `<p class="text-[10px]" style="color:var(--muted)">${escapeBankHtml(w.note)}</p>` : ''}
-            <div class="flex items-center gap-2 pt-1 flex-wrap">
-              <button type="button" data-bank-practice="${escapeBankHtml(w.id)}" class="wm-btn-ok px-2.5 py-1 text-[10px] rounded-full">Practice this</button>
-              <button type="button" data-bank-speak="${escapeBankHtml(w.id)}" class="wm-chip px-2.5 py-1 text-[10px]">Hear word</button>
-              ${example ? `<button type="button" data-bank-speak-example="${escapeBankHtml(w.id)}" class="wm-chip px-2.5 py-1 text-[10px]">Hear example</button>` : ''}
-            </div>
-          </div>
-        ` : '';
-
-        return `
-          <div class="bank-row p-2.5 rounded-xl border border-zinc-200/80 ${open ? 'is-open' : ''} ${unlocked ? 'bg-zinc-50/60' : 'bg-zinc-100/80 opacity-80'} cursor-pointer"
-               data-bank-word-id="${escapeBankHtml(w.id)}" role="button" tabindex="0">
-            <div class="flex items-start justify-between gap-2.5">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  ${dictCard.showTraitPill ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${st.badgeBg}">${w.trait}</span>` : ''}
-                  <span class="font-bold text-sm text-zinc-900 wm-word-scroll">${escapeBankHtml(dictCard.citation)}</span>
-                </div>
-                <p class="text-xs text-zinc-400 wm-word-scroll mt-0.5">— ${escapeBankHtml(w.meaning || '')}</p>
-                <div class="flex items-center gap-1 flex-wrap mt-1">${statusChips}</div>
-                ${compoundSub}
-                <div class="mt-1.5 flex items-center gap-2">
-                  <div class="flex-1 h-1.5 bg-zinc-200 rounded-full overflow-hidden">
-                    <div class="h-full bg-zinc-800 rounded-full transition-all" style="width: ${pct}%;background:var(--ink)"></div>
-                  </div>
-                  <span class="text-[11px] font-mono text-zinc-500 shrink-0">${score}/${MAX_SCORE} · Pack ${w.level}</span>
-                </div>
-              </div>
-              <div class="shrink-0 flex flex-col items-end gap-1">
-                ${tierBadge}
-                <span class="text-[10px]" style="color:var(--faint)">${open ? '▲' : '▼'}</span>
+      const decksHtml = levels
+        .filter((lvl) => byPack.has(lvl.id))
+        .map((lvl) => {
+          const words = byPack.get(lvl.id) || [];
+          const open = bankExpandedPackId === lvl.id;
+          const learnedOrBetter = words.filter((w) => (appState.scores[w.id] ?? 0) >= 3).length;
+          return `
+            <div class="bank-deck${open ? ' is-open' : ''}" data-bank-deck="${lvl.id}">
+              <button type="button" class="bank-deck-toggle" data-bank-deck-toggle="${lvl.id}" aria-expanded="${open ? 'true' : 'false'}">
+                <span class="bank-deck-title truncate">${escapeBankHtml(lvl.title)}</span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span class="bank-deck-meta">${learnedOrBetter}/${words.length}</span>
+                  <span class="bank-deck-chevron" aria-hidden="true">${ICON_CHEVRON_DOWN_SVG}</span>
+                </span>
+              </button>
+              <div class="bank-deck-body">
+                ${open ? words.map(scoreRowHtml).join('') : ''}
               </div>
             </div>
-            ${detail}
-          </div>
-        `;
-      }).join('') + (remaining
-        ? `<button type="button" id="bank-show-more" class="w-full py-2.5 rounded-xl text-xs font-bold wm-chip">Show ${Math.min(BANK_PAGE_SIZE, remaining)} more (${remaining} left)</button>`
-        : '');
+          `;
+        })
+        .join('');
 
-      document.getElementById('bank-show-more')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        bankRenderLimit += BANK_PAGE_SIZE;
-        renderWordBank();
-      });
+      elBankList.innerHTML = decksHtml;
 
-      elBankList.querySelectorAll('[data-bank-word-id]').forEach(row => {
-        const id = row.dataset.bankWordId;
-        row.addEventListener('click', (e) => {
-          if (e.target.closest('[data-bank-speak], [data-bank-speak-example], [data-bank-practice]')) return;
-          if (hasTextSelection()) return;
-          bankOpenId = bankOpenId === id ? null : id;
+      elBankList.querySelectorAll('[data-bank-deck-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.bankDeckToggle);
+          bankExpandedPackId = bankExpandedPackId === id ? null : id;
           renderWordBank();
-          if (bankOpenId) {
+          if (bankExpandedPackId != null) {
             requestAnimationFrame(() => {
-              elBankList.querySelector(`[data-bank-word-id="${CSS.escape(bankOpenId)}"]`)
+              elBankList
+                .querySelector(`[data-bank-deck="${bankExpandedPackId}"]`)
                 ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             });
           }
         });
       });
 
-      elBankList.querySelectorAll('[data-bank-practice]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          practiceWordFromBank(btn.dataset.bankPractice);
-        });
-      });
-
-      elBankList.querySelectorAll('[data-bank-speak]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const wordObj = VOCAB_DATA.find(w => w.id === btn.dataset.bankSpeak);
-          if (!wordObj) return;
-          initAudio();
-          speakGermanWord(wordObj, true);
-        });
-      });
-
-      elBankList.querySelectorAll('[data-bank-speak-example]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const wordObj = VOCAB_DATA.find(w => w.id === btn.dataset.bankSpeakExample);
-          const example = getExampleSentence(wordObj, DICTIONARY);
-          if (!example?.de) return;
-          initAudio();
-          void (async () => {
-            try {
-              if (!isPiperReady()) await ensurePiperReady();
-              await speakGermanPiper(example.de);
-            } catch (err) {
-              speakText(example.de, null, 'de-DE');
-            }
-          })();
-        });
-      });
+      bindDictLongPress();
     }
 
     document.getElementById('btn-clear-combos').addEventListener('click', () => {

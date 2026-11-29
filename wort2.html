@@ -708,6 +708,75 @@
     .bank-pack-row .wm-dict-score-pill {
       margin-top: 0;
     }
+    .bank-deck {
+      border: 1px solid var(--line);
+      border-radius: 0.85rem;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .bank-deck + .bank-deck {
+      margin-top: 0.45rem;
+    }
+    .bank-deck-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      color: var(--ink);
+      touch-action: manipulation;
+    }
+    .bank-deck-toggle:active {
+      background: var(--surface-2);
+    }
+    .bank-deck-title {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      min-width: 0;
+    }
+    .bank-deck-meta {
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .bank-deck-body {
+      display: none;
+      padding: 0 0.45rem 0.45rem;
+      gap: 0.35rem;
+      flex-direction: column;
+    }
+    .bank-deck.is-open .bank-deck-body {
+      display: flex;
+    }
+    .bank-deck.is-open .bank-deck-chevron {
+      transform: rotate(180deg);
+    }
+    .bank-deck-chevron {
+      display: inline-flex;
+      color: var(--faint);
+      transition: transform 0.15s ease;
+    }
+    .bank-deck-chevron-icon {
+      width: 0.75rem;
+      height: 0.75rem;
+      display: block;
+    }
+    .bank-lock {
+      display: inline-flex;
+      flex-shrink: 0;
+      color: var(--muted);
+    }
+    .bank-lock-icon {
+      width: 0.85rem;
+      height: 0.85rem;
+      display: block;
+    }
     #translation-card {
       background: var(--surface) !important;
       color: var(--ink) !important;
@@ -1262,14 +1331,15 @@
         </button>
       </div>
 
-      <!-- Search + pack (hidden in pack-preview mode) -->
+      <!-- Search (All words); hidden in single-pack preview -->
       <div id="bank-filters-search" class="px-4 pt-2.5 pb-2 bg-zinc-50 border-b border-zinc-100 space-y-2">
         <div class="relative">
           <input id="bank-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search word or meaning…"
             class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-400"
             style="color:var(--ink)" />
         </div>
-        <div class="flex items-center gap-2">
+        <!-- Legacy filters kept in DOM for state sync; hidden in lean bank UI -->
+        <div id="bank-filters-pack-sort" class="hidden flex items-center gap-2">
           <label class="sr-only" for="bank-pack-filter">Pack</label>
           <select id="bank-pack-filter" class="flex-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none" style="color:var(--ink)">
             <option value="all">All packs</option>
@@ -1284,8 +1354,7 @@
         </div>
       </div>
 
-      <!-- Tier + trait filters (hidden in pack-preview mode) -->
-      <div id="bank-filters-tier" class="px-4 py-2 bg-zinc-50 border-b border-zinc-100 space-y-1.5">
+      <div id="bank-filters-tier" class="hidden px-4 py-2 bg-zinc-50 border-b border-zinc-100 space-y-1.5">
         <div id="bank-tier-filters" class="flex items-center gap-1.5 text-xs font-semibold flex-wrap">
           <button type="button" data-bank-filter="all" class="bank-filter-btn is-on px-2.5 py-1 rounded-lg">All</button>
           <button type="button" data-bank-filter="learning" class="bank-filter-btn px-2.5 py-1 rounded-lg">Learning</button>
@@ -1345,7 +1414,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1129packprev').catch((err) => {
+    import('./js/wort2-app.js?v=1129icons').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
