@@ -21,13 +21,31 @@ import {
       meaningInvertChance,
       pickMeaningDistractors,
       buildMeaningMcOptions,
-    } from './wort2-meaning.js?v=meaning4';
+    } from './wort2-meaning.js?v=meaning5';
     import { flaggedCueHtml } from './lang-flags.js?v=20261030-langflag';
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
     } from './karaoke-flow.js?v=20261127-karaoke';
     import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261127-karaoke';
+    import {
+      MAX_SCORE as SRS_MAX_SCORE,
+      GRADUATION_RATIO as SRS_GRADUATION_RATIO,
+      LEARNING_WORKING_SET_CAP,
+      PACK_MOSTLY_MASTERED_RATIO,
+      selectLearningWorkingSetIds,
+      filterDealPool,
+      sortDealWeight,
+      meaningDealWeight,
+      evaluatePackGraduation,
+      findLowestUngraduatedPack,
+      shouldAutoMiniSprint,
+      sequentialPackRank,
+      sequentialPackBias,
+      selectSpotlightPackIndices,
+      groupContiguousRuns,
+      SPOTLIGHT_WEIGHT_COVERAGE,
+    } from './wort2-srs.js?v=srs4';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
@@ -35,7 +53,7 @@ const __wortBootLine = document.getElementById('intro-build-line');
 if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading…';
 
     // Immediately clear stuck overlays (Safari can leave `hidden`+`flex` visible).
-    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'confirm-toast'].forEach((id) => {
+    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
 
@@ -171,8 +189,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 2. PERSISTENT STATE, MULTI-PACK SELECTION & COMPOUND GATING ENGINE
     // =========================================================================
     const STORAGE_KEY = 'wortmatch_sort_pwa_v6';
-    const MAX_SCORE = 8;
-    const GRADUATION_RATIO = 0.75; // 75% Learned (score >= 3) marks a pack complete
+    const MAX_SCORE = SRS_MAX_SCORE;
+    const GRADUATION_RATIO = SRS_GRADUATION_RATIO; // 75% Learned marks a pack complete
     /** Hard cap so column chips + learning anchors still fit on one screen. */
     const MAX_ROUND_SORTABLES = 6;
 
@@ -202,6 +220,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       introduced: {},           // { [wordId]: true } — taught as anchor or sprint before sortable
       lastMissAt: {},           // { [wordId]: timestamp } — last wrong sort
       meaningLastMissAt: {},    // { [wordId]: timestamp } — last wrong meaning card
+      lastMissRound: {},        // { [wordId]: roundsPlayed } — Sort miss at round N
+      meaningLastMissRound: {}, // { [wordId]: roundsPlayed } — Meaning miss at round N
+      lastSeenAt: {},           // { [wordId]: timestamp } — last Sort exposure
+      meaningLastSeenAt: {},    // { [wordId]: timestamp } — last Meaning exposure
+      roundsPlayed: 0,          // persistent Sort rounds + Meaning cards completed
       seenCombinations: []      // Array of sorted ID strings
     };
 
@@ -426,7 +449,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             meaningScores: { ...(parsed.meaningScores || {}) },
             meaningLastMissAt: { ...(parsed.meaningLastMissAt || {}) },
             meaningUserAliases: { ...(parsed.meaningUserAliases || {}) },
-            meaningBootstrapped: { ...(parsed.meaningBootstrapped || {}) }
+            meaningBootstrapped: { ...(parsed.meaningBootstrapped || {}) },
+            lastMissRound: { ...(parsed.lastMissRound || {}) },
+            meaningLastMissRound: { ...(parsed.meaningLastMissRound || {}) },
+            lastSeenAt: { ...(parsed.lastSeenAt || {}) },
+            meaningLastSeenAt: { ...(parsed.meaningLastSeenAt || {}) },
+            roundsPlayed: Number.isFinite(parsed.roundsPlayed) ? parsed.roundsPlayed : 0
           };
         }
       } catch (e) {
@@ -459,6 +487,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       if (!appState.meaningBootstrapped || typeof appState.meaningBootstrapped !== 'object') {
         appState.meaningBootstrapped = {};
+      }
+      if (!appState.lastMissRound || typeof appState.lastMissRound !== 'object') {
+        appState.lastMissRound = {};
+      }
+      if (!appState.meaningLastMissRound || typeof appState.meaningLastMissRound !== 'object') {
+        appState.meaningLastMissRound = {};
+      }
+      if (!appState.lastSeenAt || typeof appState.lastSeenAt !== 'object') {
+        appState.lastSeenAt = {};
+      }
+      if (!appState.meaningLastSeenAt || typeof appState.meaningLastSeenAt !== 'object') {
+        appState.meaningLastSeenAt = {};
+      }
+      if (!Number.isFinite(appState.roundsPlayed)) {
+        appState.roundsPlayed = 0;
       }
       // Migrate: Learned+ meaning scores already left first-look behind.
       VOCAB_DATA.forEach((item) => {
@@ -558,6 +601,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
      */
     const ICON_LOCK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-lock bank-lock-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M8 0a4 4 0 0 1 4 4v2.05a2.5 2.5 0 0 1 2 2.45v5a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 13.5v-5a2.5 2.5 0 0 1 2-2.45V4a4 4 0 0 1 4-4M4.5 7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7zM8 1a3 3 0 0 0-3 3v2h6V4a3 3 0 0 0-3-3"/></svg>`;
     const ICON_CHEVRON_DOWN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-chevron-down bank-deck-chevron-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/></svg>`;
+    /** gemini.html #2 Symmetrical Voice Wave (24 viewBox → rendered 18px). */
+    const ICON_SYM_VOICE_WAVE_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect class="sym-1" x="2.5" y="7" width="3.6" height="10" rx="1.8"/><rect class="sym-2" x="7.8" y="3" width="3.6" height="18" rx="1.8"/><rect class="sym-3" x="12.6" y="3" width="3.6" height="18" rx="1.8"/><rect class="sym-4" x="17.9" y="7" width="3.6" height="10" rx="1.8"/></svg>`;
 
     /** Score pill for the dictionary popup header (tier color + numeric score). */
     function fillDictScorePill(el, wordObj) {
@@ -597,14 +642,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function getLevelStats(domain, levelId) {
-      const items = VOCAB_DATA.filter(w => w.domain === domain && w.level === levelId);
-      const learnedOrBetter = items.filter(w => (appState.scores[w.id] ?? 0) >= 3).length;
-      const ratio = items.length > 0 ? learnedOrBetter / items.length : 1;
+      const items = VOCAB_DATA.filter(w => w.domain === domain && w.level === levelId && !w.rootOnly);
+      const result = evaluatePackGraduation(items, {
+        getSortScore: (id) => appState.scores[id] ?? 0,
+        getMeaningScore: (id) => appState.meaningScores[id] ?? 0,
+        isMeaningBootstrapped: (id) => isMeaningBootstrapped(id),
+        isSortIntroduced: (id) => isIntroduced(id),
+      });
       return {
-        total: items.length,
-        learnedOrBetter,
-        ratio,
-        graduated: ratio >= GRADUATION_RATIO
+        total: result.total,
+        learnedOrBetter: result.learnedOrBetter,
+        ratio: result.ratio,
+        graduated: result.graduated,
+        lane: result.lane,
       };
     }
 
@@ -635,17 +685,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function autoAdvanceGraduatedPacks(domain) {
       const levels = LEVEL_DEFINITIONS[domain] || [];
+      if (!levels.length) return;
       const packSet = getSelectedPackSet(domain);
-      const selectedIds = [...packSet].sort((a, b) => a - b);
-      const highestSelected = selectedIds[selectedIds.length - 1] || 1;
-      const highestStats = getLevelStats(domain, highestSelected);
-
-      if (highestStats.graduated && highestSelected < levels.length) {
-        const nextPack = highestSelected + 1;
-        if (!packSet.has(nextPack)) {
-          packSet.add(nextPack);
-          appState.selectedPacks[domain] = [...packSet].sort((a, b) => a - b);
-        }
+      const selectedIds = [...packSet];
+      // Pivot = lowest selected pack still incomplete, or highest selected if all graduated.
+      // Unlock next ONLY when that pivot actually has graduated === true.
+      const pivotId = findLowestUngraduatedPack(selectedIds, levels, (id) => getLevelStats(domain, id));
+      if (pivotId == null) return;
+      const pivotStats = getLevelStats(domain, pivotId);
+      if (pivotStats.graduated !== true) return;
+      const nextPack = pivotId + 1;
+      const maxPack = levels[levels.length - 1]?.id ?? pivotId;
+      if (nextPack <= maxPack && !packSet.has(nextPack)) {
+        packSet.add(nextPack);
+        appState.selectedPacks[domain] = [...packSet].sort((a, b) => a - b);
       }
     }
 
@@ -914,6 +967,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       clearKaraokeTimers(dictKaraokeTimers);
       document.querySelectorAll('#trans-karaoke .wm-syl.is-active, #meaning-karaoke .wm-syl.is-active').forEach((el) => {
         el.classList.remove('is-active');
+      });
+      document.querySelectorAll('[data-karaoke-replay].playing').forEach((btn) => {
+        btn.classList.remove('playing');
       });
       try {
         stopPiperAudio();
@@ -1348,31 +1404,71 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return filtered[filtered.length - 1];
     }
 
-    function getSortModePickWeight(word) {
-      const mode = appState.sortMode;
-      if (mode === 'focus') {
-        const missAt = appState.lastMissAt?.[word.id] || 0;
-        if (!missAt) return 1;
-        // Recent misses dominate (decay over ~2 days).
-        const ageMs = Math.max(0, Date.now() - missAt);
-        const day = 24 * 60 * 60 * 1000;
-        const freshness = Math.max(0.15, 1 - ageMs / (2 * day));
-        return 1 + freshness * 24;
-      }
-      if (mode === 'unfinished') {
-        const stats = getLevelStats(appState.domain, word.level);
-        const incompleteBoost = stats.graduated ? 1 : 1 + (1 - stats.ratio) * 8;
-        const belowLearned = (appState.scores[word.id] ?? 0) < 3 ? 3 : 1;
-        return incompleteBoost * belowLearned;
-      }
-      return 1;
+    /** True when ≥80% of pack words already sit in Mastered (6–8) for this lane. */
+    function isPackMostlyMasteredForLane(domain, packId, getScore) {
+      const items = VOCAB_DATA.filter(
+        (w) => w.domain === domain && w.level === packId && !w.rootOnly
+      );
+      if (!items.length) return true;
+      const mastered = items.filter((w) => (getScore(w.id) ?? 0) >= 6).length;
+      return mastered / items.length >= PACK_MOSTLY_MASTERED_RATIO;
     }
 
-    function pickForSortMode(pool, excludeIds = new Set()) {
-      if (appState.sortMode === 'sequential') {
-        return pickRandom(pool, excludeIds);
-      }
-      return pickWeighted(pool, excludeIds, getSortModePickWeight);
+    function getSortModePickWeight(word, { forAnchor = false } = {}) {
+      const domain = appState.domain;
+      const getScore = (id) => appState.scores[id] ?? 0;
+      return sortDealWeight(word, {
+        sortMode: appState.sortMode,
+        getScore,
+        getLevelStats: (levelId) => getLevelStats(domain, levelId),
+        isIntroduced,
+        roundsPlayed: appState.roundsPlayed ?? 0,
+        lastMissRound: appState.lastMissRound,
+        lastMissAt: appState.lastMissAt,
+        lastSeenAt: appState.lastSeenAt,
+        forAnchor,
+        selectedPackIds: appState.selectedPacks?.[domain] || [],
+        isPackMostlyMastered: (packId) => isPackMostlyMasteredForLane(domain, packId, getScore),
+      });
+    }
+
+    function pickForSortMode(pool, excludeIds = new Set(), { forAnchor = false } = {}) {
+      return pickWeighted(pool, excludeIds, (w) => getSortModePickWeight(w, { forAnchor }));
+    }
+
+    /** Sort deal pool: Learned+ always in; Learning capped to working set (Focus may bypass for misses). */
+    function getSortDealPool(domain) {
+      const pool = getActiveWorkingPool(domain);
+      const workingSetIds = selectLearningWorkingSetIds(
+        pool,
+        (id) => appState.scores[id] ?? 0,
+        LEARNING_WORKING_SET_CAP
+      );
+      const focusBypass = appState.sortMode === 'focus';
+      return filterDealPool(pool, {
+        getScore: (id) => appState.scores[id] ?? 0,
+        workingSetIds,
+        focusBypass,
+        hasRecentMiss: (id) =>
+          !!(appState.lastMissAt?.[id] || typeof appState.lastMissRound?.[id] === 'number'),
+      });
+    }
+
+    function getMeaningDealPool(domain) {
+      const pool = getActiveWorkingPool(domain);
+      const workingSetIds = selectLearningWorkingSetIds(
+        pool,
+        (id) => appState.meaningScores[id] ?? 0,
+        LEARNING_WORKING_SET_CAP
+      );
+      const focusBypass = appState.sortMode === 'focus';
+      return filterDealPool(pool, {
+        getScore: (id) => appState.meaningScores[id] ?? 0,
+        workingSetIds,
+        focusBypass,
+        hasRecentMiss: (id) =>
+          !!(appState.meaningLastMissAt?.[id] || typeof appState.meaningLastMissRound?.[id] === 'number'),
+      });
     }
 
     function pickRelatedPracticeIds(focusWord) {
@@ -1413,7 +1509,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         : null;
       const relatedIds = pendingPractice?.relatedIds || [];
 
-      let domainItems = getActiveWorkingPool(appState.domain);
+      let domainItems = getSortDealPool(appState.domain);
       // Practice may target a gated compound — still include it for this round.
       if (focusWord && !domainItems.some(w => w.id === focusWord.id)) {
         domainItems = [...domainItems, focusWord];
@@ -1585,10 +1681,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         // Keep the focus word as a sortable drill target, not an anchor.
         if (focusWord) usedIds.add(focusWord.id);
 
-        const leftAnchor = pickForSortMode(getAnchorPool(leftTrait), usedIds);
+        const leftAnchor = pickForSortMode(getAnchorPool(leftTrait), usedIds, { forAnchor: true });
         if (leftAnchor) usedIds.add(leftAnchor.id);
 
-        const rightAnchor = pickForSortMode(getAnchorPool(rightTrait), usedIds);
+        const rightAnchor = pickForSortMode(getAnchorPool(rightTrait), usedIds, { forAnchor: true });
         if (rightAnchor) usedIds.add(rightAnchor.id);
 
         // Focus was reserved — allow it into sortables now.
@@ -1770,12 +1866,17 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     const elMeaningScreen = document.getElementById('meaning-screen');
     let sprintState = null;
 
-    function startBootstrapSprint() {
+    function startBootstrapSprint(customQueue = null) {
       const domain = appState.domain;
       const pool = getActiveWorkingPool(domain);
 
-      const unlearnedInSelection = shuffleArray(pool.filter(w => (appState.scores[w.id] ?? 0) < 3));
-      const queue = unlearnedInSelection.length > 0 ? unlearnedInSelection : shuffleArray(pool);
+      let queue;
+      if (Array.isArray(customQueue) && customQueue.length > 0) {
+        queue = customQueue;
+      } else {
+        const unlearnedInSelection = shuffleArray(pool.filter(w => (appState.scores[w.id] ?? 0) < 3));
+        queue = unlearnedInSelection.length > 0 ? unlearnedInSelection : shuffleArray(pool);
+      }
 
       sprintState = {
         queue,
@@ -1786,6 +1887,38 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       showScreen('sprint');
       renderSprintCard();
+    }
+
+    /** Short Sprint of unintroduced Learning words when the active set runs thin. */
+    function startAutoMiniSprint() {
+      const domain = appState.domain;
+      const pool = getActiveWorkingPool(domain);
+      const workingSetIds = selectLearningWorkingSetIds(
+        pool,
+        (id) => appState.scores[id] ?? 0,
+        LEARNING_WORKING_SET_CAP
+      );
+      if (!shouldAutoMiniSprint({
+        pool,
+        getSortScore: (id) => appState.scores[id] ?? 0,
+        isIntroduced,
+        workingSetIds,
+      })) {
+        return false;
+      }
+      const unintroduced = pool.filter(
+        (w) =>
+          workingSetIds.has(w.id) &&
+          !isIntroduced(w.id) &&
+          (appState.scores[w.id] ?? 0) < 3
+      );
+      if (unintroduced.length === 0) return false;
+      // Prefer ascending pack/id for deterministic topic variety.
+      unintroduced.sort(
+        (a, b) => (a.level - b.level) || String(a.id).localeCompare(String(b.id))
+      );
+      startBootstrapSprint(unintroduced.slice(0, 6));
+      return true;
     }
 
     function renderSprintCard() {
@@ -1840,6 +1973,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       btnContainer.querySelectorAll('[data-sprint-trait]').forEach(btn => {
         btn.addEventListener('click', () => handleSprintChoice(btn.dataset.sprintTrait));
       });
+      kbChoiceIndex = 0;
+      syncKbChoiceFocus(btnContainer);
     }
 
     function handleSprintChoice(chosenTrait) {
@@ -1910,28 +2045,23 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function meaningPickWeight(word) {
-      const mode = appState.sortMode;
-      const score = getMeaningScore(word.id);
-      const underMastered = score < MAX_SCORE ? (MAX_SCORE - score + 1) : 1;
-      if (mode === 'focus') {
-        const missAt = appState.meaningLastMissAt?.[word.id] || 0;
-        if (!missAt) return underMastered;
-        const ageMs = Math.max(0, Date.now() - missAt);
-        const day = 24 * 60 * 60 * 1000;
-        const freshness = Math.max(0.15, 1 - ageMs / (2 * day));
-        return underMastered + freshness * 24;
-      }
-      if (mode === 'unfinished') {
-        const stats = getMeaningLevelStats(appState.domain, word.level);
-        const incompleteBoost = stats.graduated ? 1 : 1 + (1 - stats.ratio) * 8;
-        const belowLearned = score < 3 ? 3 : 1;
-        return incompleteBoost * belowLearned * underMastered;
-      }
-      return underMastered;
+      const domain = appState.domain;
+      const getScore = (id) => getMeaningScore(id);
+      return meaningDealWeight(word, {
+        sortMode: appState.sortMode,
+        getScore,
+        getLevelStats: (levelId) => getMeaningLevelStats(domain, levelId),
+        roundsPlayed: appState.roundsPlayed ?? 0,
+        lastMissRound: appState.meaningLastMissRound,
+        lastMissAt: appState.meaningLastMissAt,
+        lastSeenAt: appState.meaningLastSeenAt,
+        selectedPackIds: appState.selectedPacks?.[domain] || [],
+        isPackMostlyMastered: (packId) => isPackMostlyMasteredForLane(domain, packId, getScore),
+      });
     }
 
     function buildMeaningQueue(domain) {
-      const pool = getActiveWorkingPool(domain);
+      const pool = getMeaningDealPool(domain);
       if (pool.length === 0) return [];
       // Mix first-look bootstrap with steady MC/type so calibration happens
       // throughout the session (not front-loaded).
@@ -1998,6 +2128,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('meaning-rate-actions')?.classList.add('hidden');
       document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
       document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      document.getElementById('meaning-alias-confirm')?.classList.add('hidden');
       document.getElementById('meaning-article-hint')?.classList.add('hidden');
       const mc = document.getElementById('meaning-mc-actions');
       if (mc) mc.innerHTML = '';
@@ -2132,6 +2263,98 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       mcEl.querySelector('[data-meaning-dontknow]')?.addEventListener('click', () => {
         handleMeaningDontKnow();
       });
+      // Seed keyboard focus on the first option.
+      kbChoiceIndex = 0;
+      syncKbChoiceFocus(mcEl);
+    }
+
+    /** Keyboard focus index within the active choice button list (−1 = none). */
+    let kbChoiceIndex = -1;
+
+    function visibleChoiceButtons(container) {
+      if (!container || container.classList.contains('hidden')) return [];
+      return [...container.querySelectorAll('button')].filter(
+        (btn) => !btn.disabled && !btn.classList.contains('hidden') && btn.offsetParent !== null
+      );
+    }
+
+    /** Active MC / rate / override / alias-confirm / sprint choice strip for keyboard nav. */
+    function activeChoiceContainer() {
+      if (activeScreen === 'meaning') {
+        const card = meaningState?.card;
+        if (!card || meaningState?.locked) return null;
+        const aliasEl = document.getElementById('meaning-alias-confirm');
+        if (card.awaitingAliasConfirm && aliasEl && !aliasEl.classList.contains('hidden')) {
+          return aliasEl;
+        }
+        const nextEl = document.getElementById('meaning-gotit-actions');
+        if (card.awaitingNext && nextEl && !nextEl.classList.contains('hidden')) {
+          return nextEl;
+        }
+        const overrideEl = document.getElementById('meaning-override-actions');
+        if (card.awaitingOverride && overrideEl && !overrideEl.classList.contains('hidden')) {
+          return overrideEl;
+        }
+        const rateEl = document.getElementById('meaning-rate-actions');
+        if (card.awaitingRate && rateEl && !rateEl.classList.contains('hidden')) {
+          return rateEl;
+        }
+        const mcEl = document.getElementById('meaning-mc-actions');
+        if (
+          (card.format === 'mc' || card.format === 'bootstrap') &&
+          !card.awaitingRate &&
+          !card.awaitingOverride &&
+          mcEl &&
+          !mcEl.classList.contains('hidden')
+        ) {
+          return mcEl;
+        }
+        return null;
+      }
+      if (activeScreen === 'sprint' && sprintState && !sprintState.locked) {
+        const el = document.getElementById('sprint-buttons');
+        if (el && visibleChoiceButtons(el).length) return el;
+      }
+      return null;
+    }
+
+    function syncKbChoiceFocus(container) {
+      const buttons = visibleChoiceButtons(container);
+      if (!buttons.length) {
+        kbChoiceIndex = -1;
+        return;
+      }
+      if (kbChoiceIndex < 0) kbChoiceIndex = 0;
+      if (kbChoiceIndex >= buttons.length) kbChoiceIndex = buttons.length - 1;
+      buttons.forEach((btn, i) => {
+        btn.classList.toggle('is-kb-focus', i === kbChoiceIndex);
+      });
+    }
+
+    function moveKbChoiceFocus(delta) {
+      const container = activeChoiceContainer();
+      if (!container) return false;
+      const buttons = visibleChoiceButtons(container);
+      if (!buttons.length) return false;
+      if (kbChoiceIndex < 0) {
+        kbChoiceIndex = delta > 0 ? 0 : buttons.length - 1;
+      } else {
+        kbChoiceIndex = (kbChoiceIndex + delta + buttons.length) % buttons.length;
+      }
+      syncKbChoiceFocus(container);
+      return true;
+    }
+
+    function activateKbChoiceFocus() {
+      const container = activeChoiceContainer();
+      if (!container) return false;
+      const buttons = visibleChoiceButtons(container);
+      if (!buttons.length) return false;
+      if (kbChoiceIndex < 0 || kbChoiceIndex >= buttons.length) kbChoiceIndex = 0;
+      const btn = buttons[kbChoiceIndex];
+      if (!btn) return false;
+      btn.click();
+      return true;
     }
 
     /** Clear MC choices after answer — gloss lives on the dictionary card below. */
@@ -2140,6 +2363,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!mcEl) return;
       mcEl.innerHTML = '';
       mcEl.classList.add('hidden');
+      kbChoiceIndex = -1;
     }
 
     function renderMeaningCard() {
@@ -2179,11 +2403,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       document.getElementById('meaning-citation')?.classList.add('hidden');
       document.getElementById('meaning-study-gloss')?.classList.add('hidden');
+      document.getElementById('meaning-answer-hr')?.classList.add('hidden');
       document.getElementById('meaning-article-hint')?.classList.add('hidden');
       const fb = document.getElementById('meaning-feedback');
-      fb.textContent = '—';
-      fb.className = 'h-5 text-xs font-bold text-transparent transition-colors';
-      fb.style.color = '';
+      if (fb) {
+        fb.textContent = '';
+        fb.className = 'wm-meaning-feedback text-left';
+        fb.style.color = '';
+      }
 
       const cardEl = document.getElementById('meaning-card');
       if (cardEl) cardEl.style.borderColor = 'var(--line-strong)';
@@ -2276,16 +2503,27 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
     }
 
-    function applyMeaningScoreDelta(wordObj, correct) {
+    function recordMeaningExposure(wordObj, correct) {
+      const nowTs = Date.now();
+      const roundN = (appState.roundsPlayed ?? 0) + 1;
+      appState.roundsPlayed = roundN;
+      appState.meaningLastSeenAt[wordObj.id] = nowTs;
+      if (!correct) {
+        appState.meaningLastMissAt[wordObj.id] = nowTs;
+        appState.meaningLastMissRound[wordObj.id] = roundN;
+      }
+    }
+
+    function applyMeaningScoreDelta(wordObj, correct, { silent = false } = {}) {
       const prev = getMeaningScore(wordObj.id);
       const next = correct
         ? Math.min(MAX_SCORE, prev + 1)
         : Math.max(0, prev - 1);
       appState.meaningScores[wordObj.id] = next;
-      if (correct) playSound('correct');
-      else {
-        appState.meaningLastMissAt[wordObj.id] = Date.now();
-        playSound('wrong');
+      recordMeaningExposure(wordObj, correct);
+      if (!silent) {
+        if (correct) playSound('correct');
+        else playSound('wrong');
       }
       trackMeaningSessionResult(wordObj, correct, prev, next);
       saveState();
@@ -2297,7 +2535,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const prev = getMeaningScore(wordObj.id);
       const next = Math.max(0, Math.min(MAX_SCORE, nextScore));
       appState.meaningScores[wordObj.id] = next;
-      if (!correct) appState.meaningLastMissAt[wordObj.id] = Date.now();
+      recordMeaningExposure(wordObj, !!correct);
       if (play === 'correct') playSound('correct');
       else if (play === 'wrong') playSound('wrong');
       else if (play === 'sort') playSound('sort');
@@ -2307,32 +2545,75 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       refreshMeaningScorePill(wordObj);
     }
 
-    function revealMeaningAnswer(correct) {
+    function revealMeaningAnswer(correct, userAnswer = null, { reason = null, speakAnswer = true } = {}) {
       const card = meaningState?.card;
       if (!card) return;
-      const fb = document.getElementById('meaning-feedback');
-      const answer =
+      const answerKey =
         card.direction === 'de-en'
           ? card.fullGloss || card.gloss
           : formatGermanLemmaWithArticle(card.wordObj);
-      if (fb) {
-        fb.textContent = correct ? `✓ ${answer}` : `✗ ${answer}`;
-        fb.className = 'h-5 text-xs font-extrabold';
-        fb.style.color = correct ? 'var(--ok)' : 'var(--bad)';
-      }
-      // Grow dictionary body after reveal (bootstrap + typed miss/override).
-      if (card.format === 'bootstrap' || card.format === 'type') {
-        const citeEl = document.getElementById('meaning-citation');
-        const glossEl = document.getElementById('meaning-study-gloss');
-        if (citeEl) {
+
+      // Answer key (correct answer) above the divider.
+      const citeEl = document.getElementById('meaning-citation');
+      const glossEl = document.getElementById('meaning-study-gloss');
+      const hrEl = document.getElementById('meaning-answer-hr');
+      if (citeEl) {
+        if (card.citation) {
           citeEl.textContent = card.citation;
           citeEl.classList.remove('hidden');
-        }
-        if (glossEl) {
-          glossEl.textContent = card.fullGloss || card.gloss;
-          glossEl.classList.remove('hidden');
+        } else {
+          citeEl.textContent = '';
+          citeEl.classList.add('hidden');
         }
       }
+      if (glossEl) {
+        glossEl.textContent = answerKey || card.fullGloss || card.gloss || '';
+        glossEl.classList.remove('hidden');
+      }
+      if (hrEl) hrEl.classList.remove('hidden');
+
+      const fb = document.getElementById('meaning-feedback');
+      if (fb) {
+        fb.className = 'wm-meaning-feedback text-left';
+        fb.style.color = '';
+        const given = String(userAnswer ?? '').trim() || '—';
+        const mark = correct ? '✓' : '✗';
+        const cls = correct ? 'wm-fb-ok' : 'wm-fb-bad';
+        const reasonBit = reason ? ` (${escapeBankHtml(reason)})` : '';
+        fb.innerHTML = `<span class="${cls}">${mark} Your answer${reasonBit}: ${escapeBankHtml(given)}</span>`;
+      }
+
+      // EN→DE: speak the German answer with karaoke (prompt was English-only).
+      if (speakAnswer && card.direction === 'en-de' && card.wordObj) {
+        stopSpeech();
+        clearDictKaraoke('meaning-karaoke');
+        const spoken = card.wordObj;
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (!meaningState || meaningState.card?.wordObj !== spoken) return;
+            speakMeaningCue(spoken);
+          }, 0);
+        });
+      }
+    }
+
+    /** After a correct answer with no rate/override prompt — wait for Next. */
+    function showMeaningNextQuestion() {
+      document.getElementById('meaning-mc-actions')?.classList.add('hidden');
+      document.getElementById('meaning-type-actions')?.classList.add('hidden');
+      document.getElementById('meaning-rate-actions')?.classList.add('hidden');
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      document.getElementById('meaning-alias-confirm')?.classList.add('hidden');
+      document.getElementById('meaning-gotit-actions')?.classList.remove('hidden');
+      if (meaningState?.card) {
+        meaningState.card.awaitingNext = true;
+        meaningState.card.awaitingRate = false;
+        meaningState.card.awaitingOverride = false;
+        meaningState.card.awaitingAliasConfirm = false;
+      }
+      meaningState.locked = false;
+      kbChoiceIndex = 0;
+      syncKbChoiceFocus(document.getElementById('meaning-gotit-actions'));
     }
 
     function showBootstrapFollowup(correct) {
@@ -2341,7 +2622,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('meaning-override-actions')?.classList.add('hidden');
       if (correct) {
         document.getElementById('meaning-rate-actions')?.classList.remove('hidden');
-        if (meaningState?.card) meaningState.card.awaitingRate = true;
+        if (meaningState?.card) {
+          meaningState.card.awaitingRate = true;
+          meaningState.card.awaitingNext = false;
+        }
+        // Default: Familiar (Guessed=0, Familiar=1, Knew=2)
+        kbChoiceIndex = 1;
+        syncKbChoiceFocus(document.getElementById('meaning-rate-actions'));
       } else {
         // Miss: Allow / Typo / Miss before scoring.
         showMeaningOverrideFollowup();
@@ -2355,12 +2642,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('meaning-type-actions')?.classList.add('hidden');
       document.getElementById('meaning-rate-actions')?.classList.add('hidden');
       document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      document.getElementById('meaning-alias-confirm')?.classList.add('hidden');
       document.getElementById('meaning-override-actions')?.classList.remove('hidden');
       if (meaningState?.card) {
         meaningState.card.awaitingOverride = true;
         meaningState.card.awaitingRate = false;
+        meaningState.card.awaitingAliasConfirm = false;
       }
       meaningState.locked = false;
+      // Default keyboard focus on Miss (matches prior Enter shortcut).
+      const overrideEl = document.getElementById('meaning-override-actions');
+      const buttons = visibleChoiceButtons(overrideEl);
+      kbChoiceIndex = Math.max(0, buttons.length - 1);
+      syncKbChoiceFocus(overrideEl);
     }
 
     function handleMeaningMc(optionIndex) {
@@ -2376,43 +2670,47 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const correct = !!opt.correct;
       clearMeaningMcChoices();
-      revealMeaningAnswer(correct);
+      const picked = opt.label || '';
+      revealMeaningAnswer(correct, picked);
 
       if (card.format === 'bootstrap') {
         if (correct) playSound('correct');
         else playSound('wrong');
+        if (!correct) card.pendingTyped = picked;
         showBootstrapFollowup(correct);
         return;
       }
 
       if (correct) {
         applyMeaningScoreDelta(card.wordObj, true);
-        advanceMeaningCard(850);
+        showMeaningNextQuestion();
         return;
       }
 
       playSound('wrong');
-      card.pendingTyped = opt.label || '';
+      card.pendingTyped = picked;
       showMeaningOverrideFollowup();
     }
 
-    /** Score + advance as a miss (no Allow/Typo). */
-    function commitMeaningAsMiss(card) {
+    /** Score as a miss (no Allow/Typo). Optionally wait for Next instead of auto-advance. */
+    function commitMeaningAsMiss(card, { waitForNext = false } = {}) {
       if (!card?.wordObj) return;
       card.awaitingOverride = false;
       document.getElementById('meaning-override-actions')?.classList.add('hidden');
       if (card.format === 'bootstrap') {
         markMeaningBootstrapped(card.wordObj.id);
-        setMeaningScoreAbsolute(card.wordObj, 0, { correct: false, play: 'sort' });
-        advanceMeaningCard(450);
+        setMeaningScoreAbsolute(card.wordObj, 0, { correct: false, play: null });
+        if (waitForNext) showMeaningNextQuestion();
+        else advanceMeaningCard(450);
         return;
       }
-      applyMeaningScoreDelta(card.wordObj, false);
-      advanceMeaningCard(500);
+      applyMeaningScoreDelta(card.wordObj, false, { silent: true });
+      if (waitForNext) showMeaningNextQuestion();
+      else advanceMeaningCard(500);
     }
 
     /** Pass this answer: optionally remember as alias, then score correct. */
-    function commitMeaningAllow(card, { saveAlias } = {}) {
+    function commitMeaningAllow(card, { saveAlias, reason = null } = {}) {
       if (!card?.wordObj) return;
       card.awaitingOverride = false;
       document.getElementById('meaning-override-actions')?.classList.add('hidden');
@@ -2420,31 +2718,23 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         rememberMeaningAlias(card.wordObj.id, card.pendingTyped);
       }
 
+      const label = reason || (saveAlias ? 'Allow' : 'Typo');
       if (card.format === 'bootstrap') {
         markMeaningBootstrapped(card.wordObj.id);
-        playSound('correct');
-        const fb = document.getElementById('meaning-feedback');
-        if (fb) {
-          fb.textContent = `✓ ${card.fullGloss || card.gloss}`;
-          fb.className = 'h-5 text-xs font-extrabold';
-          fb.style.color = 'var(--ok)';
-        }
+        revealMeaningAnswer(true, card.pendingTyped || null, {
+          reason: label,
+          speakAnswer: false,
+        });
         showBootstrapFollowup(true);
         return;
       }
 
-      applyMeaningScoreDelta(card.wordObj, true);
-      const fb = document.getElementById('meaning-feedback');
-      if (fb) {
-        const shown =
-          card.direction === 'en-de'
-            ? formatGermanLemmaWithArticle(card.wordObj)
-            : card.fullGloss || card.gloss || formatDisplayWord(card.wordObj);
-        fb.textContent = `✓ accepted · ${shown}`;
-        fb.className = 'h-5 text-xs font-extrabold';
-        fb.style.color = 'var(--ok)';
-      }
-      advanceMeaningCard(650);
+      applyMeaningScoreDelta(card.wordObj, true, { silent: true });
+      revealMeaningAnswer(true, card.pendingTyped || null, {
+        reason: label,
+        speakAnswer: false,
+      });
+      showMeaningNextQuestion();
     }
 
     function handleMeaningDontKnow() {
@@ -2459,8 +2749,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       clearMeaningMcChoices();
       revealMeaningAnswer(false);
       card.pendingTyped = '';
-      // Don’t know = immediate miss (no override).
-      commitMeaningAsMiss(card);
+      // Don’t know = immediate miss (no override), then Next like a correct.
+      commitMeaningAsMiss(card, { waitForNext: true });
     }
 
     function handleMeaningRate(rating) {
@@ -2477,16 +2767,25 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       else next = 0; // guessed
 
       markMeaningBootstrapped(card.wordObj.id);
-      setMeaningScoreAbsolute(card.wordObj, next, {
-        correct: true,
-        play: rating === 'guessed' ? 'sort' : 'correct'
-      });
+      // No SFX on self-rate — quiet calibration.
+      setMeaningScoreAbsolute(card.wordObj, next, { correct: true, play: null });
       advanceMeaningCard(500);
     }
 
+    function handleMeaningNextQuestion() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card?.awaitingNext) return;
+      meaningState.locked = true;
+      card.awaitingNext = false;
+      document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      initAudio();
+      advanceMeaningCard(120);
+    }
+
+    /** @deprecated — Next question uses handleMeaningNextQuestion */
     function handleMeaningGotIt() {
-      // Legacy bootstrap miss button — treat as Miss.
-      handleMeaningOverrideMiss();
+      handleMeaningNextQuestion();
     }
 
     function handleMeaningTypeCheck() {
@@ -2500,13 +2799,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       initAudio();
       if (input) input.disabled = true;
 
-      // Blank field = don’t know → immediate miss (no override).
+      // Blank field = don’t know → immediate miss (no override), then Next.
       if (!raw) {
         document.getElementById('meaning-article-hint')?.classList.add('hidden');
         clearMeaningMcChoices();
         revealMeaningAnswer(false);
         card.pendingTyped = '';
-        commitMeaningAsMiss(card);
+        commitMeaningAsMiss(card, { waitForNext: true });
         return;
       }
 
@@ -2519,9 +2818,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         );
         if (judged.correct || aliasOk) {
           document.getElementById('meaning-article-hint')?.classList.add('hidden');
-          revealMeaningAnswer(true);
+          revealMeaningAnswer(true, raw);
           applyMeaningScoreDelta(card.wordObj, true);
-          advanceMeaningCard(900);
+          showMeaningNextQuestion();
           return;
         }
         if (judged.missingArticle && !card.articleNudgeUsed) {
@@ -2543,36 +2842,75 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       } else {
         const accept = meaningAcceptSetFor(card.wordObj, card.direction);
         if (answersMatchAcceptSet(raw, accept)) {
-          revealMeaningAnswer(true);
+          revealMeaningAnswer(true, raw);
           applyMeaningScoreDelta(card.wordObj, true);
-          advanceMeaningCard(900);
+          showMeaningNextQuestion();
           return;
         }
       }
 
       document.getElementById('meaning-article-hint')?.classList.add('hidden');
-      revealMeaningAnswer(false);
-      playSound('wrong');
       card.pendingTyped = raw;
+      revealMeaningAnswer(false, raw);
+      playSound('wrong');
       showMeaningOverrideFollowup();
+    }
+
+    function showMeaningAliasConfirm() {
+      const card = meaningState?.card;
+      if (!card) return;
+      const preview = String(card.pendingTyped || '').trim() || 'this answer';
+      const promptEl = document.getElementById('meaning-alias-confirm-prompt');
+      if (promptEl) {
+        promptEl.textContent = `Always accept “${preview}”?`;
+      }
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      document.getElementById('meaning-rate-actions')?.classList.add('hidden');
+      document.getElementById('meaning-gotit-actions')?.classList.add('hidden');
+      document.getElementById('meaning-alias-confirm')?.classList.remove('hidden');
+      card.awaitingAliasConfirm = true;
+      meaningState.locked = false;
+      kbChoiceIndex = 1; // default focus Allow
+      syncKbChoiceFocus(document.getElementById('meaning-alias-confirm'));
+    }
+
+    function hideMeaningAliasConfirm({ restoreOverride = true } = {}) {
+      document.getElementById('meaning-alias-confirm')?.classList.add('hidden');
+      if (meaningState?.card) meaningState.card.awaitingAliasConfirm = false;
+      if (restoreOverride && meaningState?.card?.awaitingOverride) {
+        document.getElementById('meaning-override-actions')?.classList.remove('hidden');
+        const overrideEl = document.getElementById('meaning-override-actions');
+        const buttons = visibleChoiceButtons(overrideEl);
+        kbChoiceIndex = Math.max(0, buttons.length - 1);
+        syncKbChoiceFocus(overrideEl);
+      }
     }
 
     function handleMeaningAllow() {
       if (!meaningState || meaningState.locked) return;
       const card = meaningState.card;
       if (!card || !card.awaitingOverride) return;
+      if (card.awaitingAliasConfirm) return;
       initAudio();
-      const preview = String(card.pendingTyped || '').trim() || 'this answer';
-      showConfirmToast({
-        message: `Always accept “${preview}”?`,
-        yesLabel: 'Allow',
-        noLabel: 'Cancel',
-        onYes: () => {
-          if (!meaningState?.card?.awaitingOverride) return;
-          meaningState.locked = true;
-          commitMeaningAllow(meaningState.card, { saveAlias: true });
-        }
-      });
+      showMeaningAliasConfirm();
+    }
+
+    function handleMeaningAliasConfirmYes() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card?.awaitingOverride || !card.awaitingAliasConfirm) return;
+      meaningState.locked = true;
+      initAudio();
+      hideMeaningAliasConfirm({ restoreOverride: false });
+      commitMeaningAllow(card, { saveAlias: true, reason: 'Allow' });
+    }
+
+    function handleMeaningAliasConfirmCancel() {
+      if (!meaningState) return;
+      const card = meaningState.card;
+      if (!card?.awaitingAliasConfirm) return;
+      initAudio();
+      hideMeaningAliasConfirm({ restoreOverride: true });
     }
 
     function handleMeaningTypo() {
@@ -2582,7 +2920,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       meaningState.locked = true;
       initAudio();
       // Pass now only — do not remember for future cards.
-      commitMeaningAllow(card, { saveAlias: false });
+      commitMeaningAllow(card, { saveAlias: false, reason: 'Typo' });
     }
 
     function handleMeaningOverrideMiss() {
@@ -2596,8 +2934,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function handleMeaningSkip() {
       if (!meaningState || meaningState.locked) return;
-      // Don't skip mid self-rate / override — finish the card.
-      if (meaningState.card?.awaitingRate || meaningState.card?.awaitingOverride) return;
+      // Don't skip mid self-rate / override / alias confirm / next — finish the card.
+      if (
+        meaningState.card?.awaitingRate ||
+        meaningState.card?.awaitingOverride ||
+        meaningState.card?.awaitingAliasConfirm ||
+        meaningState.card?.awaitingNext
+      ) {
+        return;
+      }
       meaningState.locked = true;
       advanceMeaningCard(200);
     }
@@ -2767,15 +3112,38 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     let transDismissCallback = null;
 
+    /** Replay handlers for Meaning / dictionary karaoke rows. */
+    const karaokeReplayByRoot = Object.create(null);
+
+    function karaokeRowEl(rootId) {
+      return document.getElementById(`${rootId}-row`);
+    }
+
+    function karaokeReplayBtn(rootId) {
+      return document.querySelector(`[data-karaoke-replay="${CSS.escape(rootId)}"]`);
+    }
+
+    function setKaraokeReplay(rootId, replayFn) {
+      karaokeReplayByRoot[rootId] =
+        typeof replayFn === 'function' ? replayFn : null;
+    }
+
+    function setKaraokePlaying(rootId, playing) {
+      karaokeReplayBtn(rootId)?.classList.toggle('playing', !!playing);
+    }
+
     function clearDictKaraoke(rootId = 'trans-karaoke') {
       clearKaraokeTimers(dictKaraokeTimers);
       const row = document.getElementById(rootId);
-      if (!row) return;
-      row.querySelectorAll('.wm-syl.is-active').forEach((el) => {
-        el.classList.remove('is-active');
-      });
-      row.replaceChildren();
-      row.classList.add('hidden');
+      if (row) {
+        row.querySelectorAll('.wm-syl.is-active').forEach((el) => {
+          el.classList.remove('is-active');
+        });
+        row.replaceChildren();
+      }
+      setKaraokePlaying(rootId, false);
+      karaokeRowEl(rootId)?.classList.add('hidden');
+      setKaraokeReplay(rootId, null);
     }
 
     /**
@@ -2784,10 +3152,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
      */
     function mountDictKaraoke(syllables, rootId = 'trans-karaoke') {
       const row = document.getElementById(rootId);
+      const wrap = karaokeRowEl(rootId);
       if (!row) return [];
       row.replaceChildren();
       if (!syllables?.length) {
-        row.classList.add('hidden');
+        wrap?.classList.add('hidden');
         return [];
       }
       syllables.forEach((s, i) => {
@@ -2804,8 +3173,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         chip.textContent = s.text;
         row.appendChild(chip);
       });
-      row.classList.remove('hidden');
+      wrap?.classList.remove('hidden');
       return [...row.querySelectorAll('.wm-syl')];
+    }
+
+    function replayDictKaraoke(rootId) {
+      const fn = karaokeReplayByRoot[rootId];
+      if (typeof fn !== 'function') return;
+      try {
+        initAudio();
+        void unlockPiperAudio();
+      } catch (_) { /* ignore */ }
+      stopSpeech();
+      clearKaraokeTimers(dictKaraokeTimers);
+      fn();
     }
 
     /**
@@ -2817,10 +3198,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
       const nodes = mountDictKaraoke(syllables, karaokeRootId);
       if (!nodes.length) {
-        speakGermanUtterance(phrase, gen, onDone);
+        setKaraokePlaying(karaokeRootId, true);
+        speakGermanUtterance(phrase, gen, () => {
+          if (gen === piperSpeakGen) setKaraokePlaying(karaokeRootId, false);
+          if (onDone) onDone();
+        });
         return;
       }
 
+      setKaraokePlaying(karaokeRootId, true);
       playKaraokeFlow(phrase, syllables, nodes, {
         timers: dictKaraokeTimers,
         getMsPerChar: () => ttsMsPerChar,
@@ -2832,10 +3218,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         },
         onEnd: () => {
           if (gen !== piperSpeakGen) return;
+          setKaraokePlaying(karaokeRootId, false);
           if (onDone) onDone();
         },
         onError: () => {
           if (gen !== piperSpeakGen) return;
+          setKaraokePlaying(karaokeRootId, false);
           if (onDone) onDone();
         },
       });
@@ -2845,6 +3233,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function speakMeaningCue(wordObj) {
       clearDictKaraoke('meaning-karaoke');
       if (!appState.speechEnabled || !wordObj) return;
+
+      setKaraokeReplay('meaning-karaoke', () => speakMeaningCue(wordObj));
 
       const gen = ++piperSpeakGen;
       try {
@@ -3052,6 +3442,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (onDone) onDone();
         return;
       }
+
+      // User replay restarts the German karaoke path (no auto-dismiss side effects).
+      setKaraokeReplay('trans-karaoke', () =>
+        speakDictionaryCard(wordObj, includeArticle, null)
+      );
 
       const gen = ++piperSpeakGen;
       clearKaraokeTimers(dictKaraokeTimers);
@@ -3597,6 +3992,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function startNewRound() {
       isChecked = false;
       nextRoundTransitioning = false;
+      assignmentStack = [];
       resetAnswerModeLayout();
       anchorIntroRunId++;
       revealSequenceRunId++;
@@ -3930,6 +4326,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     }
 
+    /** Most-recently placed word ids (for Backspace undo). Cleared each round. */
+    let assignmentStack = [];
+
     function assignWord(wordId, side) {
       if (isChecked) return;
       const item = currentRound.items.find(w => w.id === wordId);
@@ -3940,6 +4339,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       hideTranslationPopup();
 
       item.assignedSide = side;
+      assignmentStack = assignmentStack.filter((id) => id !== wordId);
+      assignmentStack.push(wordId);
       playSound('sort');
 
       const containerEl = side === 'left' ? elColLeftItems : elColRightItems;
@@ -3955,6 +4356,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!item) return;
 
       item.assignedSide = null;
+      assignmentStack = assignmentStack.filter((id) => id !== wordId);
       playSound('sort');
 
       const el = document.querySelector(`[data-col-item-id="${CSS.escape(wordId)}"]`);
@@ -3962,6 +4364,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       renderUnsortedQueue();
       updatePrimaryButtonState();
       syncReadyLayout();
+    }
+
+    /** Undo the last placed sort — returns chip to the remaining bucket. */
+    function undoLastAssignment() {
+      if (isChecked || !currentRound) return false;
+      while (assignmentStack.length > 0) {
+        const wordId = assignmentStack[assignmentStack.length - 1];
+        const item = currentRound.items.find((w) => w.id === wordId);
+        if (item && item.assignedSide !== null) {
+          unassignWord(wordId);
+          return true;
+        }
+        assignmentStack.pop();
+      }
+      return false;
     }
 
     function updatePrimaryButtonState() {
@@ -4140,6 +4557,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           grid.removeEventListener('animationend', onEnd);
         }
         resetAnswerModeLayout();
+        // Thin introduced Learning set → seed unintroduced words via mini Sprint.
+        if (startAutoMiniSprint()) return;
         startNewRound();
         if (grid) {
           grid.classList.remove('wm-board-enter');
@@ -4188,11 +4607,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const sess = ensureSessionStats();
 
+      const nowTs = Date.now();
+      const roundN = (appState.roundsPlayed ?? 0) + 1;
+      appState.roundsPlayed = roundN;
+
       currentRound.items.forEach(item => {
         const expectedSide = item.trait === currentRound.leftTrait ? 'left' : 'right';
         item.isCorrect = item.assignedSide === expectedSide;
 
         const prevScore = appState.scores[item.id] ?? 0;
+        appState.lastSeenAt[item.id] = nowTs;
         if (item.isCorrect) {
           correctCount++;
           if (expectedSide === 'left') leftCorrectCount++;
@@ -4209,7 +4633,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           appState.scores[item.id] = next;
           sess.sortsWrong += 1;
           if (prevScore >= 3 && next < 3) sess.demotedIds.add(item.id);
-          appState.lastMissAt[item.id] = Date.now();
+          appState.lastMissAt[item.id] = nowTs;
+          appState.lastMissRound[item.id] = roundN;
           if (!sess.mistakes.some(m => m.id === item.id)) {
             sess.mistakes.push({
               id: item.id,
@@ -4379,10 +4804,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         : `Streak ${appState.streak} · Best ${appState.bestStreak}`;
       const comboBadge = document.getElementById('combo-badge');
       if (comboBadge) comboBadge.textContent = streakText;
-      document.getElementById('tier-summary-pill').textContent = `${mCount}/${lCount}/${nCount}`;
-      document.getElementById('intro-pool-breakdown').textContent = lockedCompoundsCount > 0
-        ? `${mCount}M · ${lCount}L · ${nCount} New (${lockedCompoundsCount} compounds gated)`
-        : `${mCount} Mastered · ${lCount} Learned · ${nCount} New`;
+      const tierPill = document.getElementById('tier-summary-pill');
+      if (tierPill) tierPill.textContent = `${mCount}/${lCount}/${nCount}`;
+      const introBreakdown = document.getElementById('intro-pool-breakdown');
+      if (introBreakdown) {
+        introBreakdown.textContent = lockedCompoundsCount > 0
+          ? `${mCount}M · ${lCount}L · ${nCount} New (${lockedCompoundsCount} compounds gated)`
+          : `${mCount} Mastered · ${lCount} Learned · ${nCount} New`;
+      }
 
       const needsSprint = needsBootstrapSprint(domain);
       document.getElementById('btn-start-label').textContent = needsSprint
@@ -4410,6 +4839,252 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const speechIcon = document.getElementById('speech-icon');
         if (speechIcon) speechIcon.textContent = appState.speechEnabled ? '🗣️' : '🔇';
       }
+    }
+
+    // =========================================================================
+    // PACK SKYLINE + SPOTLIGHT (Overlay A)
+    // =========================================================================
+    const SKYLINE_COL_STEP = 42; // 32px bar + 10px gap
+    const elSkylineModal = document.getElementById('pack-skyline-modal');
+
+    function skylineLane() {
+      return activeScreen === 'meaning' ? 'meaning' : 'sort';
+    }
+
+    function skylineGetScore(lane) {
+      return lane === 'meaning'
+        ? (id) => appState.meaningScores[id] ?? 0
+        : (id) => appState.scores[id] ?? 0;
+    }
+
+    function skylineHasRecentMiss(lane, wordId) {
+      if (lane === 'meaning') {
+        return !!(
+          appState.meaningLastMissAt?.[wordId] ||
+          typeof appState.meaningLastMissRound?.[wordId] === 'number'
+        );
+      }
+      return !!(
+        appState.lastMissAt?.[wordId] ||
+        typeof appState.lastMissRound?.[wordId] === 'number'
+      );
+    }
+
+    function skylineDealWeightForWord(word, lane) {
+      const domain = appState.domain;
+      const getScore = skylineGetScore(lane);
+      const selectedPackIds = appState.selectedPacks?.[domain] || [];
+      const isPackMostlyMastered = (packId) =>
+        isPackMostlyMasteredForLane(domain, packId, getScore);
+      if (lane === 'meaning') {
+        return meaningDealWeight(word, {
+          sortMode: appState.sortMode,
+          getScore,
+          getLevelStats: (levelId) => getMeaningLevelStats(domain, levelId),
+          roundsPlayed: appState.roundsPlayed ?? 0,
+          lastMissRound: appState.meaningLastMissRound,
+          lastMissAt: appState.meaningLastMissAt,
+          lastSeenAt: appState.meaningLastSeenAt,
+          selectedPackIds,
+          isPackMostlyMastered,
+        });
+      }
+      return sortDealWeight(word, {
+        sortMode: appState.sortMode,
+        getScore,
+        getLevelStats: (levelId) => getLevelStats(domain, levelId),
+        isIntroduced,
+        roundsPlayed: appState.roundsPlayed ?? 0,
+        lastMissRound: appState.lastMissRound,
+        lastMissAt: appState.lastMissAt,
+        lastSeenAt: appState.lastSeenAt,
+        selectedPackIds,
+        isPackMostlyMastered,
+      });
+    }
+
+    /** Per-pack tier stacks + live deal-pool weight for the active lane. */
+    function buildSkylineModel(lane = skylineLane()) {
+      const domain = appState.domain;
+      const selectedIds = [...(appState.selectedPacks?.[domain] || [])].sort((a, b) => a - b);
+      const getScore = skylineGetScore(lane);
+      const dealPool =
+        lane === 'meaning' ? getMeaningDealPool(domain) : getSortDealPool(domain);
+      const dealByPack = new Map();
+      for (const w of dealPool) {
+        if (!dealByPack.has(w.level)) dealByPack.set(w.level, []);
+        dealByPack.get(w.level).push(w);
+      }
+
+      const packs = selectedIds.map((packId) => {
+        const words = VOCAB_DATA.filter(
+          (w) => w.domain === domain && w.level === packId && !w.rootOnly
+        );
+        let mastered = 0;
+        let learned = 0;
+        let learning = 0;
+        let reserve = 0;
+        let hasMiss = false;
+        for (const w of words) {
+          const s = getScore(w.id) ?? 0;
+          if (s >= 6) mastered += 1;
+          else if (s >= 3) learned += 1;
+          else if (s >= 1) learning += 1;
+          else reserve += 1;
+          if (skylineHasRecentMiss(lane, w.id)) hasMiss = true;
+        }
+        const dealWords = dealByPack.get(packId) || [];
+        const dealWeight = dealWords.reduce(
+          (sum, w) => sum + Math.max(0, skylineDealWeightForWord(w, lane)),
+          0
+        );
+        const total = words.length;
+        const mostlyMastered =
+          total > 0 && mastered / total >= PACK_MOSTLY_MASTERED_RATIO;
+        return {
+          id: packId,
+          total,
+          mastered,
+          learned,
+          learning,
+          reserve,
+          hasMiss,
+          dealWeight,
+          mostlyMastered,
+          learnedPlusRatio: total > 0 ? (mastered + learned) / total : 1,
+        };
+      });
+
+      const packRankBiases = packs.map((p) => {
+        if (appState.sortMode !== 'sequential') return 1;
+        const rank = sequentialPackRank(p.id, {
+          selectedPackIds: selectedIds,
+          isPackMostlyMastered: (id) =>
+            packs.find((row) => row.id === id)?.mostlyMastered === true,
+        });
+        return sequentialPackBias(rank);
+      });
+
+      const weights = packs.map((p) => p.dealWeight);
+      const forceIndices =
+        appState.sortMode === 'focus'
+          ? packs.map((p, i) => (p.hasMiss ? i : -1)).filter((i) => i >= 0)
+          : [];
+      const spotlightIndices = selectSpotlightPackIndices(weights, {
+        coverage: SPOTLIGHT_WEIGHT_COVERAGE,
+        forceIndices,
+      });
+      const spotlightRuns = groupContiguousRuns(spotlightIndices);
+      const frontier =
+        packs.find((p) => p.learnedPlusRatio < GRADUATION_RATIO) ||
+        packs[packs.length - 1] ||
+        null;
+
+      return {
+        lane,
+        mode: appState.sortMode,
+        packs,
+        packRankBiases,
+        weights,
+        spotlightIndices,
+        spotlightRuns,
+        frontier,
+      };
+    }
+
+    function skylineModeDescription(mode) {
+      if (mode === 'focus') return 'Focus: multi-segment miss spotlight';
+      if (mode === 'unfinished') return 'Unfinished: incomplete-pack boost';
+      return 'Sequential: pack-rank bias + 3–5 consolidation';
+    }
+
+    function skylineRunLabel(mode, runHasMiss, runIndex) {
+      if (mode === 'focus') return runHasMiss ? 'Miss Focus' : 'Baseline';
+      if (mode === 'unfinished') return 'Unfinished';
+      return runIndex === 0 ? 'Sequential Focus' : 'Active Window';
+    }
+
+    function renderPackSkyline() {
+      const model = buildSkylineModel();
+      const descEl = document.getElementById('skyline-overlay-desc');
+      if (descEl) {
+        const laneLabel = model.lane === 'meaning' ? 'Meaning' : 'Sort';
+        descEl.textContent = `${laneLabel} · ${skylineModeDescription(model.mode)}`;
+      }
+
+      const canvas = document.getElementById('skyline-canvas');
+      if (!canvas) return;
+      canvas.innerHTML =
+        '<div class="wm-skyline-grad-line"><span class="wm-skyline-grad-label">75% Unlock</span></div>';
+
+      model.packs.forEach((p, idx) => {
+        const col = document.createElement('div');
+        const isFrontier = model.frontier && p.id === model.frontier.id;
+        col.className = 'wm-pack-col' + (isFrontier ? ' is-frontier' : '');
+        col.dataset.packId = String(p.id);
+
+        let topIndicator = '';
+        if (model.mode === 'focus' && p.hasMiss) {
+          topIndicator = '<span class="wm-skyline-miss-dot" title="Recent miss"></span>';
+        } else if (model.mode === 'sequential' && model.packRankBiases[idx] > 1.25) {
+          topIndicator = `<span class="wm-skyline-bias-chip">${model.packRankBiases[idx].toFixed(2)}×</span>`;
+        }
+
+        const denom = Math.max(1, p.total);
+        col.innerHTML = `
+          ${topIndicator}
+          <div class="wm-skyline-bar-track" title="P${p.id}: ${p.mastered}M · ${p.learned}L · ${p.learning}act · ${p.reserve}res">
+            <div class="wm-skyline-bar-seg wm-skyline-bar-mastered" style="height:${(p.mastered / denom) * 100}%"></div>
+            <div class="wm-skyline-bar-seg wm-skyline-bar-learned" style="height:${(p.learned / denom) * 100}%"></div>
+            <div class="wm-skyline-bar-seg wm-skyline-bar-learning" style="height:${(p.learning / denom) * 100}%"></div>
+            <div class="wm-skyline-bar-seg wm-skyline-bar-reserve" style="height:${(p.reserve / denom) * 100}%"></div>
+          </div>
+          <span class="wm-skyline-pack-label">P${p.id}</span>
+        `;
+        canvas.appendChild(col);
+      });
+
+      let firstBandEl = null;
+      model.spotlightRuns.forEach((run, rIdx) => {
+        const leftPx = run.start * SKYLINE_COL_STEP - 4;
+        const widthPx = (run.end - run.start + 1) * SKYLINE_COL_STEP - 2;
+        const runHasMiss =
+          model.mode === 'focus' &&
+          model.packs.slice(run.start, run.end + 1).some((p) => p.hasMiss);
+        const band = document.createElement('div');
+        band.className = 'wm-spotlight-band' + (runHasMiss ? ' is-miss' : '');
+        band.style.left = `${leftPx}px`;
+        band.style.width = `${widthPx}px`;
+        band.innerHTML = `<span class="wm-spotlight-tag">${skylineRunLabel(
+          model.mode,
+          runHasMiss,
+          rIdx
+        )}</span>`;
+        canvas.prepend(band);
+        if (!firstBandEl) firstBandEl = band;
+      });
+
+      return firstBandEl;
+    }
+
+    function openPackSkyline() {
+      if (!elSkylineModal) return;
+      const firstBand = renderPackSkyline();
+      elSkylineModal.classList.remove('hidden');
+      if (firstBand) {
+        requestAnimationFrame(() => {
+          firstBand.scrollIntoView({
+            inline: 'center',
+            behavior: 'smooth',
+            block: 'nearest',
+          });
+        });
+      }
+    }
+
+    function closePackSkyline() {
+      if (!elSkylineModal) return;
+      elSkylineModal.classList.add('hidden');
     }
 
     function setWortBrandMenuOpen(open) {
@@ -4525,6 +5200,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     document.getElementById('btn-meaning-allow')?.addEventListener('click', () => {
       handleMeaningAllow();
+    });
+
+    document.getElementById('btn-meaning-alias-yes')?.addEventListener('click', () => {
+      handleMeaningAliasConfirmYes();
+    });
+
+    document.getElementById('btn-meaning-alias-cancel')?.addEventListener('click', () => {
+      handleMeaningAliasConfirmCancel();
     });
 
     document.getElementById('btn-meaning-typo')?.addEventListener('click', () => {
@@ -4677,13 +5360,24 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return !!(el && !el.classList.contains('hidden'));
     }
 
-    /** Enter / Escape activate the current default action (Miss, dismiss dict, …). */
+    /** Enter / Escape / arrows / Backspace / ? — game + Meaning/Sprint choices + overlays. */
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== 'Escape') return;
-      // Let focused fields keep their own Enter (Meaning type Check, search, …).
-      if (e.key === 'Enter' && isEditableKeyTarget(e.target)) return;
+      const handledKeys = new Set([
+        'Enter',
+        'Escape',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'ArrowDown',
+        'Backspace',
+        '?',
+      ]);
+      if (!handledKeys.has(e.key)) return;
+      // Let focused fields keep their own keys (Meaning type, search, …).
+      if (isEditableKeyTarget(e.target)) return;
 
       if (isOverlayOpen(elConfirmToast)) {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
         e.preventDefault();
         if (e.key === 'Escape') {
           const fn = confirmToastOnNo;
@@ -4726,31 +5420,72 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         return;
       }
 
+      if (isOverlayOpen(document.getElementById('pack-skyline-modal'))) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePackSkyline();
+        }
+        return;
+      }
+
       if (e.key === 'Escape') {
         setWortBrandMenuOpen(false);
       }
 
-      // Meaning: Enter = Miss (default override action).
-      if (
-        e.key === 'Enter' &&
-        activeScreen === 'meaning' &&
-        meaningState?.card?.awaitingOverride &&
-        !meaningState.locked
-      ) {
-        e.preventDefault();
-        handleMeaningOverrideMiss();
-        return;
+      // Meaning / Sprint: ↑↓ / ←→ move MC (or rate / override / trait) focus; Enter activates.
+      if (activeScreen === 'meaning' || activeScreen === 'sprint') {
+        if (
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight'
+        ) {
+          const delta =
+            e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+          if (moveKbChoiceFocus(delta)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.key === 'Enter' && activeChoiceContainer()) {
+          e.preventDefault();
+          activateKbChoiceFocus();
+          return;
+        }
       }
 
-      // Sort: Enter = primary Check / Next when the bar is visible.
-      if (
-        e.key === 'Enter' &&
-        activeScreen === 'game' &&
-        elPrimaryBtn &&
-        !elPrimaryBtn.classList.contains('hidden')
-      ) {
-        e.preventDefault();
-        elPrimaryBtn.click();
+      // Sort game keyboard ops (only while the board is active, no overlays).
+      if (activeScreen === 'game' && currentRound && !nextRoundTransitioning) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (isChecked) return;
+          const pending = currentUnsortedWord();
+          if (!pending) return;
+          e.preventDefault();
+          assignWord(pending.id, e.key === 'ArrowLeft' ? 'left' : 'right');
+          return;
+        }
+        if (e.key === 'Backspace') {
+          if (isChecked) return;
+          if (undoLastAssignment()) e.preventDefault();
+          return;
+        }
+        if (e.key === '?') {
+          if (isChecked) return;
+          const pending = currentUnsortedWord();
+          if (!pending) return;
+          e.preventDefault();
+          showTranslationPopup(pending, false);
+          return;
+        }
+        // Enter = Check Answers / Next Round when the bar is visible.
+        if (
+          e.key === 'Enter' &&
+          elPrimaryBtn &&
+          !elPrimaryBtn.classList.contains('hidden')
+        ) {
+          e.preventDefault();
+          elPrimaryBtn.click();
+        }
       }
     });
 
@@ -4887,6 +5622,27 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     document.getElementById('btn-open-bank-intro').addEventListener('click', () => openWordBank());
     document.getElementById('btn-open-bank-game').addEventListener('click', () => openWordBank());
+
+    document.getElementById('combo-badge')?.addEventListener('click', () => {
+      openPackSkyline();
+    });
+    document.getElementById('btn-open-skyline-meaning')?.addEventListener('click', () => {
+      openPackSkyline();
+    });
+    document.getElementById('btn-close-skyline')?.addEventListener('click', closePackSkyline);
+    elSkylineModal?.addEventListener('click', (e) => {
+      if (e.target === elSkylineModal) closePackSkyline();
+    });
+
+    document.querySelectorAll('[data-karaoke-replay]').forEach((btn) => {
+      btn.innerHTML = ICON_SYM_VOICE_WAVE_SVG;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rootId = btn.dataset.karaokeReplay;
+        if (rootId) replayDictKaraoke(rootId);
+      });
+    });
 
     document.getElementById('btn-close-bank').addEventListener('click', closeWordBank);
 
@@ -5108,6 +5864,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           appState.introduced = {};
           appState.lastMissAt = {};
           appState.meaningLastMissAt = {};
+          appState.lastMissRound = {};
+          appState.meaningLastMissRound = {};
+          appState.lastSeenAt = {};
+          appState.meaningLastSeenAt = {};
+          appState.roundsPlayed = 0;
           appState.meaningUserAliases = {};
           appState.meaningBootstrapped = {};
           VOCAB_DATA.forEach(item => {
@@ -5167,7 +5928,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
 
       // Clear any stuck overlay that might have been left without `.hidden`.
-      ['translation-popover', 'session-report-modal', 'word-bank-modal', 'confirm-toast'].forEach((id) => {
+      ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast'].forEach((id) => {
         document.getElementById(id)?.classList.add('hidden');
       });
 

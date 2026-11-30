@@ -46,6 +46,14 @@ export function primaryMeaningGloss(wordObj) {
 }
 
 /**
+ * MC option gloss: keep the full A/B/C (slash / or / ;) string so every
+ * listed sense appears in the choice — not just the primary segment.
+ */
+export function mcMeaningGloss(wordObj) {
+  return String(wordObj?.meaning || '').trim() || primaryMeaningGloss(wordObj);
+}
+
+/**
  * Accept set for EN answers (normalized strings).
  * Includes full gloss, slash parts, and optional meaningAliases[].
  */
@@ -193,11 +201,11 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
   const preferPackIds = opts.preferPackIds || null;
   const targetAccept = getMeaningAcceptSet(target);
   const targetLemmaLabel = formatGermanLemmaWithArticle(target);
-  const targetPrimary = primaryMeaningGloss(target);
+  const targetMcGloss = mcMeaningGloss(target);
 
   const usedLabels = new Set();
   if (direction === 'de-en') {
-    usedLabels.add(normalizeMeaningAnswer(targetPrimary));
+    usedLabels.add(normalizeMeaningAnswer(targetMcGloss));
     for (const a of targetAccept) usedLabels.add(a);
   } else {
     usedLabels.add(normalizeMeaningAnswer(targetLemmaLabel));
@@ -211,11 +219,13 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
 
     let label;
     if (direction === 'de-en') {
-      label = primaryMeaningGloss(w);
+      label = mcMeaningGloss(w);
       const n = normalizeMeaningAnswer(label);
       if (!n || usedLabels.has(n)) continue;
-      // Also skip if this primary is an accepted alias of the target.
-      if (targetAccept.has(n)) continue;
+      // Also skip if this gloss (or its primary) is an accepted alias of the target.
+      if (targetAccept.has(n) || targetAccept.has(normalizeMeaningAnswer(primaryMeaningGloss(w)))) {
+        continue;
+      }
     } else {
       label = formatGermanLemmaWithArticle(w);
       const n = normalizeMeaningAnswer(label);
@@ -260,7 +270,7 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
     for (const w of rest) {
       if (picked.length >= count) break;
       const label =
-        direction === 'de-en' ? primaryMeaningGloss(w) : formatGermanLemmaWithArticle(w);
+        direction === 'de-en' ? mcMeaningGloss(w) : formatGermanLemmaWithArticle(w);
       const n = normalizeMeaningAnswer(label);
       if (!n || usedLabels.has(n)) continue;
       usedLabels.add(n);
@@ -278,13 +288,13 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
 export function buildMeaningMcOptions(target, distractors, direction = 'de-en') {
   const correctLabel =
     direction === 'de-en'
-      ? primaryMeaningGloss(target)
+      ? mcMeaningGloss(target)
       : formatGermanLemmaWithArticle(target);
   const options = [
     { label: correctLabel, wordId: target.id, correct: true },
     ...distractors.map((w) => ({
       label:
-        direction === 'de-en' ? primaryMeaningGloss(w) : formatGermanLemmaWithArticle(w),
+        direction === 'de-en' ? mcMeaningGloss(w) : formatGermanLemmaWithArticle(w),
       wordId: w.id,
       correct: false,
     })),

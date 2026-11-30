@@ -42,7 +42,7 @@ export const VOCAB_CORE = [
   { id: 'vocab.nouns.ehrlichkeit', domain: 'nouns', pos: 'noun', word: 'Ehrlichkeit', trait: 'die', meaning: 'honesty', note: '-keit suffix → feminine', initialScore: 0 },
   { id: 'vocab.nouns.einheit', domain: 'nouns', pos: 'noun', word: 'Einheit', trait: 'die', meaning: 'unit / unity', note: '-heit suffix → feminine', initialScore: 3 },
   { id: 'vocab.nouns.einladung', domain: 'nouns', pos: 'noun', word: 'Einladung', trait: 'die', meaning: 'invitation', note: '-ung suffix → feminine', initialScore: 6 },
-  { id: 'vocab.nouns.erfahrung', domain: 'nouns', pos: 'noun', word: 'Erfahrung', trait: 'die', meaning: 'experience', note: '-ung suffix → feminine', initialScore: 0 },
+  { id: 'vocab.nouns.erfahrung', domain: 'nouns', pos: 'noun', word: 'Erfahrung', trait: 'die', meaning: 'experience (knowledge/skill)', note: '-ung suffix → feminine', initialScore: 0 },
   { id: 'vocab.nouns.erzaehlung', domain: 'nouns', pos: 'noun', word: 'Erzählung', trait: 'die', meaning: 'story / narrative', note: '-ung suffix → feminine', initialScore: 3 },
   { id: 'vocab.nouns.faehigkeit', domain: 'nouns', pos: 'noun', word: 'Fähigkeit', trait: 'die', meaning: 'ability', note: '-keit suffix → feminine', initialScore: 0 },
   { id: 'vocab.nouns.freiheit', domain: 'nouns', pos: 'noun', word: 'Freiheit', trait: 'die', meaning: 'freedom', note: '-heit suffix → feminine', initialScore: 6 },

@@ -4,6 +4,7 @@ import {
   normalizeMeaningAnswer,
   splitGlossParts,
   primaryMeaningGloss,
+  mcMeaningGloss,
   getMeaningAcceptSet,
   getLemmaAcceptSet,
   answersMatchAcceptSet,
@@ -105,7 +106,16 @@ describe('wort2-meaning', () => {
     const opts = buildMeaningMcOptions(target, picks, 'de-en');
     assert.equal(opts.length, 4);
     assert.equal(opts.filter((o) => o.correct).length, 1);
-    assert.ok(opts.some((o) => o.label === 'bill'));
+    // Full A/B gloss — not just the primary segment.
+    assert.ok(opts.some((o) => o.correct && o.label === 'bill / invoice'));
+  });
+
+  it('mcMeaningGloss keeps every slash sense in the option label', () => {
+    const w = { id: 'x', word: 'Station', meaning: 'stop / ward', trait: 'die', pos: 'noun' };
+    assert.equal(primaryMeaningGloss(w), 'stop');
+    assert.equal(mcMeaningGloss(w), 'stop / ward');
+    const opts = buildMeaningMcOptions(w, [], 'de-en');
+    assert.equal(opts[0].label, 'stop / ward');
   });
 
   it('stringSimilarity ranks German near-spellings higher', () => {

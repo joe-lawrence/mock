@@ -187,6 +187,7 @@
     #translation-popover.hidden,
     #session-report-modal.hidden,
     #word-bank-modal.hidden,
+    #pack-skyline-modal.hidden,
     #confirm-toast.hidden {
       display: none !important;
       pointer-events: none !important;
@@ -195,6 +196,7 @@
     #translation-popover:not(.hidden),
     #session-report-modal:not(.hidden),
     #word-bank-modal:not(.hidden),
+    #pack-skyline-modal:not(.hidden),
     #confirm-toast:not(.hidden) {
       display: flex !important;
     }
@@ -531,7 +533,14 @@
     }
     .wm-meaning-mc button {
       max-height: 4.5rem;
-      transition: opacity 0.2s ease, max-height 0.25s ease, border-color 0.15s ease, background 0.15s ease;
+      transition: opacity 0.2s ease, max-height 0.25s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .wm-meaning-mc button.is-kb-focus,
+    .wm-meaning-rate button.is-kb-focus,
+    .wm-meaning-override button.is-kb-focus,
+    #sprint-buttons button.is-kb-focus {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 28%, transparent);
     }
     .wm-meaning-dontknow {
       width: 100%;
@@ -613,6 +622,24 @@
       font-weight: 700;
       color: var(--ink);
     }
+    .wm-meaning-answer-hr {
+      border: 0;
+      border-top: 1px solid var(--line-strong);
+      margin: 0.35rem 0 0.15rem;
+      width: 100%;
+    }
+    .wm-meaning-feedback {
+      min-height: 1.25rem;
+      font-size: 0.8rem;
+      font-weight: 750;
+      line-height: 1.35;
+    }
+    .wm-meaning-feedback .wm-fb-ok {
+      color: var(--ok);
+    }
+    .wm-meaning-feedback .wm-fb-bad {
+      color: var(--bad);
+    }
     .wm-meaning-rate {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -639,6 +666,11 @@
       color: var(--muted);
       text-align: center;
       margin-bottom: 0.45rem;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    #meaning-alias-confirm .wm-meaning-rate {
+      grid-template-columns: 1fr 1fr;
     }
     .wm-meaning-override {
       display: grid;
@@ -669,6 +701,165 @@
       font-size: 0.65rem;
       min-width: 1.35rem;
       opacity: 0.9;
+    }
+
+    /* Pack Skyline popup (horizontally scrollable stacked bars + spotlight) */
+    .wm-skyline-scroll {
+      position: relative;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 28px 16px 14px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+    .wm-skyline-canvas {
+      position: relative;
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 176px;
+      min-width: 100%;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--line);
+    }
+    .wm-skyline-grad-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(28px + (148px * 0.75));
+      border-top: 1px dashed color-mix(in srgb, var(--ink) 28%, transparent);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .wm-skyline-grad-label {
+      position: sticky;
+      left: 0;
+      display: inline-block;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 650;
+      padding: 0 4px;
+      transform: translateY(-50%);
+    }
+    .wm-spotlight-band {
+      position: absolute;
+      top: -18px;
+      bottom: 4px;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--signal) 22%, transparent) 0%,
+        color-mix(in srgb, var(--ok) 10%, transparent) 100%
+      );
+      border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent);
+      border-radius: 10px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .wm-spotlight-band.is-miss {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--bad) 22%, transparent) 0%,
+        color-mix(in srgb, var(--signal) 8%, transparent) 100%
+      );
+      border-color: color-mix(in srgb, var(--bad) 50%, transparent);
+    }
+    .wm-spotlight-tag {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid color-mix(in srgb, var(--signal) 40%, transparent);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+    .wm-spotlight-band.is-miss .wm-spotlight-tag {
+      border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+      color: var(--bad);
+    }
+    .wm-pack-col {
+      position: relative;
+      z-index: 1;
+      flex: 0 0 32px;
+      height: 148px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .wm-skyline-bar-track {
+      width: 24px;
+      height: 100%;
+      background: color-mix(in srgb, var(--ink) 8%, transparent);
+      border-radius: 6px 6px 3px 3px;
+      display: flex;
+      flex-direction: column-reverse;
+      overflow: hidden;
+    }
+    .wm-skyline-bar-seg { width: 100%; }
+    .wm-skyline-bar-mastered { background: var(--ok); }
+    .wm-skyline-bar-learned { background: var(--signal); }
+    .wm-skyline-bar-learning { background: var(--amber); }
+    .wm-skyline-bar-reserve {
+      background: color-mix(in srgb, var(--muted) 35%, transparent);
+    }
+    .wm-skyline-bias-chip {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      font-size: 8.5px;
+      font-weight: 700;
+      color: var(--signal);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .wm-skyline-miss-dot {
+      position: absolute;
+      bottom: calc(100% + 4px);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--bad);
+      box-shadow: 0 0 6px color-mix(in srgb, var(--bad) 55%, transparent);
+    }
+    .wm-skyline-pack-label {
+      position: absolute;
+      bottom: -22px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .wm-pack-col.is-frontier .wm-skyline-pack-label {
+      color: var(--amber);
+    }
+    .wm-skyline-legend {
+      padding: 4px 16px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .wm-skyline-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .wm-skyline-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      flex: 0 0 auto;
+    }
+    #combo-badge,
+    #btn-open-skyline-meaning {
+      cursor: pointer;
     }
 
     .wm-pack-list {
@@ -1167,6 +1358,89 @@
     #trans-header-line { color: var(--ink) !important; }
 
     /* Dictionary lemma karaoke (Schnapp timing, compact orthographic row) */
+    .wm-karaoke-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.35rem;
+      margin-top: 0.4rem;
+      min-width: 0;
+    }
+    .wm-karaoke-row.hidden {
+      display: none !important;
+    }
+    .wm-karaoke-row .wm-dict-karaoke {
+      margin-top: 0;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .wm-karaoke-replay {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      outline: none;
+      box-shadow: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .wm-karaoke-replay:focus,
+    .wm-karaoke-replay:focus-visible,
+    .wm-karaoke-replay:active {
+      outline: none;
+      box-shadow: none;
+    }
+    .wm-karaoke-replay:active {
+      transform: scale(0.94);
+    }
+    .wm-karaoke-replay.playing {
+      color: var(--signal);
+    }
+    .wm-karaoke-replay svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    /* gemini.html #2 — Center-Symmetrical 4-Bar Voice Waveform (animate only while .playing) */
+    @keyframes wm-sym-outer {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(0.85); }
+    }
+    @keyframes wm-sym-inner {
+      0%, 100% { transform: scaleY(0.95); }
+      50% { transform: scaleY(0.4); }
+    }
+    .wm-karaoke-replay.playing .sym-1 {
+      transform-origin: center;
+      animation: wm-sym-outer 0.6s ease-in-out infinite;
+    }
+    .wm-karaoke-replay.playing .sym-2 {
+      transform-origin: center;
+      animation: wm-sym-inner 0.6s ease-in-out infinite;
+    }
+    .wm-karaoke-replay.playing .sym-3 {
+      transform-origin: center;
+      animation: wm-sym-inner 0.6s ease-in-out infinite 0.15s;
+    }
+    .wm-karaoke-replay.playing .sym-4 {
+      transform-origin: center;
+      animation: wm-sym-outer 0.6s ease-in-out infinite 0.15s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wm-karaoke-replay.playing .sym-1,
+      .wm-karaoke-replay.playing .sym-2,
+      .wm-karaoke-replay.playing .sym-3,
+      .wm-karaoke-replay.playing .sym-4 {
+        animation: none !important;
+      }
+    }
     .wm-dict-karaoke {
       display: flex;
       flex-wrap: wrap;
@@ -1609,29 +1883,33 @@
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
         <span>Setup</span>
       </button>
-      <div class="flex items-center gap-1.5">
+      <button id="btn-open-skyline-meaning" type="button" class="flex items-center gap-1.5 active:scale-95 transition" aria-label="Open pack skyline">
         <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="color:#8a5a2b;background:color-mix(in srgb,#8a5a2b 14%,transparent);border:1px solid #8a5a2b">
           Meaning
         </span>
         <span id="meaning-counter" class="wm-mono text-[11px] font-bold wm-chip px-2 py-0.5">
           1 / 12
         </span>
-      </div>
+      </button>
       <button id="btn-meaning-skip" type="button" class="wm-btn-ghost px-2.5 py-1 text-xs active:scale-95 transition">
         Skip
       </button>
     </header>
 
     <main class="flex-1 flex flex-col items-center justify-start pt-3 my-2 min-h-0 w-full overflow-y-auto thin-scroll">
-      <div id="meaning-card" class="wm-surface w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
+      <div id="meaning-card" class="wm-surface wm-selectable w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
         <div class="wm-dict-header">
           <h2 id="meaning-prompt" class="wm-display text-2xl font-semibold tracking-tight wm-word-scroll min-w-0 flex-1 text-left">Zeitung</h2>
           <span id="meaning-score-pill" class="bank-tier-pill wm-dict-score-pill" aria-hidden="true">0</span>
         </div>
-        <div id="meaning-karaoke" class="wm-dict-karaoke hidden" lang="de" aria-live="polite"></div>
+        <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
+          <button type="button" id="btn-meaning-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-karaoke" aria-label="Replay pronunciation"></button>
+          <div id="meaning-karaoke" class="wm-dict-karaoke" lang="de" aria-live="polite"></div>
+        </div>
         <p id="meaning-citation" class="wm-meaning-citation hidden text-left"></p>
         <p id="meaning-study-gloss" class="wm-meaning-study-gloss hidden text-left"></p>
-        <p id="meaning-feedback" class="h-5 text-xs font-bold text-transparent transition-colors text-left">—</p>
+        <hr id="meaning-answer-hr" class="wm-meaning-answer-hr hidden" />
+        <div id="meaning-feedback" class="wm-meaning-feedback text-left" aria-live="polite"></div>
       </div>
       <!-- Type field sits under the cue so the iOS keyboard doesn’t cover/push a bottom footer input. -->
       <div id="meaning-type-actions" class="hidden space-y-2 w-full max-w-[340px] mt-3 shrink-0">
@@ -1655,13 +1933,20 @@
       </div>
       <div id="meaning-gotit-actions" class="hidden">
         <button id="btn-meaning-gotit" type="button" class="w-full py-3 px-4 rounded-full text-sm font-bold transition active:scale-[0.99]" style="background:var(--ink);color:var(--on-ink)">
-          Got it
+          Next question
         </button>
       </div>
       <div id="meaning-override-actions" class="hidden wm-meaning-override">
         <button id="btn-meaning-allow" type="button">Allow</button>
         <button id="btn-meaning-typo" type="button">Typo</button>
         <button id="btn-meaning-override-miss" type="button">Miss</button>
+      </div>
+      <div id="meaning-alias-confirm" class="hidden">
+        <p id="meaning-alias-confirm-prompt" class="wm-meaning-rate-prompt">Always accept this answer?</p>
+        <div class="wm-meaning-rate">
+          <button type="button" id="btn-meaning-alias-cancel">Cancel</button>
+          <button type="button" id="btn-meaning-alias-yes">Allow</button>
+        </div>
       </div>
     </footer>
   </section>
@@ -1678,9 +1963,9 @@
           <span>Setup</span>
         </button>
 
-        <span id="combo-badge" class="wm-mono text-[11px] font-semibold wm-chip px-2.5 py-1 shrink-0">
+        <button id="combo-badge" type="button" class="wm-mono text-[11px] font-semibold wm-chip px-2.5 py-1 shrink-0 active:scale-95 transition" aria-label="Open pack skyline">
           Streak 0 · Best 0
-        </span>
+        </button>
 
         <button id="btn-open-bank-game" type="button" class="wm-btn-ghost px-2.5 py-1 text-xs active:scale-95 transition">
           Words
@@ -1738,7 +2023,10 @@
         </div>
         <span id="trans-score-pill" class="bank-tier-pill wm-dict-score-pill hidden" aria-hidden="true"></span>
       </div>
-      <div id="trans-karaoke" class="wm-dict-karaoke hidden" lang="de" aria-live="polite"></div>
+      <div id="trans-karaoke-row" class="wm-karaoke-row hidden">
+        <button type="button" id="btn-trans-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="trans-karaoke" aria-label="Replay pronunciation"></button>
+        <div id="trans-karaoke" class="wm-dict-karaoke" lang="de" aria-live="polite"></div>
+      </div>
       <div id="trans-definition-box" class="mt-2.5 pt-2.5 border-t" style="border-color:var(--line)">
         <p id="trans-definition" class="text-base leading-relaxed"></p>
       </div>
@@ -1750,6 +2038,30 @@
       <p id="trans-example-en" class="text-[13px] leading-snug mt-1 hidden" style="color:var(--muted)"></p>
       <hr id="trans-hr-builds" class="hidden my-2.5 border-0 border-t" style="border-color:var(--line)">
       <p id="trans-compound" class="text-sm wm-mono hidden" style="color:var(--ink)"></p>
+    </div>
+  </div>
+
+  <!-- Pack Skyline + Spotlight (Sort Streak / Meaning header pill) -->
+  <div id="pack-skyline-modal" class="fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="wm-surface w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[85dvh] flex flex-col overflow-hidden border" style="border-color:var(--line-strong)">
+      <div class="px-4 py-3.5 border-b flex items-center justify-between gap-2" style="border-color:var(--line)">
+        <div class="min-w-0">
+          <h2 class="wm-display text-base font-semibold tracking-tight">Pack Skyline</h2>
+          <p id="skyline-overlay-desc" class="text-[11px] mt-0.5" style="color:var(--muted)">Sampling spotlight</p>
+        </div>
+        <button id="btn-close-skyline" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style="background:var(--surface-2);color:var(--ink)" aria-label="Close">✕</button>
+      </div>
+      <div class="wm-skyline-scroll" id="skyline-scroll">
+        <div class="wm-skyline-canvas" id="skyline-canvas">
+          <div class="wm-skyline-grad-line"><span class="wm-skyline-grad-label">75% Unlock</span></div>
+        </div>
+      </div>
+      <div class="wm-skyline-legend">
+        <div class="wm-skyline-legend-item"><span class="wm-skyline-dot" style="background:var(--ok)"></span>Mastered (6–8)</div>
+        <div class="wm-skyline-legend-item"><span class="wm-skyline-dot" style="background:var(--signal)"></span>Learned (3–5)</div>
+        <div class="wm-skyline-legend-item"><span class="wm-skyline-dot" style="background:var(--amber)"></span>Learning (1–2)</div>
+        <div class="wm-skyline-legend-item"><span class="wm-skyline-dot" style="background:color-mix(in srgb, var(--muted) 45%, transparent)"></span>Reserve (0)</div>
+      </div>
     </div>
   </div>
 
@@ -1869,7 +2181,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1130keydefaults').catch((err) => {
+    import('./js/wort2-app.js?v=1130dknext').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
