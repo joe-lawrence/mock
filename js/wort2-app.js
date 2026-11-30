@@ -198,6 +198,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       scores: {},               // { [wordId]: number (0..8) } — grammar / Sort lane
       meaningScores: {},        // { [wordId]: number (0..8) } — Meaning lane
       meaningUserAliases: {},   // { [wordId]: string[] } — learner-accepted gloss/lemma overrides
+      meaningBootstrapped: {},  // { [wordId]: true } — Meaning first-look (How well?) done
       introduced: {},           // { [wordId]: true } — taught as anchor or sprint before sortable
       lastMissAt: {},           // { [wordId]: timestamp } — last wrong sort
       meaningLastMissAt: {},    // { [wordId]: timestamp } — last wrong meaning card
@@ -423,7 +424,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             introduced: { ...(parsed.introduced || {}) },
             lastMissAt: { ...(parsed.lastMissAt || {}) },
             meaningScores: { ...(parsed.meaningScores || {}) },
-            meaningLastMissAt: { ...(parsed.meaningLastMissAt || {}) }
+            meaningLastMissAt: { ...(parsed.meaningLastMissAt || {}) },
+            meaningUserAliases: { ...(parsed.meaningUserAliases || {}) },
+            meaningBootstrapped: { ...(parsed.meaningBootstrapped || {}) }
           };
         }
       } catch (e) {
@@ -454,6 +457,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!appState.meaningUserAliases || typeof appState.meaningUserAliases !== 'object') {
         appState.meaningUserAliases = {};
       }
+      if (!appState.meaningBootstrapped || typeof appState.meaningBootstrapped !== 'object') {
+        appState.meaningBootstrapped = {};
+      }
+      // Migrate: Learned+ meaning scores already left first-look behind.
+      VOCAB_DATA.forEach((item) => {
+        const ms = appState.meaningScores?.[item.id];
+        if (typeof ms === 'number' && ms >= 3) {
+          appState.meaningBootstrapped[item.id] = true;
+        }
+      });
       if (!SORT_MODES.has(appState.sortMode)) {
         appState.sortMode = 'sequential';
       }
@@ -1920,11 +1933,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function buildMeaningQueue(domain) {
       const pool = getActiveWorkingPool(domain);
       if (pool.length === 0) return [];
-      // Bootstrap-first: while any selected-pack word is still Learning (score < 3),
-      // only deal those — so "How well?" never interleaves with steady MC/type.
-      const learning = pool.filter((w) => getMeaningScore(w.id) < 3);
-      const source = learning.length > 0 ? learning : pool;
-      const remaining = source.map((w) => ({
+      // Mix first-look bootstrap with steady MC/type so calibration happens
+      // throughout the session (not front-loaded).
+      const remaining = pool.map((w) => ({
         w,
         weight: Math.max(0.05, meaningPickWeight(w))
       }));
@@ -1945,6 +1956,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         remaining.splice(idx, 1);
       }
       return picked;
+    }
+
+    function isMeaningBootstrapped(wordId) {
+      if (!wordId) return false;
+      if (appState.meaningBootstrapped?.[wordId]) return true;
+      // Learned+ implies first-look already happened.
+      return getMeaningScore(wordId) >= 3;
+    }
+
+    function markMeaningBootstrapped(wordId) {
+      if (!wordId) return;
+      if (!appState.meaningBootstrapped || typeof appState.meaningBootstrapped !== 'object') {
+        appState.meaningBootstrapped = {};
+      }
+      appState.meaningBootstrapped[wordId] = true;
     }
 
     function startMeaningSession() {
@@ -2038,9 +2064,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function buildMeaningCardModel(wordObj) {
       const score = getMeaningScore(wordObj.id);
       const tier = getTier(score);
-      // Learning = bootstrap MC + self-rate; Learned = MC ±1; Mastered = type ±1.
-      let format = 'bootstrap';
-      if (tier === 'learned') format = 'mc';
+      // First look only: bootstrap MC + self-rate. After that, Learning/Learned = MC,
+      // Mastered = type (± invert).
+      let format = 'mc';
+      if (!isMeaningBootstrapped(wordObj.id) && score < 3) format = 'bootstrap';
       else if (tier === 'mastered') format = 'type';
 
       let inverted = false;
@@ -2057,10 +2084,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
 
       const effectiveDirection = format === 'bootstrap' ? 'de-en' : direction;
+      const fullGloss = String(wordObj.meaning || '').trim();
+      // EN→DE: show every slash gloss for clarity (not just the primary).
       const prompt =
         effectiveDirection === 'de-en'
           ? formatGermanLemmaWithArticle(wordObj)
-          : primaryMeaningGloss(wordObj);
+          : fullGloss || primaryMeaningGloss(wordObj);
       const citationCard = buildDictionaryCard(wordObj, { full: true, revealAnswer: true });
 
       return {
@@ -2073,7 +2102,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         prompt,
         citation: citationCard.citation,
         gloss: primaryMeaningGloss(wordObj),
-        fullGloss: wordObj.meaning || '',
+        fullGloss,
         options,
         awaitingRate: false,
         articleNudgeUsed: false
@@ -2139,12 +2168,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const promptEl = document.getElementById('meaning-prompt');
       if (promptEl) {
-        // DE→EN: German cue + DE flag; EN→DE: English cue + EN flag.
+        // DE→EN: German cue + DE flag; EN→DE: full slash gloss + EN flag.
         const flagLang = card.direction === 'en-de' ? 'en' : 'de';
         const inner =
           card.direction === 'de-en'
             ? formatMeaningGermanHtml(wordObj)
             : escapeBankHtml(card.prompt);
+        promptEl.classList.toggle('is-en-gloss', card.direction === 'en-de');
         promptEl.innerHTML = flaggedCueHtml(flagLang, inner);
       }
       document.getElementById('meaning-citation')?.classList.add('hidden');
@@ -2172,7 +2202,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
               : nounArticle(wordObj)
                 ? 'German with article (die …)'
                 : 'German word';
-          requestAnimationFrame(() => input.focus());
+          requestAnimationFrame(() => {
+            input.focus();
+            // Keep cue + field above the software keyboard.
+            input.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          });
         }
       }
 
@@ -2309,14 +2343,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         document.getElementById('meaning-rate-actions')?.classList.remove('hidden');
         if (meaningState?.card) meaningState.card.awaitingRate = true;
       } else {
-        // Miss: always allow Close enough override (or Count as miss).
+        // Miss: Allow / Typo / Miss before scoring.
         showMeaningOverrideFollowup();
         return;
       }
       meaningState.locked = false;
     }
 
-    /** After any miss, offer Close enough / Count as miss before scoring. */
+    /** After any miss (except Don’t know), offer Allow / Typo / Miss. */
     function showMeaningOverrideFollowup() {
       document.getElementById('meaning-type-actions')?.classList.add('hidden');
       document.getElementById('meaning-rate-actions')?.classList.add('hidden');
@@ -2362,18 +2396,55 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       showMeaningOverrideFollowup();
     }
 
-    /** Score + advance as a miss (no Close enough offer). */
+    /** Score + advance as a miss (no Allow/Typo). */
     function commitMeaningAsMiss(card) {
       if (!card?.wordObj) return;
       card.awaitingOverride = false;
       document.getElementById('meaning-override-actions')?.classList.add('hidden');
       if (card.format === 'bootstrap') {
+        markMeaningBootstrapped(card.wordObj.id);
         setMeaningScoreAbsolute(card.wordObj, 0, { correct: false, play: 'sort' });
         advanceMeaningCard(450);
         return;
       }
       applyMeaningScoreDelta(card.wordObj, false);
       advanceMeaningCard(500);
+    }
+
+    /** Pass this answer: optionally remember as alias, then score correct. */
+    function commitMeaningAllow(card, { saveAlias } = {}) {
+      if (!card?.wordObj) return;
+      card.awaitingOverride = false;
+      document.getElementById('meaning-override-actions')?.classList.add('hidden');
+      if (saveAlias && card.pendingTyped) {
+        rememberMeaningAlias(card.wordObj.id, card.pendingTyped);
+      }
+
+      if (card.format === 'bootstrap') {
+        markMeaningBootstrapped(card.wordObj.id);
+        playSound('correct');
+        const fb = document.getElementById('meaning-feedback');
+        if (fb) {
+          fb.textContent = `✓ ${card.fullGloss || card.gloss}`;
+          fb.className = 'h-5 text-xs font-extrabold';
+          fb.style.color = 'var(--ok)';
+        }
+        showBootstrapFollowup(true);
+        return;
+      }
+
+      applyMeaningScoreDelta(card.wordObj, true);
+      const fb = document.getElementById('meaning-feedback');
+      if (fb) {
+        const shown =
+          card.direction === 'en-de'
+            ? formatGermanLemmaWithArticle(card.wordObj)
+            : card.fullGloss || card.gloss || formatDisplayWord(card.wordObj);
+        fb.textContent = `✓ accepted · ${shown}`;
+        fb.className = 'h-5 text-xs font-extrabold';
+        fb.style.color = 'var(--ok)';
+      }
+      advanceMeaningCard(650);
     }
 
     function handleMeaningDontKnow() {
@@ -2405,6 +2476,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       else if (rating === 'knew') next = 6;
       else next = 0; // guessed
 
+      markMeaningBootstrapped(card.wordObj.id);
       setMeaningScoreAbsolute(card.wordObj, next, {
         correct: true,
         play: rating === 'guessed' ? 'sort' : 'correct'
@@ -2413,7 +2485,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function handleMeaningGotIt() {
-      // Legacy bootstrap miss button — treat as Count as miss.
+      // Legacy bootstrap miss button — treat as Miss.
       handleMeaningOverrideMiss();
     }
 
@@ -2485,43 +2557,32 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       showMeaningOverrideFollowup();
     }
 
-    function handleMeaningCloseEnough() {
+    function handleMeaningAllow() {
+      if (!meaningState || meaningState.locked) return;
+      const card = meaningState.card;
+      if (!card || !card.awaitingOverride) return;
+      initAudio();
+      const preview = String(card.pendingTyped || '').trim() || 'this answer';
+      showConfirmToast({
+        message: `Always accept “${preview}”?`,
+        yesLabel: 'Allow',
+        noLabel: 'Cancel',
+        onYes: () => {
+          if (!meaningState?.card?.awaitingOverride) return;
+          meaningState.locked = true;
+          commitMeaningAllow(meaningState.card, { saveAlias: true });
+        }
+      });
+    }
+
+    function handleMeaningTypo() {
       if (!meaningState || meaningState.locked) return;
       const card = meaningState.card;
       if (!card || !card.awaitingOverride) return;
       meaningState.locked = true;
       initAudio();
-      if (card.pendingTyped) {
-        rememberMeaningAlias(card.wordObj.id, card.pendingTyped);
-      }
-
-      if (card.format === 'bootstrap') {
-        // Treat as a successful bootstrap attempt → self-rate ladder.
-        card.awaitingOverride = false;
-        document.getElementById('meaning-override-actions')?.classList.add('hidden');
-        playSound('correct');
-        const fb = document.getElementById('meaning-feedback');
-        if (fb) {
-          fb.textContent = `✓ ${card.fullGloss || card.gloss}`;
-          fb.className = 'h-5 text-xs font-extrabold';
-          fb.style.color = 'var(--ok)';
-        }
-        showBootstrapFollowup(true);
-        return;
-      }
-
-      applyMeaningScoreDelta(card.wordObj, true);
-      const fb = document.getElementById('meaning-feedback');
-      if (fb) {
-        const shown =
-          card.direction === 'en-de'
-            ? formatGermanLemmaWithArticle(card.wordObj)
-            : card.fullGloss || card.gloss || formatDisplayWord(card.wordObj);
-        fb.textContent = `✓ accepted · ${shown}`;
-        fb.className = 'h-5 text-xs font-extrabold';
-        fb.style.color = 'var(--ok)';
-      }
-      advanceMeaningCard(650);
+      // Pass now only — do not remember for future cards.
+      commitMeaningAllow(card, { saveAlias: false });
     }
 
     function handleMeaningOverrideMiss() {
@@ -4462,8 +4523,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       handleMeaningGotIt();
     });
 
-    document.getElementById('btn-meaning-close-enough')?.addEventListener('click', () => {
-      handleMeaningCloseEnough();
+    document.getElementById('btn-meaning-allow')?.addEventListener('click', () => {
+      handleMeaningAllow();
+    });
+
+    document.getElementById('btn-meaning-typo')?.addEventListener('click', () => {
+      handleMeaningTypo();
     });
 
     document.getElementById('btn-meaning-override-miss')?.addEventListener('click', () => {
@@ -4573,14 +4638,122 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     });
 
     document.addEventListener('click', () => setWortBrandMenuOpen(false));
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') setWortBrandMenuOpen(false);
-    });
 
     // Word Bank Modal
     const elBankModal = document.getElementById('word-bank-modal');
     const elBankList = document.getElementById('word-bank-list');
     const elConfirmToast = document.getElementById('confirm-toast');
+    const elConfirmToastMsg = document.getElementById('confirm-toast-msg');
+    const elConfirmToastYes = document.getElementById('confirm-toast-yes');
+    const elConfirmToastNo = document.getElementById('confirm-toast-no');
+    let confirmToastOnYes = null;
+    let confirmToastOnNo = null;
+
+    function showConfirmToast({ message, yesLabel = 'OK', noLabel = 'Cancel', onYes, onNo } = {}) {
+      if (!elConfirmToast) return;
+      if (elConfirmToastMsg) elConfirmToastMsg.textContent = message || '';
+      if (elConfirmToastYes) elConfirmToastYes.textContent = yesLabel;
+      if (elConfirmToastNo) elConfirmToastNo.textContent = noLabel;
+      confirmToastOnYes = typeof onYes === 'function' ? onYes : null;
+      confirmToastOnNo = typeof onNo === 'function' ? onNo : null;
+      elConfirmToast.classList.remove('hidden');
+    }
+
+    function hideConfirmToast() {
+      if (elConfirmToast) elConfirmToast.classList.add('hidden');
+      confirmToastOnYes = null;
+      confirmToastOnNo = null;
+    }
+
+    function isEditableKeyTarget(el) {
+      if (!el || el === document.body) return false;
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.isContentEditable) return true;
+      return false;
+    }
+
+    function isOverlayOpen(el) {
+      return !!(el && !el.classList.contains('hidden'));
+    }
+
+    /** Enter / Escape activate the current default action (Miss, dismiss dict, …). */
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      // Let focused fields keep their own Enter (Meaning type Check, search, …).
+      if (e.key === 'Enter' && isEditableKeyTarget(e.target)) return;
+
+      if (isOverlayOpen(elConfirmToast)) {
+        e.preventDefault();
+        if (e.key === 'Escape') {
+          const fn = confirmToastOnNo;
+          hideConfirmToast();
+          if (fn) fn();
+        } else {
+          const fn = confirmToastOnYes;
+          hideConfirmToast();
+          if (fn) fn();
+        }
+        return;
+      }
+
+      if (isOverlayOpen(elTransPopover)) {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          if (hasTextSelection()) return;
+          e.preventDefault();
+          anchorIntroRunId++;
+          revealSequenceRunId++;
+          clearRevealHighlights();
+          stopSpeech();
+          hideTranslationPopup();
+        }
+        return;
+      }
+
+      if (isOverlayOpen(document.getElementById('session-report-modal'))) {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          closeSessionReport();
+        }
+        return;
+      }
+
+      if (isOverlayOpen(elBankModal)) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeWordBank();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setWortBrandMenuOpen(false);
+      }
+
+      // Meaning: Enter = Miss (default override action).
+      if (
+        e.key === 'Enter' &&
+        activeScreen === 'meaning' &&
+        meaningState?.card?.awaitingOverride &&
+        !meaningState.locked
+      ) {
+        e.preventDefault();
+        handleMeaningOverrideMiss();
+        return;
+      }
+
+      // Sort: Enter = primary Check / Next when the bar is visible.
+      if (
+        e.key === 'Enter' &&
+        activeScreen === 'game' &&
+        elPrimaryBtn &&
+        !elPrimaryBtn.classList.contains('hidden')
+      ) {
+        e.preventDefault();
+        elPrimaryBtn.click();
+      }
+    });
+
     const elBankSearch = document.getElementById('bank-search');
     const elBankPackFilter = document.getElementById('bank-pack-filter');
     const elBankSort = document.getElementById('bank-sort');
@@ -4927,37 +5100,48 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     });
 
     document.getElementById('btn-reset-progress').addEventListener('click', () => {
-      elConfirmToast.classList.remove('hidden');
-    });
-
-    document.getElementById('confirm-toast-no').addEventListener('click', () => {
-      elConfirmToast.classList.add('hidden');
-    });
-
-    document.getElementById('confirm-toast-yes').addEventListener('click', () => {
-      appState.introduced = {};
-      appState.lastMissAt = {};
-      appState.meaningLastMissAt = {};
-      appState.meaningUserAliases = {};
-      VOCAB_DATA.forEach(item => {
-        const seed = typeof item.initialScore === 'number' ? item.initialScore : 0;
-        appState.scores[item.id] = seed;
-        appState.meaningScores[item.id] = 0;
-        if (getTier(seed) !== 'learning') {
-          appState.introduced[item.id] = true;
+      showConfirmToast({
+        message: 'Reset all word mastery scores to default?',
+        yesLabel: 'Reset',
+        noLabel: 'Cancel',
+        onYes: () => {
+          appState.introduced = {};
+          appState.lastMissAt = {};
+          appState.meaningLastMissAt = {};
+          appState.meaningUserAliases = {};
+          appState.meaningBootstrapped = {};
+          VOCAB_DATA.forEach(item => {
+            const seed = typeof item.initialScore === 'number' ? item.initialScore : 0;
+            appState.scores[item.id] = seed;
+            appState.meaningScores[item.id] = 0;
+            if (getTier(seed) !== 'learning') {
+              appState.introduced[item.id] = true;
+            }
+          });
+          appState.selectedPacks = { nouns: [1], case: [1], plurals: [1] };
+          appState.seenCombinations = [];
+          appState.streak = 0;
+          bankOpenId = null;
+          saveState();
+          updateHeaderAndLegend();
+          renderWordBank();
+          if (activeScreen === 'game') {
+            startNewRound();
+          }
         }
       });
-      appState.selectedPacks = { nouns: [1], case: [1], plurals: [1] };
-      appState.seenCombinations = [];
-      appState.streak = 0;
-      bankOpenId = null;
-      saveState();
-      elConfirmToast.classList.add('hidden');
-      updateHeaderAndLegend();
-      renderWordBank();
-      if (activeScreen === 'game') {
-        startNewRound();
-      }
+    });
+
+    elConfirmToastNo?.addEventListener('click', () => {
+      const fn = confirmToastOnNo;
+      hideConfirmToast();
+      if (fn) fn();
+    });
+
+    elConfirmToastYes?.addEventListener('click', () => {
+      const fn = confirmToastOnYes;
+      hideConfirmToast();
+      if (fn) fn();
     });
 
     // =========================================================================

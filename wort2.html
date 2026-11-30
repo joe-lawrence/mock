@@ -594,6 +594,20 @@
     #meaning-prompt .prompt-lang-text {
       min-width: 0;
     }
+    /* EN→DE multi-gloss cues wrap instead of marquee. */
+    #meaning-prompt.is-en-gloss {
+      white-space: normal;
+      overflow: visible;
+      font-size: 1.2rem;
+      line-height: 1.3;
+    }
+    #meaning-prompt.is-en-gloss .prompt-lang {
+      align-items: flex-start;
+      white-space: normal;
+    }
+    #meaning-prompt.is-en-gloss .prompt-lang-text {
+      white-space: normal;
+    }
     .wm-meaning-study-gloss {
       font-size: 1.05rem;
       font-weight: 700;
@@ -625,6 +639,31 @@
       color: var(--muted);
       text-align: center;
       margin-bottom: 0.45rem;
+    }
+    .wm-meaning-override {
+      display: grid;
+      grid-template-columns: 1fr 1fr 2fr;
+      gap: 0.45rem;
+      width: 100%;
+    }
+    .wm-meaning-override button {
+      padding: 0.8rem 0.35rem;
+      border-radius: 0.85rem;
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 750;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .wm-meaning-override button:active {
+      transform: scale(0.98);
+    }
+    .wm-meaning-override #btn-meaning-override-miss {
+      background: var(--ink);
+      color: var(--on-ink);
+      border-color: var(--ink);
     }
     .bank-meaning-pill {
       font-size: 0.65rem;
@@ -1594,17 +1633,18 @@
         <p id="meaning-study-gloss" class="wm-meaning-study-gloss hidden text-left"></p>
         <p id="meaning-feedback" class="h-5 text-xs font-bold text-transparent transition-colors text-left">—</p>
       </div>
-    </main>
-
-    <footer class="shrink-0 pb-1 space-y-2 w-full max-w-[340px] mx-auto">
-      <div id="meaning-mc-actions" class="wm-meaning-mc hidden"></div>
-      <div id="meaning-type-actions" class="hidden space-y-2">
+      <!-- Type field sits under the cue so the iOS keyboard doesn’t cover/push a bottom footer input. -->
+      <div id="meaning-type-actions" class="hidden space-y-2 w-full max-w-[340px] mt-3 shrink-0">
         <p id="meaning-article-hint" class="hidden text-center text-[13px] font-semibold leading-snug" style="color:var(--amber)">Reminder: add the article!</p>
         <div class="wm-meaning-type-row">
           <input id="meaning-type-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" />
           <button id="btn-meaning-check" type="button" class="wm-chip px-3 py-2 text-xs font-bold shrink-0">Check</button>
         </div>
       </div>
+    </main>
+
+    <footer class="shrink-0 pb-1 space-y-2 w-full max-w-[340px] mx-auto">
+      <div id="meaning-mc-actions" class="wm-meaning-mc hidden"></div>
       <div id="meaning-rate-actions" class="hidden">
         <p class="wm-meaning-rate-prompt">How well did you know it?</p>
         <div class="wm-meaning-rate">
@@ -1618,13 +1658,10 @@
           Got it
         </button>
       </div>
-      <div id="meaning-override-actions" class="hidden space-y-2">
-        <button id="btn-meaning-close-enough" type="button" class="w-full py-3 px-4 rounded-full text-sm font-bold transition active:scale-[0.99]" style="background:var(--ink);color:var(--on-ink)">
-          Close enough
-        </button>
-        <button id="btn-meaning-override-miss" type="button" class="w-full py-2.5 px-4 rounded-full text-xs font-bold transition active:scale-[0.99]" style="background:var(--surface-2);border:1px solid var(--line);color:var(--ink)">
-          Count as miss
-        </button>
+      <div id="meaning-override-actions" class="hidden wm-meaning-override">
+        <button id="btn-meaning-allow" type="button">Allow</button>
+        <button id="btn-meaning-typo" type="button">Typo</button>
+        <button id="btn-meaning-override-miss" type="button">Miss</button>
       </div>
     </footer>
   </section>
@@ -1803,7 +1840,7 @@
 
   <!-- Custom Non-Blocking Confirm Toast -->
   <div id="confirm-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden bg-zinc-900 text-white px-4 py-3 rounded-2xl shadow-xl items-center gap-3 text-xs max-w-xs w-[92%]">
-    <span class="flex-1 font-medium">Reset all word mastery scores to default?</span>
+    <span id="confirm-toast-msg" class="flex-1 font-medium">Reset all word mastery scores to default?</span>
     <button id="confirm-toast-no" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-zinc-600 font-semibold">Cancel</button>
     <button id="confirm-toast-yes" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold">Reset</button>
   </div>
@@ -1832,7 +1869,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1129dontknow').catch((err) => {
+    import('./js/wort2-app.js?v=1130keydefaults').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
