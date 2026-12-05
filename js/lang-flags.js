@@ -7,11 +7,12 @@ export const FLAG_EN_SVG = `<svg class="lang-flag" width="30" height="20" viewBo
 
 /** Flag plus phrase. `text` is already escaped. `de` is the German flag, `en` the British flag. */
 export function flaggedCueHtml(lang, text) {
+  // Same wrapper element for DE/EN so flag + text metrics stay aligned.
   if (lang === "de") {
-    return `<strong class="prompt-lang prompt-de" lang="de">${FLAG_DE_SVG}<span class="prompt-lang-text">${text}</span></strong>`;
+    return `<span class="prompt-lang prompt-de" lang="de">${FLAG_DE_SVG}<span class="prompt-lang-text">${text}</span></span>`;
   }
   if (lang === "en") {
-    return `<span class="prompt-lang prompt-en">${FLAG_EN_SVG}<span class="prompt-lang-text">${text}</span></span>`;
+    return `<span class="prompt-lang prompt-en" lang="en">${FLAG_EN_SVG}<span class="prompt-lang-text">${text}</span></span>`;
   }
   return text;
 }

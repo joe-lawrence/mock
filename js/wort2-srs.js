@@ -293,6 +293,7 @@ export function evaluatePackGraduation(items, {
   getMeaningScore,
   isMeaningBootstrapped,
   isSortIntroduced,
+  isSortExempt,
 } = {}) {
   const total = items?.length || 0;
   if (total === 0) {
@@ -300,20 +301,26 @@ export function evaluatePackGraduation(items, {
   }
 
   const meaningActiveCount = items.filter((w) => isMeaningBootstrapped?.(w.id)).length;
-  const sortActiveCount = items.filter((w) => isSortIntroduced?.(w.id)).length;
+  const sortActiveCount = items.filter(
+    (w) => !isSortExempt?.(w.id) && isSortIntroduced?.(w.id)
+  ).length;
+  const sortEligibleTotal = items.filter((w) => !isSortExempt?.(w.id)).length || 1;
   const meaningSparse = meaningActiveCount / total < 0.1;
-  const sortSparse = sortActiveCount / total < 0.1;
+  const sortSparse = sortActiveCount / sortEligibleTotal < 0.1;
 
   let lane = 'dual';
   let learnedOrBetter = 0;
   for (const w of items) {
-    const sortOk = (getSortScore?.(w.id) ?? 0) >= 3;
+    const sortExempt = !!isSortExempt?.(w.id);
+    const sortOk = sortExempt || (getSortScore?.(w.id) ?? 0) >= 3;
     const meaningOk = (getMeaningScore?.(w.id) ?? 0) >= 3;
     if (meaningSparse && !sortSparse) {
       lane = 'sort-only';
       if (sortOk) learnedOrBetter += 1;
     } else if (sortSparse && !meaningSparse) {
       lane = 'meaning-only';
+      if (meaningOk) learnedOrBetter += 1;
+    } else if (sortExempt) {
       if (meaningOk) learnedOrBetter += 1;
     } else {
       if (Math.min(

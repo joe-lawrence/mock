@@ -6,7 +6,7 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-meaning3';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-builds1';
     import { getExampleSentence } from './wort2-dict.js?v=wort2-dict1';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite2';
     import {
@@ -22,12 +22,12 @@ import {
       pickMeaningDistractors,
       buildMeaningMcOptions,
     } from './wort2-meaning.js?v=meaning5';
-    import { flaggedCueHtml } from './lang-flags.js?v=20261030-langflag';
+    import { flaggedCueHtml } from './lang-flags.js?v=1202flagalign';
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
     } from './karaoke-flow.js?v=20261127-karaoke';
-    import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261127-karaoke';
+    import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261205-syl';
     import {
       MAX_SCORE as SRS_MAX_SCORE,
       GRADUATION_RATIO as SRS_GRADUATION_RATIO,
@@ -648,6 +648,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         getMeaningScore: (id) => appState.meaningScores[id] ?? 0,
         isMeaningBootstrapped: (id) => isMeaningBootstrapped(id),
         isSortIntroduced: (id) => isIntroduced(id),
+        // Verb/adj compound bases are Meaning-only — count as sort-ok for graduation.
+        isSortExempt: (id) => {
+          const w = VOCAB_DATA.find((item) => item.id === id);
+          return !!(w && w.sortExempt);
+        },
       });
       return {
         total: result.total,
@@ -663,12 +668,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return new Set(Array.isArray(list) && list.length > 0 ? list : [1]);
     }
 
-    function getActiveWorkingPool(domain) {
+    function getActiveWorkingPool(domain, { forMeaning = false } = {}) {
       const packSet = getSelectedPackSet(domain);
       return VOCAB_DATA.filter(w => {
         if (w.domain !== domain) return false;
         if (w.rootOnly) return false;
         if (!packSet.has(w.level)) return false;
+        // Gender Sort skips verb/adj bases; Meaning still drills them.
+        if (!forMeaning && w.sortExempt) return false;
         return isCompoundUnlocked(w);
       });
     }
@@ -1455,7 +1462,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function getMeaningDealPool(domain) {
-      const pool = getActiveWorkingPool(domain);
+      const pool = getActiveWorkingPool(domain, { forMeaning: true });
       const workingSetIds = selectLearningWorkingSetIds(
         pool,
         (id) => appState.meaningScores[id] ?? 0,
@@ -1935,7 +1942,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       document.getElementById('sprint-counter').textContent = `${sprintState.index + 1} / ${sprintState.queue.length}`;
       document.getElementById('sprint-level-tag').textContent = `Pack ${wordObj.level}`;
-      document.getElementById('sprint-word').textContent = formatDisplayWord(wordObj);
+      const sprintWordEl = document.getElementById('sprint-word');
+      if (sprintWordEl) {
+        // Reset prior marquee wrapper so a fresh measure runs on this lemma.
+        sprintWordEl.textContent = formatDisplayWord(wordObj);
+        requestAnimationFrame(() => refreshWordScroll(sprintWordEl));
+      }
 
       // Speak after paint so Safari isn't wedged mid-navigation.
       const spoken = wordObj;
@@ -2400,6 +2412,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             : escapeBankHtml(card.prompt);
         promptEl.classList.toggle('is-en-gloss', card.direction === 'en-de');
         promptEl.innerHTML = flaggedCueHtml(flagLang, inner);
+        // Marquee long DE compounds (e.g. der Garderobenhaken); EN glosses wrap instead.
+        const cueText = promptEl.querySelector('.prompt-lang-text');
+        if (cueText) {
+          cueText.classList.toggle('wm-word-scroll', card.direction === 'de-en');
+        }
+        requestAnimationFrame(() => {
+          refreshWordScroll(document.getElementById('meaning-card') || promptEl);
+        });
       }
       document.getElementById('meaning-citation')?.classList.add('hidden');
       document.getElementById('meaning-study-gloss')?.classList.add('hidden');
@@ -3179,7 +3199,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function replayDictKaraoke(rootId) {
       const fn = karaokeReplayByRoot[rootId];
-      if (typeof fn !== 'function') return;
+      if (typeof fn !== 'function') return false;
       try {
         initAudio();
         void unlockPiperAudio();
@@ -3187,6 +3207,38 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       stopSpeech();
       clearKaraokeTimers(dictKaraokeTimers);
       fn();
+      return true;
+    }
+
+    /** Keyboard P — replay current German TTS when a cue is available. */
+    function replayAvailableTts() {
+      if (!appState.speechEnabled) return false;
+      // Dictionary popup takes priority when open.
+      if (isOverlayOpen(elTransPopover) && karaokeReplayByRoot['trans-karaoke']) {
+        return replayDictKaraoke('trans-karaoke');
+      }
+      if (karaokeReplayByRoot['meaning-karaoke']) {
+        return replayDictKaraoke('meaning-karaoke');
+      }
+      // Meaning DE cue (replay handler may have been cleared mid-card).
+      if (activeScreen === 'meaning' && meaningState?.card?.direction === 'de-en') {
+        const w = meaningState.card.wordObj || meaningState.queue?.[meaningState.index];
+        if (w) {
+          speakMeaningCue(w);
+          return true;
+        }
+      }
+      // Sprint has TTS but no karaoke replay registry.
+      if (activeScreen === 'sprint' && sprintState?.queue?.[sprintState.index]) {
+        try {
+          initAudio();
+          void unlockPiperAudio();
+        } catch (_) { /* ignore */ }
+        stopSpeech();
+        speakGermanWord(sprintState.queue[sprintState.index], false);
+        return true;
+      }
+      return false;
     }
 
     /**
@@ -5360,8 +5412,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return !!(el && !el.classList.contains('hidden'));
     }
 
-    /** Enter / Escape / arrows / Backspace / ? — game + Meaning/Sprint choices + overlays. */
+    /** Enter / Escape / arrows / Backspace / ? / P — game + Meaning/Sprint + TTS replay. */
     document.addEventListener('keydown', (e) => {
+      const key = e.key;
       const handledKeys = new Set([
         'Enter',
         'Escape',
@@ -5371,10 +5424,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         'ArrowDown',
         'Backspace',
         '?',
+        'p',
+        'P',
       ]);
-      if (!handledKeys.has(e.key)) return;
+      if (!handledKeys.has(key)) return;
       // Let focused fields keep their own keys (Meaning type, search, …).
       if (isEditableKeyTarget(e.target)) return;
+
+      // P = (re)play TTS when a German cue is available.
+      if (key === 'p' || key === 'P') {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (replayAvailableTts()) e.preventDefault();
+        return;
+      }
 
       if (isOverlayOpen(elConfirmToast)) {
         if (e.key !== 'Enter' && e.key !== 'Escape') return;

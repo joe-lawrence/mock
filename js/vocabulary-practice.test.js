@@ -274,9 +274,9 @@ describe("Vocabulary direction flags", () => {
   it("puts the German flag before a German prompt and the British flag before an English prompt", () => {
     const de = flaggedCueHtml("de", "die Hälfte");
     const en = flaggedCueHtml("en", "half");
-    assert.match(de, /^<strong class="prompt-lang prompt-de"/);
+    assert.match(de, /^<span class="prompt-lang prompt-de" lang="de"/);
     assert.ok(de.indexOf('fill="#000"') < de.indexOf("die Hälfte"));
-    assert.match(en, /^<span class="prompt-lang prompt-en"/);
+    assert.match(en, /^<span class="prompt-lang prompt-en" lang="en"/);
     assert.ok(en.indexOf('fill="#0052B4"') < en.indexOf("half"));
   });
 });

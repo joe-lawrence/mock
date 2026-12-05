@@ -8,10 +8,15 @@ const VOWEL_RE = /[aeiouyäöü]/i;
 /**
  * Clusters that stay wholly in the following onset (Duden-ish).
  * Keep this tight — over-grouping yields A-pfel instead of Ap-fel.
+ * Note: tz is NOT included — Kat-ze splits across the cluster (unlike Zu-cker).
  */
-const ONSET_CLUSTERS = ["sch", "ch", "ck", "tz", "ph", "th", "qu"];
+const ONSET_CLUSTERS = ["sch", "ch", "ck", "ph", "th", "qu"];
 
-/** Productive endings peeled as their own beat(s) when long enough. */
+/**
+ * Consonant-initial productive endings peeled as their own beat(s).
+ * Vowel-initial endings (-ung, -isch, -ieren, …) stay with core nuclei so the
+ * stem-final consonant opens the last syllable (Woh-nung, not Wohn-ung).
+ */
 const PEEL_SUFFIXES = [
   "schaften",
   "schaft",
@@ -19,22 +24,48 @@ const PEEL_SUFFIXES = [
   "heit",
   "keiten",
   "keit",
-  "ungen",
-  "ung",
   "lich",
-  "isch",
   "chen",
   "lein",
   "tion",
   "sion",
-  "ismus",
-  "isten",
-  "ist",
-  "ieren",
 ];
+
+/** Inseparable verbal/noun prefixes that are typically unstressed. */
+const UNSTRESSED_PREFIXES = new Set([
+  "be",
+  "ge",
+  "er",
+  "ver",
+  "zer",
+  "ent",
+  "emp",
+  "miss",
+]);
+
+/**
+ * Native 2-syllable stems that start with prefix-like letters but keep initial
+ * stress (GE-ben, GE-hen). Matched lowercase against the full lemma token.
+ */
+const INITIAL_STRESS_DENYLIST = new Set([
+  "geben",
+  "gehen",
+  "beten",
+  "besen",
+  "becher",
+  "beere",
+  "erde",
+  "erbe",
+  "gegend",
+  "gegner",
+  "geste",
+]);
 
 const ARTICLE_RE =
   /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines)$/i;
+
+/** Short Fugenlaute allowed between compound prefix and root. */
+const LINKER_RE = /^(s|es|n|en|e|er)$/i;
 
 function isVowelChar(ch) {
   return VOWEL_RE.test(ch);
@@ -42,6 +73,7 @@ function isVowelChar(ch) {
 
 /**
  * Find vowel-nucleus spans (diphthongs count as one).
+ * `u` after `q` is not a nucleus (bequem → be-quem, not be-qu-em).
  * @param {string} word
  * @returns {{ start: number, end: number }[]}
  */
@@ -50,7 +82,17 @@ function findNuclei(word) {
   const nuclei = [];
   let i = 0;
   while (i < w.length) {
-    if (!isVowelChar(w[i])) {
+    const ch = w[i];
+    if (!isVowelChar(ch)) {
+      i += 1;
+      continue;
+    }
+    // qu: u is orthographic, not a syllable nucleus
+    if (
+      ch.toLowerCase() === "u" &&
+      i > 0 &&
+      w[i - 1].toLowerCase() === "q"
+    ) {
       i += 1;
       continue;
     }
@@ -62,7 +104,7 @@ function findNuclei(word) {
       end < w.length &&
       isVowelChar(w[end]) &&
       // allow "oo" / "ee" style doubles as one nucleus
-      w[end].toLowerCase() === w[i].toLowerCase()
+      w[end].toLowerCase() === ch.toLowerCase()
     ) {
       end = i + 2;
     }
@@ -80,16 +122,7 @@ function onsetLength(cluster) {
   if (!cluster) return 0;
   const lower = cluster.toLowerCase();
   for (const c of ONSET_CLUSTERS) {
-    if (lower.endsWith(c) && c.length <= cluster.length) {
-      // Prefer leaving at least one consonant in the coda when cluster is long
-      // (Ap-fel: "pf" → onset "f" after split? Ap|fel — cluster "pf", onset "f")
-      if (c === "ck" || c === "tz") {
-        // Orthographic: Zu-cker / Kat-ze — keep cluster with following syllable.
-        return c.length;
-      }
-      if (cluster.length === c.length) return c.length;
-      return c.length;
-    }
+    if (lower.endsWith(c)) return c.length;
   }
   // Default maximal onset: last consonant starts next syllable.
   return 1;
@@ -112,9 +145,12 @@ function syllabifyToken(token) {
     const stem = raw.slice(0, -suf.length);
     if (!findNuclei(stem).length) continue;
     const stemSyls = syllabifyTokenCore(stem);
-    const sufSyls = syllabifyTokenCore(
-      raw.slice(stem.length) // preserve casing of suffix
-    );
+    const sufSurface = raw.slice(stem.length); // preserve casing of suffix
+    // -tion/-sion are one karaoke beat (Sta-tion), not ti-on hiatus.
+    const sufSyls =
+      suf === "tion" || suf === "sion"
+        ? [sufSurface]
+        : syllabifyTokenCore(sufSurface);
     if (stemSyls.length && sufSyls.length) {
       return [...stemSyls, ...sufSyls];
     }
@@ -140,7 +176,7 @@ function syllabifyTokenCore(word) {
     const beforeNext = nuclei[n + 1].start;
     const cluster = w.slice(afterNucleus, beforeNext);
     if (!cluster.length) {
-      // Hiatus: split between vowels (Bo-a rare; usually "i-on" handled by peel)
+      // Hiatus: split between vowels
       cuts.push(afterNucleus);
       continue;
     }
@@ -170,25 +206,69 @@ function syllabifyTokenCore(word) {
 }
 
 /**
- * Orthographic syllables for a German lemma (or compound).
+ * Resolve compound boundary: prefix (+ optional linker) + rootWord.
+ * @param {string} raw
+ * @param {{ prefix?: string, rootWord?: string, linker?: string } | null | undefined} compound
+ * @returns {{ pre: string, root: string } | null}
+ */
+function resolveCompoundParts(raw, compound) {
+  if (!compound?.prefix || !compound?.rootWord) return null;
+  const lower = raw.toLowerCase();
+  const prefix = String(compound.prefix);
+  const rootWord = String(compound.rootWord);
+  const linker = String(compound.linker || "");
+
+  const joined = `${prefix}${linker}${rootWord}`;
+  if (joined.toLowerCase() === lower) {
+    const preLen = prefix.length + linker.length;
+    return { pre: raw.slice(0, preLen), root: raw.slice(preLen) };
+  }
+
+  // Infer a short Fugenlaut when prefix/root sandwich the surface.
+  if (
+    !linker &&
+    lower.startsWith(prefix.toLowerCase()) &&
+    lower.endsWith(rootWord.toLowerCase())
+  ) {
+    const mid = raw.slice(prefix.length, raw.length - rootWord.length);
+    if (mid && LINKER_RE.test(mid)) {
+      return {
+        pre: raw.slice(0, prefix.length + mid.length),
+        root: raw.slice(prefix.length + mid.length),
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Orthographic syllables for a German lemma (or compound / multi-word phrase).
  * @param {string} word
- * @param {{ compound?: { prefix?: string, rootWord?: string } | null }} [opts]
+ * @param {{ compound?: { prefix?: string, rootWord?: string, linker?: string } | null }} [opts]
  * @returns {string[]}
  */
 export function germanOrthSyllables(word, opts = {}) {
   const raw = String(word || "").trim();
   if (!raw) return [];
 
-  const { compound } = opts;
-  if (compound?.prefix && compound?.rootWord) {
-    const joined = `${compound.prefix}${compound.rootWord}`;
-    if (joined.toLowerCase() === raw.toLowerCase()) {
-      // Preserve lemma casing on the joined surface by slicing the original.
-      const preLen = compound.prefix.length;
-      const pre = raw.slice(0, preLen);
-      const root = raw.slice(preLen);
-      return [...syllabifyToken(pre), ...syllabifyToken(root)];
+  // Multi-word: syllabify each token; compound meta applies to the last token only.
+  if (/\s/.test(raw)) {
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) {
+      return parts.flatMap((part, i) =>
+        germanOrthSyllables(part, i === parts.length - 1 ? opts : {})
+      );
     }
+  }
+
+  const { compound } = opts;
+  const compoundParts = resolveCompoundParts(raw, compound);
+  if (compoundParts) {
+    return [
+      ...syllabifyToken(compoundParts.pre),
+      ...syllabifyToken(compoundParts.root),
+    ];
   }
 
   if (raw.includes("-")) {
@@ -199,11 +279,42 @@ export function germanOrthSyllables(word, opts = {}) {
 }
 
 /**
+ * Which body-syllable index carries primary stress (0-based within the lemma).
+ * @param {string[]} body
+ * @param {string} lemma
+ */
+function stressIndexForLemma(body, lemma) {
+  const n = body.length;
+  if (n <= 1) return 0;
+
+  const lower = String(lemma || "").toLowerCase();
+
+  // -tion / -sion peel: stress the suffix beat (last).
+  if (lower.endsWith("tion") || lower.endsWith("sion")) {
+    return n - 1;
+  }
+
+  // -ieren: stress the -ie- beat (second-to-last), e.g. stu-DIE-ren.
+  if (lower.endsWith("ieren") && n >= 2) {
+    return n - 2;
+  }
+
+  // Inseparable prefixes: stress the following stem syllable, unless denylisted.
+  if (!INITIAL_STRESS_DENYLIST.has(lower)) {
+    const first = body[0].toLowerCase();
+    if (UNSTRESSED_PREFIXES.has(first) && n >= 2) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+/**
  * Karaoke beats for a spoken phrase (optional leading article + lemma syllables).
- * First stem syllable is marked stressed (native default).
  *
  * @param {string} phrase
- * @param {{ compound?: { prefix?: string, rootWord?: string } | null }} [opts]
+ * @param {{ compound?: { prefix?: string, rootWord?: string, linker?: string } | null }} [opts]
  * @returns {Array<{ text: string, stress: boolean, article?: boolean }>}
  */
 export function karaokeSyllablesForPhrase(phrase, opts = {}) {
@@ -212,15 +323,26 @@ export function karaokeSyllablesForPhrase(phrase, opts = {}) {
 
   const tokens = trimmed.split(/\s+/);
   if (tokens.length >= 2 && ARTICLE_RE.test(tokens[0])) {
-    const lemma = tokens.slice(1).join(" ");
+    const article = tokens[0];
+    const lemmaTokens = tokens.slice(1);
+    const lemma = lemmaTokens.join(" ");
+    // Pass opts through: germanOrthSyllables applies compound to the last token.
     const body = germanOrthSyllables(lemma, opts);
-    const beats = [
-      { text: tokens[0], stress: false, article: true },
-      ...body.map((text, i) => ({ text, stress: i === 0 })),
+    // Stress rules apply to a single lemma token; multi-word → first stem beat.
+    const stressAt =
+      lemmaTokens.length === 1
+        ? stressIndexForLemma(body, lemmaTokens[0])
+        : 0;
+    return [
+      { text: article, stress: false, article: true },
+      ...body.map((text, i) => ({ text, stress: i === stressAt })),
     ];
-    return beats;
   }
 
   const body = germanOrthSyllables(trimmed, opts);
-  return body.map((text, i) => ({ text, stress: i === 0 }));
+  // Bare multi-word: stress first beat; single token gets full stress rules.
+  const stressAt = /\s/.test(trimmed)
+    ? 0
+    : stressIndexForLemma(body, trimmed);
+  return body.map((text, i) => ({ text, stress: i === stressAt }));
 }

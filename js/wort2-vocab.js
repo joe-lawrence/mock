@@ -9,8 +9,19 @@ import {
   pluralNote,
   resolvePluralForLemma,
 } from './wort2-dict.js';
+import {
+  COMPOUND_BASE_ENTRIES,
+  COMPOUND_BASE_THEME_PACKS,
+} from './wort2-compound-bases.js';
+import { DATASET_COMPOUND_BREAKDOWNS } from './wort2-dataset-builds.js';
 
 export { pluralEndingTrait, resolvePluralForLemma };
+export { COMPOUND_BASE_ENTRIES, COMPOUND_BASE_THEME_PACKS };
+
+/** Authored breakdowns win over dataset-derived Builds hints. */
+function mergedCompoundBreakdowns() {
+  return { ...DATASET_COMPOUND_BREAKDOWNS, ...COMPOUND_BREAKDOWNS };
+}
 
 function lemmaSlug(lemma) {
   return String(lemma)
@@ -806,7 +817,64 @@ export function buildWort2Vocab() {
     });
   });
 
+  // Compound-base theme packs: one canonical nouns-domain card per lemma.
+  // Overlaps keep authored gloss; new lemmas use dataset gloss. Verb/adj are
+  // Meaning-only (sortExempt). frontStems / canBeBack stored for later compounds.
+  const nounsByLemmaLower = new Map();
+  VOCAB_DATA.filter((w) => w.domain === 'nouns').forEach((w) => {
+    const key = w.word.toLowerCase();
+    if (!nounsByLemmaLower.has(key) || w.isRoot) {
+      nounsByLemmaLower.set(key, w);
+    }
+  });
+
+  const applyCompoundBaseMeta = (w, base) => {
+    w.compoundBase = {
+      id: base.id,
+      frontStems: [...base.frontStems],
+      canBeBack: !!base.canBeBack,
+      themePack: base.themePack,
+    };
+    w.themePack = base.themePack;
+    if (base.pos !== 'noun') {
+      w.sortExempt = true;
+    }
+    // Theme bases are drillable even if they previously existed as rootOnly hints.
+    if (w.rootOnly && base.pos === 'noun') {
+      w.rootOnly = false;
+      w.isRoot = true;
+    }
+  };
+
+  COMPOUND_BASE_ENTRIES.forEach((base, idx) => {
+    const key = base.lemma.toLowerCase();
+    const existing = nounsByLemmaLower.get(key);
+    if (existing) {
+      applyCompoundBaseMeta(existing, base);
+      return;
+    }
+    const slug = lemmaSlug(base.lemma);
+    const isNoun = base.pos === 'noun';
+    const entry = {
+      id: `vocab.base.${slug}.${idx}`,
+      domain: 'nouns',
+      pos: base.pos,
+      word: base.lemma,
+      trait: isNoun && base.article ? base.article : null,
+      meaning: base.meaning,
+      initialScore: 0,
+      isRoot: true,
+    };
+    applyCompoundBaseMeta(entry, base);
+    VOCAB_DATA.push(entry);
+    nounsByLemmaLower.set(key, entry);
+    if (isNoun && base.article) {
+      existingNounKeys.add(`${base.article}:${key}`);
+    }
+  });
+
   // Link each compound word to its root word ID & split metadata
+  const breakdowns = mergedCompoundBreakdowns();
   const nounByWordLower = new Map();
   VOCAB_DATA.filter(w => w.domain === 'nouns').forEach(w => {
     const key = w.word.toLowerCase();
@@ -817,7 +885,7 @@ export function buildWort2Vocab() {
 
   VOCAB_DATA.forEach(w => {
     if (w.domain !== 'nouns') return;
-    const spec = COMPOUND_BREAKDOWNS[w.word];
+    const spec = breakdowns[w.word];
     if (spec) {
       const rootObj = nounByWordLower.get(spec.rootWord.toLowerCase());
       w.compound = {
@@ -829,9 +897,10 @@ export function buildWort2Vocab() {
     }
   });
 
-  // Reverse index: root word → compounds that end with it (for "Builds:" hints)
+  // Reverse index: root word → compounds that end with it (for "Builds:" hints).
+  // Prefer hand-authored examples first, then shorter / alphabetical dataset fills.
   const compoundsByRoot = new Map();
-  Object.entries(COMPOUND_BREAKDOWNS).forEach(([compoundWord, spec]) => {
+  Object.entries(breakdowns).forEach(([compoundWord, spec]) => {
     const key = spec.rootWord.toLowerCase();
     if (!compoundsByRoot.has(key)) compoundsByRoot.set(key, []);
     compoundsByRoot.get(key).push(compoundWord);
@@ -840,18 +909,31 @@ export function buildWort2Vocab() {
     if (w.domain !== 'nouns') return;
     const builds = compoundsByRoot.get(w.word.toLowerCase());
     if (builds && builds.length) {
-      w.buildsCompounds = builds;
+      const authoredFirst = [];
+      const rest = [];
+      for (const surface of builds) {
+        if (Object.prototype.hasOwnProperty.call(COMPOUND_BREAKDOWNS, surface)) {
+          authoredFirst.push(surface);
+        } else {
+          rest.push(surface);
+        }
+      }
+      rest.sort((a, b) => a.length - b.length || a.localeCompare(b, 'de'));
+      w.buildsCompounds = [...authoredFirst, ...rest];
     }
   });
 
   // Partition sortable Noun Gender words into packs (~6 per gender when supply allows).
   // rootOnly entries stay in VOCAB_DATA for compound hints but are not drilled.
+  // Compound-base theme lemmas are held out for dedicated thematic packs (below).
   // Pack count is capped by the scarcest gender so packs stay 3-way; leftovers
   // from der/die fold back across those packs (no der/die-only tail).
   const allNouns = VOCAB_DATA.filter(w => w.domain === 'nouns');
-  const sortableNouns = allNouns.filter(w => !w.rootOnly);
+  const sortableNouns = allNouns.filter(
+    (w) => !w.rootOnly && !w.sortExempt && !w.themePack && ['der', 'die', 'das'].includes(w.trait)
+  );
   const rootWordSet = new Set(
-    Object.values(COMPOUND_BREAKDOWNS).map(spec => spec.rootWord.toLowerCase())
+    Object.values(breakdowns).map(spec => spec.rootWord.toLowerCase())
   );
 
   const prioritySort = (a, b) => {
@@ -907,13 +989,35 @@ export function buildWort2Vocab() {
   // rootOnly: no pack level (excluded from sort pools)
   allNouns.filter(w => w.rootOnly).forEach(w => { w.level = null; });
 
-  // Guarantee every compound sits in a strictly higher pack number than its root noun
-  sortableNouns.forEach(w => {
+  // Thematic compound-base packs sit alongside auto Pack N (after them).
+  const themePackIdByKey = new Map();
+  COMPOUND_BASE_THEME_PACKS.forEach((pack, i) => {
+    const packId = totalPacks + i + 1;
+    themePackIdByKey.set(pack.id, packId);
+    LEVEL_DEFINITIONS.nouns.push({
+      id: packId,
+      title: pack.title,
+      titleDe: pack.titleDe,
+      themePack: pack.id,
+    });
+  });
+  allNouns.forEach((w) => {
+    if (!w.themePack || w.rootOnly) return;
+    const packId = themePackIdByKey.get(w.themePack);
+    if (packId != null) w.level = packId;
+  });
+
+  const maxPackId = totalPacks + COMPOUND_BASE_THEME_PACKS.length;
+
+  // Guarantee every compound sits in a strictly higher pack number than its root noun.
+  // Skip when the root lives in a thematic pack (often numbered after early compounds);
+  // score-based unlock (isCompoundUnlocked) still gates those.
+  allNouns.filter((w) => !w.rootOnly).forEach(w => {
     if (w.compound && w.compound.rootId) {
       const rootObj = VOCAB_DATA.find(item => item.id === w.compound.rootId);
-      if (!rootObj || rootObj.rootOnly) return;
+      if (!rootObj || rootObj.rootOnly || rootObj.themePack) return;
       if (rootObj.level != null && w.level != null && w.level <= rootObj.level) {
-        w.level = Math.min(totalPacks, rootObj.level + 1);
+        w.level = Math.min(maxPackId, rootObj.level + 1);
       }
     }
   });
@@ -978,7 +1082,13 @@ export function buildWort2Vocab() {
   const pluralPools = Object.fromEntries(PLURAL_TRAITS.map((t) => [t, []]));
   const seenPluralLemmas = new Set();
   const genderSortables = VOCAB_DATA.filter(
-    (w) => w.domain === 'nouns' && !w.rootOnly && w.level != null
+    (w) =>
+      w.domain === 'nouns' &&
+      w.pos === 'noun' &&
+      !w.rootOnly &&
+      !w.sortExempt &&
+      w.level != null &&
+      ['der', 'die', 'das'].includes(w.trait)
   );
 
   for (const w of genderSortables) {

@@ -12,11 +12,30 @@ describe("germanOrthSyllables", () => {
     assert.deepEqual(germanOrthSyllables("Mutter"), ["Mut", "ter"]);
   });
 
-  it("peels productive suffixes", () => {
+  it("peels consonant-initial productive suffixes", () => {
     assert.deepEqual(germanOrthSyllables("Freiheit"), ["Frei", "heit"]);
-    assert.deepEqual(germanOrthSyllables("Wohnung"), ["Wohn", "ung"]);
-    assert.deepEqual(germanOrthSyllables("Zeitung"), ["Zeit", "ung"]);
     assert.deepEqual(germanOrthSyllables("Freundschaft"), ["Freund", "schaft"]);
+  });
+
+  it("keeps stem consonant with vowel-initial endings (no ung/isch peel)", () => {
+    assert.deepEqual(germanOrthSyllables("Wohnung"), ["Woh", "nung"]);
+    assert.deepEqual(germanOrthSyllables("Zeitung"), ["Zei", "tung"]);
+    assert.deepEqual(germanOrthSyllables("Nachtisch"), ["Nach", "tisch"]);
+  });
+
+  it("splits ck with following syllable and tz across syllables", () => {
+    assert.deepEqual(germanOrthSyllables("Zucker"), ["Zu", "cker"]);
+    assert.deepEqual(germanOrthSyllables("Katze"), ["Kat", "ze"]);
+  });
+
+  it("treats qu as a single onset (u is not a nucleus)", () => {
+    assert.deepEqual(germanOrthSyllables("bequem"), ["be", "quem"]);
+    assert.deepEqual(germanOrthSyllables("Quelle"), ["Quel", "le"]);
+  });
+
+  it("keeps sch / ch clusters in the following onset", () => {
+    assert.deepEqual(germanOrthSyllables("Tasche"), ["Ta", "sche"]);
+    assert.deepEqual(germanOrthSyllables("Küche"), ["Kü", "che"]);
   });
 
   it("respects compound prefix + root", () => {
@@ -28,9 +47,46 @@ describe("germanOrthSyllables", () => {
     );
   });
 
+  it("supports optional linking elements (Fugenlaute)", () => {
+    assert.deepEqual(
+      germanOrthSyllables("Arbeitsplatz", {
+        compound: { prefix: "Arbeit", linker: "s", rootWord: "Platz" },
+      }),
+      ["Ar", "beits", "platz"]
+    );
+    // Baked-in Fugenlaut on prefix still works unchanged.
+    assert.deepEqual(
+      germanOrthSyllables("Arbeitsplatz", {
+        compound: { prefix: "Arbeits", rootWord: "Platz" },
+      }),
+      ["Ar", "beits", "platz"]
+    );
+  });
+
+  it("splits hyphenated words on the hyphen", () => {
+    assert.deepEqual(germanOrthSyllables("U-Bahn"), ["U", "Bahn"]);
+  });
+
+  it("syllabifies multi-word phrases per token", () => {
+    assert.deepEqual(germanOrthSyllables("gute Mann"), ["gu", "te", "Mann"]);
+  });
+
   it("keeps monosyllables whole", () => {
     assert.deepEqual(germanOrthSyllables("Buch"), ["Buch"]);
     assert.deepEqual(germanOrthSyllables("Rad"), ["Rad"]);
+  });
+
+  it("returns [] for empty / whitespace input", () => {
+    assert.deepEqual(germanOrthSyllables(""), []);
+    assert.deepEqual(germanOrthSyllables("   "), []);
+  });
+
+  it("peels -tion as its own beat", () => {
+    assert.deepEqual(germanOrthSyllables("Station"), ["Sta", "tion"]);
+  });
+
+  it("splits -ieren via nuclei (ie diphthong)", () => {
+    assert.deepEqual(germanOrthSyllables("studieren"), ["stu", "die", "ren"]);
   });
 });
 
@@ -45,9 +101,82 @@ describe("karaokeSyllablesForPhrase", () => {
     assert.equal(beats[1].stress, true);
   });
 
-  it("marks first stem syllable stressed", () => {
+  it("marks first stem syllable stressed by default", () => {
     const beats = karaokeSyllablesForPhrase("Zeitung");
+    assert.deepEqual(
+      beats.map((b) => b.text),
+      ["Zei", "tung"]
+    );
     assert.equal(beats[0].stress, true);
     assert.equal(beats[1].stress, false);
+  });
+
+  it("shifts stress after unstressed inseparable prefixes", () => {
+    const geschaeft = karaokeSyllablesForPhrase("das Geschäft");
+    assert.deepEqual(
+      geschaeft.map((b) => b.text),
+      ["das", "Ge", "schäft"]
+    );
+    assert.equal(geschaeft[0].stress, false);
+    assert.equal(geschaeft[1].stress, false);
+    assert.equal(geschaeft[2].stress, true);
+
+    const bequem = karaokeSyllablesForPhrase("bequem");
+    assert.deepEqual(
+      bequem.map((b) => b.text),
+      ["be", "quem"]
+    );
+    assert.equal(bequem[0].stress, false);
+    assert.equal(bequem[1].stress, true);
+  });
+
+  it("keeps initial stress on denylisted native stems (geben / gehen)", () => {
+    const geben = karaokeSyllablesForPhrase("geben");
+    assert.deepEqual(
+      geben.map((b) => b.text),
+      ["ge", "ben"]
+    );
+    assert.equal(geben[0].stress, true);
+    assert.equal(geben[1].stress, false);
+
+    const gehen = karaokeSyllablesForPhrase("gehen");
+    assert.deepEqual(
+      gehen.map((b) => b.text),
+      ["ge", "hen"]
+    );
+    assert.equal(gehen[0].stress, true);
+  });
+
+  it("stresses the -tion beat and the -ie- beat of -ieren", () => {
+    const station = karaokeSyllablesForPhrase("Station");
+    assert.deepEqual(
+      station.map((b) => b.text),
+      ["Sta", "tion"]
+    );
+    assert.equal(station[0].stress, false);
+    assert.equal(station[1].stress, true);
+
+    const studieren = karaokeSyllablesForPhrase("studieren");
+    assert.deepEqual(
+      studieren.map((b) => b.text),
+      ["stu", "die", "ren"]
+    );
+    assert.equal(studieren[0].stress, false);
+    assert.equal(studieren[1].stress, true);
+    assert.equal(studieren[2].stress, false);
+  });
+
+  it("syllabifies multi-word phrases without trapping spaces", () => {
+    const beats = karaokeSyllablesForPhrase("der gute Mann");
+    assert.deepEqual(
+      beats.map((b) => b.text),
+      ["der", "gu", "te", "Mann"]
+    );
+    assert.equal(beats[0].article, true);
+    assert.ok(beats.every((b) => !/\s/.test(b.text)));
+  });
+
+  it("returns [] for whitespace-only input", () => {
+    assert.deepEqual(karaokeSyllablesForPhrase("   "), []);
   });
 });
