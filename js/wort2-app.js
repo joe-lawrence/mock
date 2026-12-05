@@ -27,7 +27,12 @@ import {
       playKaraokeFlow,
       clearKaraokeTimers,
     } from './karaoke-flow.js?v=20261127-karaoke';
-    import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261205-syl';
+    import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261205-syl2';
+    import {
+      annotateBeatsWithPhonetics,
+      phoneticHintForBeats,
+    } from './german-phonetics.js?v=20261205-phon1';
+    import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261205-ov1';
     import {
       MAX_SCORE as SRS_MAX_SCORE,
       GRADUATION_RATIO as SRS_GRADUATION_RATIO,
@@ -1946,7 +1951,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (sprintWordEl) {
         // Reset prior marquee wrapper so a fresh measure runs on this lemma.
         sprintWordEl.textContent = formatDisplayWord(wordObj);
-        requestAnimationFrame(() => refreshWordScroll(sprintWordEl));
+        sprintWordEl.classList.add('wm-word-scroll');
+        scheduleWordScroll(sprintWordEl);
       }
 
       // Speak after paint so Safari isn't wedged mid-navigation.
@@ -2412,14 +2418,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             : escapeBankHtml(card.prompt);
         promptEl.classList.toggle('is-en-gloss', card.direction === 'en-de');
         promptEl.innerHTML = flaggedCueHtml(flagLang, inner);
-        // Marquee long DE compounds (e.g. der Garderobenhaken); EN glosses wrap instead.
+        // DE cues always use scroll machinery (animate only if overflowing).
+        // EN glosses wrap instead of marquee.
         const cueText = promptEl.querySelector('.prompt-lang-text');
         if (cueText) {
           cueText.classList.toggle('wm-word-scroll', card.direction === 'de-en');
         }
-        requestAnimationFrame(() => {
-          refreshWordScroll(document.getElementById('meaning-card') || promptEl);
-        });
+        scheduleWordScroll(document.getElementById('meaning-card') || promptEl);
       }
       document.getElementById('meaning-citation')?.classList.add('hidden');
       document.getElementById('meaning-study-gloss')?.classList.add('hidden');
@@ -3065,31 +3070,64 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     const BUILDS_EXAMPLE_LIMIT = 3;
 
+    /** Remeasure marquee when a `.wm-word-scroll` node changes size. */
+    const wordScrollObservers = new WeakMap();
+
+    function ensureWordScrollObserver(el) {
+      if (typeof ResizeObserver !== 'function') return;
+      if (wordScrollObservers.has(el)) return;
+      const ro = new ResizeObserver(() => {
+        measureWordScrollEl(el);
+      });
+      ro.observe(el);
+      wordScrollObservers.set(el, ro);
+    }
+
+    /** Measure one scroll node; animate only when content overflows. */
+    function measureWordScrollEl(el) {
+      if (!el || !el.isConnected) return;
+      let inner = el.querySelector(':scope > .wm-word-scroll-inner');
+      if (!inner) {
+        inner = document.createElement('span');
+        inner.className = 'wm-word-scroll-inner';
+        while (el.firstChild) inner.appendChild(el.firstChild);
+        el.appendChild(inner);
+      }
+      el.classList.remove('is-overflowing');
+      el.style.removeProperty('--wm-marquee-x');
+      el.style.removeProperty('--wm-marquee-duration');
+      // Force layout after class clear / wrap.
+      void inner.offsetWidth;
+      // Skip until the flex box has a real width (avoids false negatives mid-layout).
+      if (el.clientWidth < 8) return;
+      const overflow = inner.scrollWidth - el.clientWidth;
+      if (overflow > 6) {
+        el.classList.add('is-overflowing');
+        el.style.setProperty('--wm-marquee-x', `${-overflow}px`);
+        el.style.setProperty('--wm-marquee-duration', `${Math.max(3.5, overflow / 18)}s`);
+      }
+      ensureWordScrollObserver(el);
+    }
+
     /** Auto-marquee overflowing `.wm-word-scroll` nodes (no scrollbar). */
     function refreshWordScroll(scope = document) {
       const roots = scope.querySelectorAll
         ? scope.querySelectorAll('.wm-word-scroll')
         : [];
-      const list = roots.length ? [...roots] : (scope?.classList?.contains('wm-word-scroll') ? [scope] : []);
-      list.forEach((el) => {
-        let inner = el.querySelector(':scope > .wm-word-scroll-inner');
-        if (!inner) {
-          inner = document.createElement('span');
-          inner.className = 'wm-word-scroll-inner';
-          while (el.firstChild) inner.appendChild(el.firstChild);
-          el.appendChild(inner);
-        }
-        el.classList.remove('is-overflowing');
-        el.style.removeProperty('--wm-marquee-x');
-        el.style.removeProperty('--wm-marquee-duration');
-        // Force layout after class clear
-        void inner.offsetWidth;
-        const overflow = inner.scrollWidth - el.clientWidth;
-        if (overflow > 6) {
-          el.classList.add('is-overflowing');
-          el.style.setProperty('--wm-marquee-x', `${-overflow}px`);
-          el.style.setProperty('--wm-marquee-duration', `${Math.max(3.5, overflow / 18)}s`);
-        }
+      const list = roots.length
+        ? [...roots]
+        : (scope?.classList?.contains('wm-word-scroll') ? [scope] : []);
+      list.forEach((el) => measureWordScrollEl(el));
+    }
+
+    /**
+     * Remeasure after layout settles (double rAF). Prefer this after DOM swaps;
+     * ResizeObserver catches later width changes.
+     */
+    function scheduleWordScroll(scope = document) {
+      requestAnimationFrame(() => {
+        refreshWordScroll(scope);
+        requestAnimationFrame(() => refreshWordScroll(scope));
       });
     }
 
@@ -3152,31 +3190,59 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       karaokeReplayBtn(rootId)?.classList.toggle('playing', !!playing);
     }
 
+    function karaokePhoneticEl(rootId) {
+      return document.getElementById(`${rootId}-phonetic`);
+    }
+
+    /** Min time phonetic stays visible during/after TTS (ms). */
+    const KARAOKE_PHONETIC_MIN_MS = 1500;
+
+    /** @type {Record<string, {
+     *   beats: Array<{ text: string, stress: boolean, article?: boolean, phonetic?: string }>,
+     *   nodes: HTMLElement[],
+     *   phoneticOpts: object,
+     *   shownAt: number,
+     *   mode: 'swap'|'line'|null,
+     * }>} */
+    const karaokeSessionByRoot = Object.create(null);
+
     function clearDictKaraoke(rootId = 'trans-karaoke') {
       clearKaraokeTimers(dictKaraokeTimers);
+      delete karaokeSessionByRoot[rootId];
       const row = document.getElementById(rootId);
       if (row) {
         row.querySelectorAll('.wm-syl.is-active').forEach((el) => {
           el.classList.remove('is-active');
         });
+        row.classList.remove('is-phonetic-swap');
         row.replaceChildren();
       }
+      const phon = karaokePhoneticEl(rootId);
+      if (phon) phon.textContent = '';
+      const stack = karaokeRowEl(rootId)?.querySelector('.wm-karaoke-stack');
+      stack?.classList.remove('is-phonetic-line');
       setKaraokePlaying(rootId, false);
       karaokeRowEl(rootId)?.classList.add('hidden');
       setKaraokeReplay(rootId, null);
     }
 
     /**
-     * Mount compact orthographic karaoke chips (SYL·a·bel).
+     * Mount orthographic karaoke chips (steady state). Phonetic appears only during TTS.
      * @returns {HTMLElement[]}
      */
     function mountDictKaraoke(syllables, rootId = 'trans-karaoke') {
       const row = document.getElementById(rootId);
       const wrap = karaokeRowEl(rootId);
+      const phonEl = karaokePhoneticEl(rootId);
+      const stack = wrap?.querySelector('.wm-karaoke-stack');
       if (!row) return [];
       row.replaceChildren();
+      row.classList.remove('is-phonetic-swap');
+      stack?.classList.remove('is-phonetic-line');
+      if (phonEl) phonEl.textContent = '';
       if (!syllables?.length) {
         wrap?.classList.add('hidden');
+        delete karaokeSessionByRoot[rootId];
         return [];
       }
       syllables.forEach((s, i) => {
@@ -3191,10 +3257,100 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         chip.className = 'wm-syl' + (s.stress ? ' has-stress' : '');
         if (s.article) chip.classList.add('wm-syl-article');
         chip.textContent = s.text;
+        chip.setAttribute('translate', 'no');
         row.appendChild(chip);
       });
       wrap?.classList.remove('hidden');
       return [...row.querySelectorAll('.wm-syl')];
+    }
+
+    /** True when an authored flat/array override can label chips 1:1 with body beats. */
+    function phoneticOverrideMatchesBeats(beats, phoneticOpts) {
+      const body = beats.filter((b) => !b.article);
+      const lemmaKey = body.map((b) => b.text).join('').toLowerCase();
+      const raw =
+        phoneticOpts?.phonetic ??
+        phoneticOpts?.phoneticOverrides?.[lemmaKey];
+      if (raw == null || raw === '') return true; // rules path is always 1:1
+      if (Array.isArray(raw)) return raw.length === body.length;
+      if (typeof raw === 'string') {
+        return raw.trim().split('-').length === body.length;
+      }
+      return true;
+    }
+
+    function setKaraokeChipLabels(nodes, beats, usePhonetic) {
+      nodes.forEach((node, i) => {
+        const beat = beats[i];
+        if (!node || !beat) return;
+        node.textContent = usePhonetic
+          ? beat.phonetic || beat.text
+          : beat.text;
+      });
+    }
+
+    function enterKaraokePhoneticMode(rootId) {
+      const session = karaokeSessionByRoot[rootId];
+      if (!session?.nodes?.length) return;
+      const { beats, nodes, phoneticOpts } = session;
+      const row = document.getElementById(rootId);
+      const phonEl = karaokePhoneticEl(rootId);
+      const stack = karaokeRowEl(rootId)?.querySelector('.wm-karaoke-stack');
+      const annotated = annotateBeatsWithPhonetics(beats, phoneticOpts);
+      session.annotated = annotated;
+      session.shownAt = performance.now();
+
+      if (phoneticOverrideMatchesBeats(beats, phoneticOpts)) {
+        setKaraokeChipLabels(nodes, annotated, true);
+        row?.classList.add('is-phonetic-swap');
+        stack?.classList.remove('is-phonetic-line');
+        if (phonEl) phonEl.textContent = '';
+        session.mode = 'swap';
+      } else {
+        // Keep ortho chips for timed highlight; show freeform hint underneath.
+        setKaraokeChipLabels(nodes, beats, false);
+        row?.classList.remove('is-phonetic-swap');
+        if (phonEl) {
+          phonEl.textContent = phoneticHintForBeats(beats, phoneticOpts) || '';
+        }
+        stack?.classList.add('is-phonetic-line');
+        session.mode = 'line';
+      }
+    }
+
+    function restoreKaraokeOrtho(rootId) {
+      const session = karaokeSessionByRoot[rootId];
+      const row = document.getElementById(rootId);
+      const phonEl = karaokePhoneticEl(rootId);
+      const stack = karaokeRowEl(rootId)?.querySelector('.wm-karaoke-stack');
+      if (session?.nodes?.length && session.beats) {
+        setKaraokeChipLabels(session.nodes, session.beats, false);
+        session.nodes.forEach((n) => n.classList?.remove('is-active'));
+      }
+      row?.classList.remove('is-phonetic-swap');
+      stack?.classList.remove('is-phonetic-line');
+      if (phonEl) phonEl.textContent = '';
+      if (session) {
+        session.mode = null;
+        session.shownAt = 0;
+      }
+    }
+
+    /** After TTS: keep phonetic until min hold, then return to syllable chips. */
+    function scheduleKaraokeOrthoRestore(rootId, gen, onDone) {
+      const session = karaokeSessionByRoot[rootId];
+      const elapsed = session?.shownAt
+        ? performance.now() - session.shownAt
+        : KARAOKE_PHONETIC_MIN_MS;
+      const wait = Math.max(0, KARAOKE_PHONETIC_MIN_MS - elapsed);
+      dictKaraokeTimers.push(
+        setTimeout(() => {
+          if (gen !== piperSpeakGen) return;
+          restoreKaraokeOrtho(rootId);
+          setKaraokePlaying(rootId, false);
+          if (onDone) onDone();
+        }, wait)
+      );
     }
 
     function replayDictKaraoke(rootId) {
@@ -3242,13 +3398,25 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     /**
-     * Speak phrase with Schnapp-style duration-weighted syllable highlight.
+     * Speak with timed karaoke: syllables at rest; phonetic during TTS (+ min hold).
+     * 1:1 phonetics → swap chip labels; mismatched flat overrides → hint line.
      */
     function speakGermanWithKaraoke(phrase, wordObj, gen, onDone, karaokeRootId = 'trans-karaoke') {
       const syllables = karaokeSyllablesForPhrase(phrase, {
         compound: wordObj?.compound || null,
       });
+      const phoneticOpts = {
+        phonetic: wordObj?.phonetic ?? null,
+        phoneticOverrides: PHONETIC_OVERRIDES,
+      };
       const nodes = mountDictKaraoke(syllables, karaokeRootId);
+      karaokeSessionByRoot[karaokeRootId] = {
+        beats: syllables,
+        nodes,
+        phoneticOpts,
+        shownAt: 0,
+        mode: null,
+      };
       if (!nodes.length) {
         setKaraokePlaying(karaokeRootId, true);
         speakGermanUtterance(phrase, gen, () => {
@@ -3266,15 +3434,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           ttsMsPerChar = v;
         },
         speak: (text, speakOpts) => {
-          speakGermanUtterance(text, gen, null, speakOpts);
+          speakGermanUtterance(text, gen, null, {
+            ...speakOpts,
+            onStart: (info) => {
+              if (gen === piperSpeakGen) enterKaraokePhoneticMode(karaokeRootId);
+              speakOpts?.onStart?.(info);
+            },
+          });
         },
         onEnd: () => {
           if (gen !== piperSpeakGen) return;
-          setKaraokePlaying(karaokeRootId, false);
-          if (onDone) onDone();
+          scheduleKaraokeOrthoRestore(karaokeRootId, gen, onDone);
         },
         onError: () => {
           if (gen !== piperSpeakGen) return;
+          restoreKaraokeOrtho(karaokeRootId);
           setKaraokePlaying(karaokeRootId, false);
           if (onDone) onDone();
         },
@@ -3453,7 +3627,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       requestAnimationFrame(() => {
         elTransCard.classList.remove('scale-95', 'opacity-0');
         elTransCard.classList.add('scale-100', 'opacity-100');
-        refreshWordScroll(elTransCard);
+        scheduleWordScroll(elTransCard);
       });
 
       transOpenedAt = Date.now();
@@ -3800,7 +3974,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         snapClassName(defEl, defEl.dataset.normalClass);
         defEl.style.color = 'var(--muted)';
       }
-      requestAnimationFrame(() => refreshWordScroll(el));
+      scheduleWordScroll(el);
     }
 
     function stripAllInvertedRevealPaint() {
@@ -3912,7 +4086,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             defEl.style.color = 'rgba(255,255,255,0.92)';
           }
           quietOtherRevealCards(anchorCard);
-          requestAnimationFrame(() => refreshWordScroll(anchorCard));
+          scheduleWordScroll(anchorCard);
         }
         return;
       }
@@ -3934,7 +4108,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         highlightedRootEl = itemEl;
         paintInvertedHighlight(itemEl, st.cardInvertedBg);
         quietOtherRevealCards(itemEl);
-        requestAnimationFrame(() => refreshWordScroll(itemEl));
+        scheduleWordScroll(itemEl);
         itemEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
@@ -4098,9 +4272,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function finalizeColumnHeaders() {
       // Double rAF: marquee wrap mutates DOM; equalize after that layout settles.
+      scheduleWordScroll(elColLeftHeader);
+      scheduleWordScroll(elColRightHeader);
       requestAnimationFrame(() => {
-        refreshWordScroll(elColLeftHeader);
-        refreshWordScroll(elColRightHeader);
         requestAnimationFrame(() => equalizeColumnAnchorFooters());
       });
     }
@@ -4266,7 +4440,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       el.innerHTML = `<span class="text-sm font-bold wm-word-scroll flex-1">${formatSortingWordHtml(item, { columnTrait: columnTraitForSide(side) })}</span>`;
       bindColumnItemClick(el, item);
       containerEl.appendChild(el);
-      requestAnimationFrame(() => refreshWordScroll(el));
+      scheduleWordScroll(el);
       return el;
     }
 
@@ -4315,7 +4489,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const itemObj = currentRound.items.find(i => i.id === itemId);
         bindColumnItemClick(el, itemObj);
       });
-      requestAnimationFrame(() => refreshWordScroll(containerEl));
+      scheduleWordScroll(containerEl);
     }
 
     function renderUnsortedQueue() {
@@ -4355,7 +4529,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           }
         });
       }
-      requestAnimationFrame(() => refreshWordScroll(elUnsortedQueue));
+      scheduleWordScroll(elUnsortedQueue);
 
       refreshColumnHeaderChrome();
     }

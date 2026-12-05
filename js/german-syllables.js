@@ -10,19 +10,39 @@ const VOWEL_RE = /[aeiouyäöü]/i;
  * Keep this tight — over-grouping yields A-pfel instead of Ap-fel.
  * Note: tz is NOT included — Kat-ze splits across the cluster (unlike Zu-cker).
  */
-const ONSET_CLUSTERS = ["sch", "ch", "ck", "ph", "th", "qu"];
+const ONSET_CLUSTERS = [
+  "sch",
+  "ch",
+  "ck",
+  "ph",
+  "th",
+  "qu",
+  // stop + liquid (Kon-trol-le, not Kont-rol-le)
+  "tr",
+  "dr",
+  "br",
+  "pr",
+  "gr",
+  "kr",
+  "fr",
+];
 
 /**
  * Consonant-initial productive endings peeled as their own beat(s).
+ * Includes Fugen-s forms (-heits, -keits, -schafts) for compound prefixes
+ * like Sicherheits-kontrolle.
  * Vowel-initial endings (-ung, -isch, -ieren, …) stay with core nuclei so the
  * stem-final consonant opens the last syllable (Woh-nung, not Wohn-ung).
  */
 const PEEL_SUFFIXES = [
   "schaften",
+  "schafts",
   "schaft",
   "heiten",
+  "heits",
   "heit",
   "keiten",
+  "keits",
   "keit",
   "lich",
   "chen",
@@ -31,17 +51,22 @@ const PEEL_SUFFIXES = [
   "sion",
 ];
 
-/** Inseparable verbal/noun prefixes that are typically unstressed. */
-const UNSTRESSED_PREFIXES = new Set([
-  "be",
-  "ge",
-  "er",
+/**
+ * Inseparable verbal/noun prefixes that are typically unstressed.
+ * Ordered longest-first for prefix peeling.
+ */
+const UNSTRESSED_PREFIX_LIST = [
+  "miss",
   "ver",
   "zer",
   "ent",
   "emp",
-  "miss",
-]);
+  "be",
+  "ge",
+  "er",
+];
+
+const UNSTRESSED_PREFIXES = new Set(UNSTRESSED_PREFIX_LIST);
 
 /**
  * Native 2-syllable stems that start with prefix-like letters but keep initial
@@ -59,6 +84,8 @@ const INITIAL_STRESS_DENYLIST = new Set([
   "gegend",
   "gegner",
   "geste",
+  "gestern",
+  "berlin",
 ]);
 
 const ARTICLE_RE =
@@ -73,7 +100,8 @@ function isVowelChar(ch) {
 
 /**
  * Find vowel-nucleus spans (diphthongs count as one).
- * `u` after `q` is not a nucleus (bequem → be-quem, not be-qu-em).
+ * - `u` after `q` is not a nucleus (bequem → be-quem, not be-qu-em).
+ * - `y` before a vowel is a consonant (Yoga → Yo-ga, not Y-o-ga).
  * @param {string} word
  * @returns {{ start: number, end: number }[]}
  */
@@ -87,24 +115,26 @@ function findNuclei(word) {
       i += 1;
       continue;
     }
+    const lowerCh = ch.toLowerCase();
     // qu: u is orthographic, not a syllable nucleus
-    if (
-      ch.toLowerCase() === "u" &&
-      i > 0 &&
-      w[i - 1].toLowerCase() === "q"
-    ) {
+    if (lowerCh === "u" && i > 0 && w[i - 1].toLowerCase() === "q") {
+      i += 1;
+      continue;
+    }
+    // y before a vowel acts as a consonant (Yoga, Yacht)
+    if (lowerCh === "y" && i + 1 < w.length && isVowelChar(w[i + 1])) {
       i += 1;
       continue;
     }
     let end = i + 1;
     const two = w.slice(i, i + 2).toLowerCase();
-    if (["ai", "ei", "au", "eu", "äu", "ie"].includes(two)) {
+    if (["ai", "ei", "au", "eu", "äu", "ie", "oi", "oy"].includes(two)) {
       end = i + 2;
     } else if (
       end < w.length &&
       isVowelChar(w[end]) &&
       // allow "oo" / "ee" style doubles as one nucleus
-      w[end].toLowerCase() === ch.toLowerCase()
+      w[end].toLowerCase() === lowerCh
     ) {
       end = i + 2;
     }
@@ -129,6 +159,34 @@ function onsetLength(cluster) {
 }
 
 /**
+ * Peel an unstressed inseparable prefix when the remaining stem is viable
+ * (e.g. verstehen → ver + stehen, misslingen → miss + lingen, Vergnügen → Ver + gnügen).
+ * @param {string} raw
+ * @returns {{ pre: string, rest: string } | null}
+ */
+function peelUnstressedPrefix(raw) {
+  const lower = raw.toLowerCase();
+  if (INITIAL_STRESS_DENYLIST.has(lower)) return null;
+
+  for (const pre of UNSTRESSED_PREFIX_LIST) {
+    if (!lower.startsWith(pre)) continue;
+    const rest = raw.slice(pre.length);
+    // Require a substantial stem with at least one vowel (protects Ente, Berg, etc.)
+    if (rest.length < 3 || !findNuclei(rest).length) continue;
+    // Avoid peeling into a doubled consonant (besser → bes-ser, not be-sser)
+    if (
+      rest.length >= 2 &&
+      !isVowelChar(rest[0]) &&
+      rest[0].toLowerCase() === rest[1].toLowerCase()
+    ) {
+      continue;
+    }
+    return { pre: raw.slice(0, pre.length), rest };
+  }
+  return null;
+}
+
+/**
  * Syllabify one orthographic token (no spaces).
  * @param {string} token
  * @returns {string[]}
@@ -137,6 +195,13 @@ function syllabifyToken(token) {
   const raw = String(token || "").trim();
   if (!raw) return [];
   if (raw.length <= 2) return [raw];
+
+  // Peel inseparable prefix first so consonant clusters like ver-stehen /
+  // miss-lingen / Ver-gnügen don't pull the stem's initial consonant into the prefix.
+  const preSplit = peelUnstressedPrefix(raw);
+  if (preSplit) {
+    return [preSplit.pre, ...syllabifyToken(preSplit.rest)];
+  }
 
   // Peel a productive suffix when the stem still has a vowel.
   for (const suf of PEEL_SUFFIXES) {

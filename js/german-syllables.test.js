@@ -17,10 +17,31 @@ describe("germanOrthSyllables", () => {
     assert.deepEqual(germanOrthSyllables("Freundschaft"), ["Freund", "schaft"]);
   });
 
+  it("peels Fugen-s suffixes on compound prefixes (-heits, -keits, -schafts)", () => {
+    assert.deepEqual(
+      germanOrthSyllables("Sicherheitskontrolle", {
+        compound: { prefix: "Sicherheit", linker: "s", rootWord: "Kontrolle" },
+      }),
+      ["Si", "cher", "heits", "kon", "trol", "le"]
+    );
+  });
+
   it("keeps stem consonant with vowel-initial endings (no ung/isch peel)", () => {
     assert.deepEqual(germanOrthSyllables("Wohnung"), ["Woh", "nung"]);
     assert.deepEqual(germanOrthSyllables("Zeitung"), ["Zei", "tung"]);
     assert.deepEqual(germanOrthSyllables("Nachtisch"), ["Nach", "tisch"]);
+  });
+
+  it("peels unstressed inseparable prefixes cleanly before consonant clusters", () => {
+    assert.deepEqual(germanOrthSyllables("verstehen"), ["ver", "ste", "hen"]);
+    assert.deepEqual(germanOrthSyllables("misslingen"), ["miss", "lin", "gen"]);
+    assert.deepEqual(germanOrthSyllables("Vergnügen"), ["Ver", "gnü", "gen"]);
+  });
+
+  it("does not over-peel short or doubled-consonant stems", () => {
+    assert.deepEqual(germanOrthSyllables("Ente"), ["En", "te"]);
+    assert.deepEqual(germanOrthSyllables("besser"), ["bes", "ser"]);
+    assert.deepEqual(germanOrthSyllables("gestern"), ["ges", "tern"]);
   });
 
   it("splits ck with following syllable and tz across syllables", () => {
@@ -31,6 +52,13 @@ describe("germanOrthSyllables", () => {
   it("treats qu as a single onset (u is not a nucleus)", () => {
     assert.deepEqual(germanOrthSyllables("bequem"), ["be", "quem"]);
     assert.deepEqual(germanOrthSyllables("Quelle"), ["Quel", "le"]);
+  });
+
+  it("handles oi/oy diphthongs and consonant y before vowels", () => {
+    assert.deepEqual(germanOrthSyllables("Toilette"), ["Toi", "let", "te"]);
+    assert.deepEqual(germanOrthSyllables("Boykott"), ["Boy", "kott"]);
+    assert.deepEqual(germanOrthSyllables("Yoga"), ["Yo", "ga"]);
+    assert.deepEqual(germanOrthSyllables("typisch"), ["ty", "pisch"]);
   });
 
   it("keeps sch / ch clusters in the following onset", () => {
@@ -120,6 +148,15 @@ describe("karaokeSyllablesForPhrase", () => {
     assert.equal(geschaeft[0].stress, false);
     assert.equal(geschaeft[1].stress, false);
     assert.equal(geschaeft[2].stress, true);
+
+    const verstehen = karaokeSyllablesForPhrase("verstehen");
+    assert.deepEqual(
+      verstehen.map((b) => b.text),
+      ["ver", "ste", "hen"]
+    );
+    assert.equal(verstehen[0].stress, false);
+    assert.equal(verstehen[1].stress, true);
+    assert.equal(verstehen[2].stress, false);
 
     const bequem = karaokeSyllablesForPhrase("bequem");
     assert.deepEqual(

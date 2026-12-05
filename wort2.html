@@ -251,6 +251,10 @@
       to { transform: translateX(var(--wm-marquee-x, 0px)); }
     }
     @media (prefers-reduced-motion: reduce) {
+      /* Still readable when animation is off — allow manual horizontal peek. */
+      .wm-word-scroll.is-overflowing {
+        overflow-x: auto;
+      }
       .wm-word-scroll.is-overflowing .wm-word-scroll-inner {
         animation: none;
       }
@@ -1499,6 +1503,45 @@
       font-weight: 500;
       opacity: 0.75;
     }
+    .wm-karaoke-stack {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
+    }
+    .wm-karaoke-stack .wm-dict-karaoke {
+      margin-top: 0;
+      width: 100%;
+    }
+    .wm-karaoke-phonetic {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+      color: var(--muted);
+      opacity: 0;
+      max-height: 0;
+      overflow: hidden;
+      transition: opacity 0.18s ease, max-height 0.18s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .wm-karaoke-stack.is-phonetic-line .wm-karaoke-phonetic:not(:empty) {
+      opacity: 0.95;
+      max-height: 2.5em;
+    }
+    .wm-dict-karaoke.is-phonetic-swap .wm-syl {
+      letter-spacing: 0.01em;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wm-karaoke-phonetic {
+        transition: none;
+      }
+    }
 
     #word-bank-modal {
       background: rgba(18, 21, 26, 0.45) !important;
@@ -1925,7 +1968,10 @@
         </div>
         <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
           <button type="button" id="btn-meaning-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-karaoke" aria-label="Replay pronunciation"></button>
-          <div id="meaning-karaoke" class="wm-dict-karaoke" lang="de" aria-live="polite"></div>
+          <div class="wm-karaoke-stack">
+            <div id="meaning-karaoke" class="wm-dict-karaoke" lang="de" translate="no" aria-live="polite"></div>
+            <p id="meaning-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
+          </div>
         </div>
         <p id="meaning-citation" class="wm-meaning-citation hidden text-left"></p>
         <p id="meaning-study-gloss" class="wm-meaning-study-gloss hidden text-left"></p>
@@ -2046,7 +2092,10 @@
       </div>
       <div id="trans-karaoke-row" class="wm-karaoke-row hidden">
         <button type="button" id="btn-trans-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="trans-karaoke" aria-label="Replay pronunciation"></button>
-        <div id="trans-karaoke" class="wm-dict-karaoke" lang="de" aria-live="polite"></div>
+        <div class="wm-karaoke-stack">
+          <div id="trans-karaoke" class="wm-dict-karaoke" lang="de" translate="no" aria-live="polite"></div>
+          <p id="trans-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
+        </div>
       </div>
       <div id="trans-definition-box" class="mt-2.5 pt-2.5 border-t" style="border-color:var(--line)">
         <p id="trans-definition" class="text-base leading-relaxed"></p>
@@ -2202,7 +2251,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=1202flagalign').catch((err) => {
+    import('./js/wort2-app.js?v=20261205-phon2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
