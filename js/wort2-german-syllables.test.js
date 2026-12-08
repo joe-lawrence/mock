@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import {
   germanOrthSyllables,
   karaokeSyllablesForPhrase,
-} from "./german-syllables.js";
+} from "./wort2-german-syllables.js";
 
 describe("germanOrthSyllables", () => {
   it("splits common lemmas on vowel nuclei", () => {

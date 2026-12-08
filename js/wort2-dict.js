@@ -1,25 +1,15 @@
 /**
- * WortMatch dictionary layer — beginnings of the shared lemma-entry dataset.
+ * WortMatch dictionary layer — normalized lemma entries for the PWA.
  *
- * One normalized entry per lemma gathers dictionary facts that used to live in
- * separate files (gloss, plural, examples, compound). Game packing / scores
- * stay in wort2-vocab.js; citation formatting stays in wort2-citation.js.
+ * Lexical content (gloss, examples, plurals, sisters) comes from wort2-lexicon.js.
+ * Game packing / scores stay in wort2-vocab.js; citation formatting in wort2-citation.js.
  *
- * Target shape (v1 subset of the fuller PWA dict schema):
- *   { id, pos, lemma, gloss, examples, grammar: { … } }
- *
- * Sources (assembled, not hand-duplicated yet):
- *   - seed rows from wort2-vocab (lemma, article/trait, meaning, notes, compound)
- *   - engine LEXICON + wort2-authored-plurals (plural)
- *   - wort2-definitions EXAMPLE_SENTENCES (examples)
+ * Entry shape (v1):
+ *   { id, pos, lemma, gloss, examples, sisters, grammar: { … } }
  */
 
 import { LEXICON, productivePluralSpec } from '../engine/nouns/index.js';
-import {
-  AUTHORED_PLURALS,
-  AUTHORED_PLURAL_SKIP,
-} from './wort2-authored-plurals.js';
-import { EXAMPLE_SENTENCES } from './wort2-definitions.js';
+import { getLexiconEntry, resolveLexiconSurface } from './wort2-lexicon.js';
 
 /** Map lexicon plural.ending → sort trait (n merges into +en). */
 export function pluralEndingTrait(ending) {
@@ -37,13 +27,28 @@ export function pluralHasUmlaut(lemma, plural) {
 }
 
 /**
- * Resolve plural for a lemma: engine lexicon → authored TSV → productive rule.
+ * Resolve plural for a lemma: wort2-lexicon → engine LEXICON → productive rule.
  * @returns {{ form: string, stem: string, ending: string, umlaut: boolean, source: string } | null}
  */
 export function resolvePluralForLemma(lemma) {
   const word = String(lemma || '').trim();
   if (!word) return null;
-  if (AUTHORED_PLURAL_SKIP.has(word)) return null;
+
+  const surface = resolveLexiconSurface(word);
+  const formPlural = surface?.form?.plural;
+  const lexEntry = surface?.entry || getLexiconEntry(word);
+  const lexPlural = formPlural ?? lexEntry?.plural;
+
+  if (lexPlural === 'skip') return null;
+  if (lexPlural && typeof lexPlural === 'object' && lexPlural.form) {
+    const plural = {
+      form: lexPlural.form,
+      stem: lexPlural.stem || word,
+      ending: lexPlural.ending,
+      source: 'lexicon',
+    };
+    return { ...plural, umlaut: pluralHasUmlaut(word, plural) };
+  }
 
   const lex = LEXICON[word];
   if (lex?.plural?.form) {
@@ -51,22 +56,11 @@ export function resolvePluralForLemma(lemma) {
       form: lex.plural.form,
       stem: lex.plural.stem || word,
       ending: lex.plural.ending,
-      source: 'lexicon',
+      source: 'engine',
     };
     return { ...plural, umlaut: pluralHasUmlaut(word, plural) };
   }
   if (lex && lex.plural === null) return null;
-
-  const authored = AUTHORED_PLURALS[word];
-  if (authored?.form) {
-    const plural = {
-      form: authored.form,
-      stem: authored.stem || word,
-      ending: authored.ending,
-      source: 'authored',
-    };
-    return { ...plural, umlaut: pluralHasUmlaut(word, plural) };
-  }
 
   const prod = productivePluralSpec(word);
   if (prod?.form) {
@@ -134,15 +128,24 @@ function genderSuffix(gender) {
  */
 export function buildDictEntry(seed) {
   const lemma = String(seed.lemma || '').trim();
-  const pos = seed.pos || 'noun';
-  const article = seed.article || null;
+  const surface = resolveLexiconSurface(lemma);
+  const lex = surface?.entry || getLexiconEntry(lemma);
+  const form = surface?.form || null;
+  const pos = seed.pos || lex?.pos || 'noun';
+  const article =
+    seed.article ||
+    form?.article ||
+    lex?.article ||
+    null;
   const gender = articleToGender(article);
   const id = `${lemmaSlug(lemma)}_${genderSuffix(gender)}`;
 
   const examples = [];
-  const ex = EXAMPLE_SENTENCES[lemma];
-  if (ex?.de) {
-    examples.push({ de: ex.de, en: ex.en || '' });
+  const exSource = form?.examples?.length ? form.examples : lex?.examples;
+  if (exSource?.length) {
+    for (const ex of exSource) {
+      if (ex?.de) examples.push({ de: ex.de, en: ex.en || '' });
+    }
   }
 
   /** @type {Record<string, unknown>} */
@@ -151,6 +154,12 @@ export function buildDictEntry(seed) {
   if (pos === 'noun') {
     if (gender) grammar.gender = gender;
     if (article) grammar.article = article;
+    if (lex?.forms) {
+      grammar.forms = {
+        masculine: lex.forms.masculine?.form || null,
+        feminine: lex.forms.feminine?.form || null,
+      };
+    }
 
     const plural = resolvePluralForLemma(lemma);
     if (plural) {
@@ -161,7 +170,11 @@ export function buildDictEntry(seed) {
         umlaut: !!plural.umlaut,
       };
       grammar.pluralSource = plural.source;
-    } else if (AUTHORED_PLURAL_SKIP.has(lemma) || LEXICON[lemma]?.plural === null) {
+    } else if (
+      form?.plural === 'skip' ||
+      lex?.plural === 'skip' ||
+      LEXICON[lemma]?.plural === null
+    ) {
       grammar.countability = 'uncountable';
     }
 
@@ -173,17 +186,25 @@ export function buildDictEntry(seed) {
       };
     }
 
-    if (seed.note) grammar.note = seed.note;
+    const note = seed.note || lex?.note;
+    if (note) grammar.note = note;
   }
+
+  const glossEn =
+    (lex?.gloss?.en && String(lex.gloss.en).trim()) ||
+    seed.glossEn ||
+    LEXICON[lemma]?.gloss ||
+    '';
 
   return Object.freeze({
     id,
     pos,
     lemma,
-    gloss: Object.freeze({
-      en: seed.glossEn || LEXICON[lemma]?.gloss || '',
-    }),
+    gloss: Object.freeze({ en: glossEn }),
     examples: Object.freeze(examples.map((e) => Object.freeze(e))),
+    sisters: Object.freeze([...(lex?.sisters || [])]),
+    sisterClusterIds: Object.freeze([...(lex?.sisterClusterIds || [])]),
+    lexiconLemma: lex?.lemma || lemma,
     grammar: Object.freeze(grammar),
     /** WortMatch curriculum link (not part of shared dict long-term). */
     vocabId: seed.vocabId || null,
@@ -222,7 +243,7 @@ export function buildWort2Dictionary(seeds) {
   };
 }
 
-/** Example sentence helper — prefers dict entry, falls back to EXAMPLE_SENTENCES. */
+/** Example sentence helper — prefers dict entry, falls back to lexicon. */
 export function getExampleSentence(wordObj, dictionary = null) {
   if (!wordObj) return null;
   const lemma = wordObj.word || wordObj.lemma;
@@ -231,5 +252,10 @@ export function getExampleSentence(wordObj, dictionary = null) {
     const ex = dictionary.byLemma.get(lemma).examples?.[0];
     if (ex) return { de: ex.de, en: ex.en };
   }
-  return EXAMPLE_SENTENCES[lemma] || null;
+  const surface = resolveLexiconSurface(lemma);
+  const ex =
+    surface?.form?.examples?.[0] ||
+    surface?.entry?.examples?.[0] ||
+    getLexiconEntry(lemma)?.examples?.[0];
+  return ex ? { de: ex.de, en: ex.en } : null;
 }

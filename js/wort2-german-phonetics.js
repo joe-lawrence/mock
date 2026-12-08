@@ -1,10 +1,10 @@
 /**
  * Lightweight German → English-style phonetic respelling for karaoke beats.
- * Designed to compose with `karaokeSyllablesForPhrase` from german-syllables.js
+ * Designed to compose with `karaokeSyllablesForPhrase` from wort2-german-syllables.js
  * without modifying it.
  *
  * Note: Rule-based output quality depends on upstream syllable cuts (e.g.,
- * compound metadata and prefix peeling in german-syllables.js). Use
+ * compound metadata and prefix peeling in wort2-german-syllables.js). Use
  * `opts.phonetic` or `opts.phoneticOverrides` for loanwords and non-native
  * pronunciations (e.g., Restaurant, Orange, Vase, Museum).
  */

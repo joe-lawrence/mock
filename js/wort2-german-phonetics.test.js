@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { karaokeSyllablesForPhrase } from "./german-syllables.js";
+import { karaokeSyllablesForPhrase } from "./wort2-german-syllables.js";
 import {
   respellSyllable,
   annotateBeatsWithPhonetics,
   phoneticHintForBeats,
-} from "./german-phonetics.js";
+} from "./wort2-german-phonetics.js";
 
 describe("respellSyllable", () => {
   it("handles core diphthongs and consonants", () => {

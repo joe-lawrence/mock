@@ -6,8 +6,8 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-builds1';
-    import { getExampleSentence } from './wort2-dict.js?v=wort2-dict1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-lexicon3';
+    import { getExampleSentence } from './wort2-dict.js?v=wort2-lexicon3';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite2';
     import {
       primaryMeaningGloss,
@@ -26,12 +26,12 @@ import {
     import {
       playKaraokeFlow,
       clearKaraokeTimers,
-    } from './karaoke-flow.js?v=20261127-karaoke';
-    import { karaokeSyllablesForPhrase } from './german-syllables.js?v=20261205-syl2';
+    } from './wort2-karaoke-flow.js?v=20261127-karaoke';
+    import { karaokeSyllablesForPhrase } from './wort2-german-syllables.js?v=20261205-syl2';
     import {
       annotateBeatsWithPhonetics,
       phoneticHintForBeats,
-    } from './german-phonetics.js?v=20261205-phon1';
+    } from './wort2-german-phonetics.js?v=20261205-phon1';
     import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261205-ov1';
     import {
       MAX_SCORE as SRS_MAX_SCORE,
@@ -2455,9 +2455,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
                 ? 'German with article (die …)'
                 : 'German word';
           requestAnimationFrame(() => {
-            input.focus();
-            // Keep cue + field above the software keyboard.
-            input.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            // preventScroll: let the keyboard overlay; do not scroll the page up.
+            try {
+              input.focus({ preventScroll: true });
+            } catch (_) {
+              input.focus();
+            }
           });
         }
       }
@@ -3813,7 +3816,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return String(sel.toString() || '').trim().length > 0;
     }
 
-    elTransPopover.addEventListener('click', () => {
+    elTransPopover?.addEventListener('click', () => {
       // Selecting/copying dictionary text ends with a click — keep the card open.
       if (hasTextSelection()) return;
       anchorIntroRunId++;
@@ -4197,6 +4200,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       clearRevealHighlights();
       stopSpeech();
       hideTranslationPopup();
+      // Drop soft-keyboard scroll lock when leaving / switching screens.
+      document.getElementById('meaning-type-input')?.blur();
+      document.documentElement.classList.remove('wm-kb-open');
       setScreenVisible(elIntroScreen, false);
       setScreenVisible(elSprintScreen, false);
       setScreenVisible(elMeaningScreen, false);
@@ -5353,10 +5359,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     }
 
-    // Event bindings
-    elPrimaryBtn.addEventListener('click', handlePrimaryButtonClick);
+    // Event bindings (optional — missing nodes must not fail module boot)
+    elPrimaryBtn?.addEventListener('click', handlePrimaryButtonClick);
 
-    document.getElementById('btn-start-game').addEventListener('click', () => {
+    document.getElementById('btn-start-game')?.addEventListener('click', () => {
       // Navigate first; then light audio prime while still in the tap gesture.
       resetSessionStats();
       try {
@@ -5380,7 +5386,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     });
 
-    document.getElementById('btn-bootstrap-intro').addEventListener('click', () => {
+    document.getElementById('btn-bootstrap-intro')?.addEventListener('click', () => {
       resetSessionStats();
       ensureSessionStats().mode = 'sprint';
       try {
@@ -5419,6 +5425,37 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     document.getElementById('btn-meaning-check')?.addEventListener('click', () => {
       handleMeaningTypeCheck();
     });
+
+    // Soft keyboard: pin page scroll so the keyboard covers instead of shifting/scrolling.
+    let kbViewportPinned = false;
+    const pinScrollForKeyboard = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      document
+        .querySelector('#meaning-screen.is-active > main')
+        ?.scrollTo?.(0, 0);
+    };
+    const onKbViewportChange = () => {
+      if (!kbViewportPinned) return;
+      pinScrollForKeyboard();
+    };
+    const lockScrollForKeyboard = () => {
+      document.documentElement.classList.add('wm-kb-open');
+      kbViewportPinned = true;
+      pinScrollForKeyboard();
+      window.visualViewport?.addEventListener('resize', onKbViewportChange);
+      window.visualViewport?.addEventListener('scroll', onKbViewportChange);
+    };
+    const unlockScrollForKeyboard = () => {
+      document.documentElement.classList.remove('wm-kb-open');
+      kbViewportPinned = false;
+      window.visualViewport?.removeEventListener('resize', onKbViewportChange);
+      window.visualViewport?.removeEventListener('scroll', onKbViewportChange);
+    };
+    const meaningTypeInput = document.getElementById('meaning-type-input');
+    meaningTypeInput?.addEventListener('focus', lockScrollForKeyboard);
+    meaningTypeInput?.addEventListener('blur', unlockScrollForKeyboard);
 
     document.getElementById('btn-meaning-gotit')?.addEventListener('click', () => {
       handleMeaningGotIt();
@@ -5467,11 +5504,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     });
 
-    document.getElementById('btn-back-setup').addEventListener('click', () => {
+    document.getElementById('btn-back-setup')?.addEventListener('click', () => {
       leavePlayToIntro({ showReport: true });
     });
 
-    document.getElementById('btn-sprint-exit').addEventListener('click', () => {
+    document.getElementById('btn-sprint-exit')?.addEventListener('click', () => {
       sprintState = null;
       leavePlayToIntro({ showReport: true });
     });
@@ -5490,13 +5527,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (e.target.id === 'session-report-modal') closeSessionReport();
     });
 
-    document.getElementById('btn-sprint-skip-all').addEventListener('click', () => {
+    document.getElementById('btn-sprint-skip-all')?.addEventListener('click', () => {
       initAudio();
       sprintState = null;
       showScreen('game');
     });
 
-    document.getElementById('btn-sprint-dont-know').addEventListener('click', () => {
+    document.getElementById('btn-sprint-dont-know')?.addEventListener('click', () => {
       handleSprintChoice(null);
     });
 
@@ -5856,8 +5893,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     }
 
-    document.getElementById('btn-open-bank-intro').addEventListener('click', () => openWordBank());
-    document.getElementById('btn-open-bank-game').addEventListener('click', () => openWordBank());
+    document.getElementById('btn-open-bank-intro')?.addEventListener('click', () => openWordBank());
+    document.getElementById('btn-open-bank-game')?.addEventListener('click', () => openWordBank());
 
     document.getElementById('combo-badge')?.addEventListener('click', () => {
       openPackSkyline();
@@ -5880,7 +5917,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     });
 
-    document.getElementById('btn-close-bank').addEventListener('click', closeWordBank);
+    document.getElementById('btn-close-bank')?.addEventListener('click', closeWordBank);
 
     elBankModal.addEventListener('click', (e) => {
       if (hasTextSelection()) return;
@@ -6084,14 +6121,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       bindDictLongPress();
     }
 
-    document.getElementById('btn-clear-combos').addEventListener('click', () => {
+    document.getElementById('btn-clear-combos')?.addEventListener('click', () => {
       appState.seenCombinations = [];
       saveState();
       renderWordBank();
       document.getElementById('combo-pool-status').textContent = 'Unique set';
     });
 
-    document.getElementById('btn-reset-progress').addEventListener('click', () => {
+    document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
       showConfirmToast({
         message: 'Reset all word mastery scores to default?',
         yesLabel: 'Reset',

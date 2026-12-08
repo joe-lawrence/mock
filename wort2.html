@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=overlays-content" />
   <meta name="theme-color" content="#f4f6f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -133,6 +133,20 @@
       user-select: none;
       -webkit-user-select: none;
       touch-action: manipulation;
+    }
+
+    /*
+     * Soft keyboard open: keep the layout pinned. interactive-widget=overlays-content
+     * (Chromium) lets the keyboard cover; this blocks iOS/Android scroll-jank.
+     */
+    html.wm-kb-open,
+    html.wm-kb-open body {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+    }
+    html.wm-kb-open #meaning-screen.is-active > main {
+      overflow: hidden !important;
+      overscroll-behavior: none;
     }
 
     .wm-selectable,
@@ -2251,7 +2265,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261205-phon2').catch((err) => {
+    import('./js/wort2-app.js?v=20261208-kb1').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
