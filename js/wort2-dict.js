@@ -5,7 +5,8 @@
  * Game packing / scores stay in wort2-vocab.js; citation formatting in wort2-citation.js.
  *
  * Entry shape (v1):
- *   { id, pos, lemma, gloss, examples, sisters, grammar: { … } }
+ *   { id, lexiconId, pos, lemma, gloss, senses, primarySenseId,
+ *     sisters, homographGroupId, browseOnly, homographs, grammar: { … } }
  */
 
 import { LEXICON, productivePluralSpec } from '../engine/nouns/index.js';
@@ -196,14 +197,53 @@ export function buildDictEntry(seed) {
     LEXICON[lemma]?.gloss ||
     '';
 
+  const senses = Object.freeze(
+    (lex?.senses || []).map((s) =>
+      Object.freeze({
+        id: s.id,
+        en: s.en,
+        examples: Object.freeze(
+          (s.examples || []).map((x) => Object.freeze({ de: x.de, en: x.en || '' })),
+        ),
+      }),
+    ),
+  );
+
+  const homographs = Object.freeze(
+    (lex?.homographs || [])
+      .map((hid) => getLexiconEntry(hid))
+      .filter(Boolean)
+      .map((h) =>
+        Object.freeze({
+          id: h.id,
+          lemma: h.lemma,
+          article: h.article || null,
+          gloss: Object.freeze({ en: h.gloss?.en || '' }),
+          browseOnly: !!h.browseOnly,
+          plural: h.plural?.form
+            ? Object.freeze({ form: h.plural.form })
+            : null,
+        }),
+      ),
+  );
+
+  // Prefer lexicon's stable id when present (homograph-safe).
+  const dictId = lex?.id || id;
+
   return Object.freeze({
-    id,
+    id: dictId,
+    lexiconId: lex?.id || null,
     pos,
     lemma,
     gloss: Object.freeze({ en: glossEn }),
+    senses,
+    primarySenseId: lex?.primarySenseId || senses[0]?.id || null,
     examples: Object.freeze(examples.map((e) => Object.freeze(e))),
     sisters: Object.freeze([...(lex?.sisters || [])]),
     sisterClusterIds: Object.freeze([...(lex?.sisterClusterIds || [])]),
+    homographGroupId: lex?.homographGroupId || null,
+    browseOnly: !!lex?.browseOnly,
+    homographs,
     lexiconLemma: lex?.lemma || lemma,
     grammar: Object.freeze(grammar),
     /** WortMatch curriculum link (not part of shared dict long-term). */
@@ -241,6 +281,128 @@ export function buildWort2Dictionary(seeds) {
     byLemma,
     byId,
   };
+}
+
+/**
+ * Ordered browse pages for the dictionary popup (senses, then homographs).
+ * Primary sense first. Single-gloss entries yield one page.
+ *
+ * @param {object|null|undefined} dictEntry from DICTIONARY.byLemma / byId
+ * @returns {ReadonlyArray<{
+ *   id: string,
+ *   kind: 'sense'|'homograph',
+ *   gloss: string,
+ *   examples: ReadonlyArray<{de: string, en: string}>,
+ *   article: string|null,
+ *   pluralForm: string|null,
+ *   pluralEnding: string|null,
+ *   hasUmlaut: boolean,
+ *   browseOnly: boolean,
+ *   primary: boolean,
+ * }>}
+ */
+export function buildDictionaryReadings(dictEntry) {
+  if (!dictEntry) return Object.freeze([]);
+
+  const article = dictEntry.grammar?.article || null;
+  const pluralForm = dictEntry.grammar?.plural?.form || null;
+  const pluralEnding = dictEntry.grammar?.plural?.ending || null;
+  const hasUmlaut = !!dictEntry.grammar?.plural?.umlaut;
+  const entryExamples = freezeExamples(dictEntry.examples);
+  const pages = [];
+
+  const senses = Array.isArray(dictEntry.senses) ? dictEntry.senses : [];
+  const primaryId = dictEntry.primarySenseId || senses[0]?.id || null;
+
+  if (senses.length) {
+    const ordered = [...senses].sort((a, b) => {
+      if (a.id === primaryId) return -1;
+      if (b.id === primaryId) return 1;
+      return 0;
+    });
+    for (const sense of ordered) {
+      const gloss = String(sense?.en || '').trim();
+      if (!gloss) continue;
+      const senseEx = freezeExamples(sense.examples);
+      const isPrimary = sense.id === primaryId;
+      pages.push(
+        Object.freeze({
+          id: `sense:${sense.id}`,
+          kind: 'sense',
+          gloss,
+          // Only the primary page may reuse entry-level examples; secondary
+          // senses without authored examples stay empty (hide example UI).
+          examples: senseEx.length
+            ? senseEx
+            : isPrimary
+              ? entryExamples
+              : Object.freeze([]),
+          article,
+          pluralForm,
+          pluralEnding,
+          hasUmlaut,
+          browseOnly: !!dictEntry.browseOnly,
+          primary: isPrimary,
+        }),
+      );
+    }
+  } else {
+    const gloss = String(dictEntry.gloss?.en || '').trim();
+    if (gloss) {
+      pages.push(
+        Object.freeze({
+          id: `sense:${primaryId || 'primary'}`,
+          kind: 'sense',
+          gloss,
+          examples: entryExamples,
+          article,
+          pluralForm,
+          pluralEnding,
+          hasUmlaut,
+          browseOnly: !!dictEntry.browseOnly,
+          primary: true,
+        }),
+      );
+    }
+  }
+
+  for (const h of dictEntry.homographs || []) {
+    if (!h) continue;
+    const lex = getLexiconEntry(h.id) || null;
+    const gloss = String(h.gloss?.en || lex?.gloss?.en || '').trim();
+    if (!gloss) continue;
+    const pl = lex?.plural?.form
+      ? lex.plural
+      : h.plural?.form
+        ? { form: h.plural.form, stem: '', ending: null }
+        : null;
+    const hExamples = freezeExamples(lex?.examples);
+    pages.push(
+      Object.freeze({
+        id: `homograph:${h.id}`,
+        kind: 'homograph',
+        gloss,
+        examples: hExamples.length ? hExamples : Object.freeze([]),
+        article: h.article || lex?.article || null,
+        pluralForm: pl?.form || null,
+        pluralEnding: pl?.ending || null,
+        hasUmlaut: pl ? pluralHasUmlaut(h.lemma || dictEntry.lemma, pl) : false,
+        browseOnly: !!h.browseOnly,
+        primary: false,
+      }),
+    );
+  }
+
+  return Object.freeze(pages);
+}
+
+function freezeExamples(examples) {
+  if (!Array.isArray(examples) || !examples.length) return Object.freeze([]);
+  return Object.freeze(
+    examples
+      .filter((x) => x?.de)
+      .map((x) => Object.freeze({ de: x.de, en: x.en || '' })),
+  );
 }
 
 /** Example sentence helper — prefers dict entry, falls back to lexicon. */

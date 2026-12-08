@@ -1283,6 +1283,56 @@
       font-variant-numeric: tabular-nums;
       letter-spacing: 0;
     }
+    .wm-dict-sense-pager {
+      position: relative;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .wm-dict-sense-pager.is-multi {
+      cursor: grab;
+    }
+    .wm-dict-sense-pager.is-multi:active {
+      cursor: grabbing;
+    }
+    .wm-dict-sense-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.1rem;
+      margin-top: 0.35rem;
+      min-height: 1.1rem;
+    }
+    .wm-dict-sense-dots[hidden] {
+      display: none !important;
+    }
+    .wm-dict-sense-dot {
+      box-sizing: content-box;
+      width: 0.38rem;
+      height: 0.38rem;
+      padding: 0.35rem;
+      border-radius: 999px;
+      border: 0;
+      background: var(--line-strong);
+      background-clip: content-box;
+      opacity: 0.45;
+      cursor: pointer;
+    }
+    .wm-dict-sense-dot[aria-current="true"] {
+      opacity: 1;
+      background: var(--ink);
+      background-clip: content-box;
+      transform: scale(1.15);
+    }
+    .wm-dict-sense-hint {
+      margin: 0.35rem 0 0;
+      font-size: 0.68rem;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+    }
+    .wm-dict-sense-hint[hidden] {
+      display: none !important;
+    }
     .bank-pack-row {
       display: flex;
       align-items: center;
@@ -2112,7 +2162,11 @@
         </div>
       </div>
       <div id="trans-definition-box" class="mt-2.5 pt-2.5 border-t" style="border-color:var(--line)">
-        <p id="trans-definition" class="text-base leading-relaxed"></p>
+        <div id="trans-sense-pager" class="wm-dict-sense-pager" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Word meanings">
+          <p id="trans-definition" class="text-base leading-relaxed"></p>
+          <div id="trans-sense-dots" class="wm-dict-sense-dots" hidden></div>
+          <p id="trans-sense-hint" class="wm-dict-sense-hint" hidden>Swipe for other meanings</p>
+        </div>
       </div>
       <ul id="trans-dict-bullets" class="hidden text-left text-[13px] leading-snug mt-2 space-y-1 pl-0 list-none" style="color:var(--muted)"></ul>
       <p id="trans-plural" class="text-sm font-semibold mt-2 hidden" style="color:var(--ink)"></p>
@@ -2265,7 +2319,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261208-kb1').catch((err) => {
+    import('./js/wort2-app.js?v=20261208-sense-swipe2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

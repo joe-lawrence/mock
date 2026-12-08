@@ -10,6 +10,9 @@ import {
   answersMatchAcceptSet,
   formatGermanLemmaWithArticle,
   scoreTypedGermanAnswer,
+  matchSisterGermanAnswer,
+  matchSecondarySenseEnglish,
+  glossMatchCandidates,
   glossSetsOverlap,
   stringSimilarity,
   meaningInvertChance,
@@ -152,5 +155,35 @@ describe('wort2-meaning', () => {
     assert.equal(wrong.missingArticle, undefined);
     assert.equal(wrong.article, 'die');
     assert.equal(scoreTypedGermanAnswer('der Statue', n).missingArticle, undefined);
+  });
+
+  it('EN→DE sister nudge: Kiste vs Kasten, Karte vs Fahrkarte', () => {
+    const kasten = { word: 'Kasten', meaning: 'rigid box', trait: 'der', pos: 'noun' };
+    const fahrkarte = {
+      word: 'Fahrkarte',
+      meaning: 'fare ticket / train ticket',
+      trait: 'die',
+      pos: 'noun',
+    };
+    const sister = matchSisterGermanAnswer('die Kiste', kasten);
+    assert.equal(sister?.kind, 'sister');
+    assert.equal(sister?.typedLemma, 'Kiste');
+    assert.equal(matchSisterGermanAnswer('der Kasten', kasten), null);
+    const card = matchSisterGermanAnswer('Karte', fahrkarte);
+    assert.equal(card?.kind, 'sister');
+    assert.equal(card?.typedLemma, 'Karte');
+  });
+
+  it('DE→EN sense + same-article homograph nudge', () => {
+    const decke = { word: 'Decke', meaning: 'blanket', trait: 'die', pos: 'noun' };
+    const bank = { word: 'Bank', meaning: 'bench', trait: 'die', pos: 'noun' };
+    const ceil = matchSecondarySenseEnglish('ceiling', decke);
+    assert.equal(ceil?.kind, 'sense');
+    assert.equal(ceil?.senseId, 'ceiling');
+    assert.equal(matchSecondarySenseEnglish('blanket', decke), null);
+    const finance = matchSecondarySenseEnglish('bank', bank);
+    assert.equal(finance?.kind, 'homograph');
+    assert.equal(finance?.id, 'bank_finance');
+    assert.ok(glossMatchCandidates('bank (finance)').has('bank'));
   });
 });

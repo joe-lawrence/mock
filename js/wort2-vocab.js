@@ -15,17 +15,39 @@ import {
   COMPOUND_BASE_THEME_PACKS,
 } from './wort2-compound-bases.js';
 import { DATASET_COMPOUND_BREAKDOWNS } from './wort2-dataset-builds.js';
-import { getLexiconEntry, resolveLexiconSurface } from './wort2-lexicon.js';
+import {
+  getLexiconEntry,
+  getLexiconHomographs,
+  resolveLexiconSurface,
+} from './wort2-lexicon.js';
 
 export { pluralEndingTrait, resolvePluralForLemma };
 export { COMPOUND_BASE_ENTRIES, COMPOUND_BASE_THEME_PACKS };
 
+/** Prefer drill-primary lexicon entry (never browseOnly for pack rows). */
+function lexiconForVocabRow(w) {
+  const article = ['der', 'die', 'das'].includes(w.trait) ? w.trait : null;
+  const surface = resolveLexiconSurface(w.word, article ? { article } : {});
+  let lex = surface?.entry || getLexiconEntry(w.word);
+  if (lex?.browseOnly) {
+    const primary =
+      getLexiconHomographs(lex.lemma).find((e) => !e.browseOnly) ||
+      getLexiconEntry(lex.lemma);
+    if (primary && !primary.browseOnly) lex = primary;
+  }
+  return { lex, surface };
+}
+
 /** Overlay canonical lexicon gloss (and article when missing) onto vocab rows. */
 function applyLexiconToVocabRow(w) {
   if (!w?.word) return w;
-  const surface = resolveLexiconSurface(w.word);
-  const lex = surface?.entry || getLexiconEntry(w.word);
+  const { lex, surface } = lexiconForVocabRow(w);
   if (!lex) return w;
+  // Never deal browse-only homographs into Sort / Plurals / Meaning.
+  if (lex.browseOnly) {
+    w.browseOnly = true;
+    return w;
+  }
   const gloss = lex.gloss?.en != null ? String(lex.gloss.en).trim() : '';
   if (gloss) w.meaning = gloss;
   const article = surface?.form?.article || lex.article;
@@ -39,6 +61,8 @@ function applyLexiconToVocabRow(w) {
   if (lex.pos && !w.pos) w.pos = lex.pos;
   if (lex.note && !w.note) w.note = lex.note;
   if (lex.lemma) w.lexiconLemma = lex.lemma;
+  if (lex.id) w.lexiconId = lex.id;
+  w.browseOnly = false;
   return w;
 }
 
@@ -1133,6 +1157,7 @@ export function buildWort2Vocab() {
       w.pos === 'noun' &&
       !w.rootOnly &&
       !w.sortExempt &&
+      !w.browseOnly &&
       w.level != null &&
       ['der', 'die', 'das'].includes(w.trait)
   );
@@ -1207,5 +1232,8 @@ export function buildWort2Vocab() {
     VOCAB_DATA.push(...pluralPools[t]);
   }
 
-  return { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY };
+  // Final gate: browse-only lexicon homographs never enter deal pools.
+  const dealable = VOCAB_DATA.filter((w) => !w.browseOnly);
+
+  return { VOCAB_DATA: dealable, LEVEL_DEFINITIONS, DICTIONARY };
 }

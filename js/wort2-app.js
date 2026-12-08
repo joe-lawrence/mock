@@ -6,9 +6,12 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-lexicon3';
-    import { getExampleSentence } from './wort2-dict.js?v=wort2-lexicon3';
-    import { buildDictionaryCard } from './wort2-citation.js?v=cite2';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-lexicon5';
+    import {
+      getExampleSentence,
+      buildDictionaryReadings,
+    } from './wort2-dict.js?v=wort2-lexicon5';
+    import { buildDictionaryCard } from './wort2-citation.js?v=cite4';
     import {
       primaryMeaningGloss,
       getMeaningAcceptSet,
@@ -18,10 +21,12 @@ import {
       formatGermanLemmaWithArticle,
       nounArticle,
       scoreTypedGermanAnswer,
+      matchSisterGermanAnswer,
+      matchSecondarySenseEnglish,
       meaningInvertChance,
       pickMeaningDistractors,
       buildMeaningMcOptions,
-    } from './wort2-meaning.js?v=meaning5';
+    } from './wort2-meaning.js?v=meaning6';
     import { flaggedCueHtml } from './lang-flags.js?v=1202flagalign';
     import {
       playKaraokeFlow,
@@ -2853,18 +2858,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
         if (judged.missingArticle && !card.articleNudgeUsed) {
           card.articleNudgeUsed = true;
-          nudgeMeaningArticleReminder();
-          if (input) {
-            input.disabled = false;
-            // Keep their lemma; focus so they can prepend the article.
-            requestAnimationFrame(() => {
-              input.focus();
-              try {
-                input.setSelectionRange(0, 0);
-              } catch (_) { /* ignore */ }
-            });
-          }
-          meaningState.locked = false;
+          nudgeMeaningTypedRetry('Reminder: add the article!');
+          return;
+        }
+        const sisterHit = matchSisterGermanAnswer(raw, card.wordObj);
+        if (sisterHit && !card.collisionNudgeUsed) {
+          card.collisionNudgeUsed = true;
+          nudgeMeaningTypedRetry(
+            `Close — “${sisterHit.typedLemma}” is a related word. Try the other one.`
+          );
           return;
         }
       } else {
@@ -2873,6 +2875,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           revealMeaningAnswer(true, raw);
           applyMeaningScoreDelta(card.wordObj, true);
           showMeaningNextQuestion();
+          return;
+        }
+        const senseHit = matchSecondarySenseEnglish(raw, card.wordObj);
+        if (senseHit && !card.collisionNudgeUsed) {
+          card.collisionNudgeUsed = true;
+          nudgeMeaningTypedRetry(
+            senseHit.kind === 'homograph'
+              ? 'That’s another reading of this word — try the other meaning.'
+              : 'That’s another meaning of this word — try the primary one.'
+          );
           return;
         }
       }
@@ -2995,7 +3007,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // Translation popover elements
     const elTransPopover = document.getElementById('translation-popover');
     const elTransCard = document.getElementById('translation-card');
+    const elTransSensePager = document.getElementById('trans-sense-pager');
+    const elTransSenseDots = document.getElementById('trans-sense-dots');
+    const elTransSenseHint = document.getElementById('trans-sense-hint');
     let transHideTimer = null;
+    /** @type {{ wordObj: object, revealAnswer: boolean, full: boolean, pages: object[], index: number } | null} */
+    let dictSenseState = null;
+    let dictSenseSwipeCleanup = null;
+    let dictSenseSuppressClickUntil = 0;
     let transOpenedAt = 0;
     let transSpeechDone = true;
     let anchorIntroRunId = 0;
@@ -3491,6 +3510,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function nudgeMeaningArticleReminder() {
+      nudgeMeaningTypedRetry('Reminder: add the article!');
+    }
+
+    /** Soft typed-path nudge: no score change; unlock input to retry once. */
+    function nudgeMeaningTypedRetry(message) {
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           navigator.vibrate([28, 36, 28]);
@@ -3498,10 +3522,293 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       } catch (_) { /* ignore */ }
       const hint = document.getElementById('meaning-article-hint');
       if (hint) {
-        hint.textContent = 'Reminder: add the article!';
+        hint.textContent = message || 'Try again.';
         hint.classList.remove('hidden');
       }
       playSound('sort');
+      const input = document.getElementById('meaning-type-input');
+      if (input) {
+        input.disabled = false;
+        requestAnimationFrame(() => {
+          input.focus();
+          try {
+            if (message && /article/i.test(message)) {
+              input.setSelectionRange(0, 0);
+            } else {
+              const len = input.value.length;
+              input.setSelectionRange(0, len);
+            }
+          } catch (_) { /* ignore */ }
+        });
+      }
+      if (meaningState) meaningState.locked = false;
+    }
+
+    function dictEntryForWord(wordObj) {
+      if (!wordObj) return null;
+      const lemma = wordObj.word || wordObj.lemma;
+      if (!lemma) return null;
+      if (wordObj.dictId && DICTIONARY.byId?.has(wordObj.dictId)) {
+        return DICTIONARY.byId.get(wordObj.dictId);
+      }
+      if (wordObj.lexiconId && DICTIONARY.byId?.has(wordObj.lexiconId)) {
+        return DICTIONARY.byId.get(wordObj.lexiconId);
+      }
+      return DICTIONARY.byLemma.get(lemma) || null;
+    }
+
+    function detachDictSenseSwipe() {
+      if (typeof dictSenseSwipeCleanup === 'function') {
+        dictSenseSwipeCleanup();
+      }
+      dictSenseSwipeCleanup = null;
+    }
+
+    function renderDictSenseDots() {
+      if (!elTransSenseDots || !dictSenseState) return;
+      const { pages, index } = dictSenseState;
+      elTransSenseDots.replaceChildren();
+      if (pages.length <= 1) {
+        elTransSenseDots.hidden = true;
+        elTransSenseHint && (elTransSenseHint.hidden = true);
+        elTransSensePager?.classList.remove('is-multi');
+        return;
+      }
+      elTransSenseDots.hidden = false;
+      if (elTransSenseHint) elTransSenseHint.hidden = false;
+      elTransSensePager?.classList.add('is-multi');
+      pages.forEach((page, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wm-dict-sense-dot';
+        btn.setAttribute('aria-label', `Meaning ${i + 1} of ${pages.length}: ${page.gloss}`);
+        if (i === index) btn.setAttribute('aria-current', 'true');
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          setDictSensePage(i);
+        });
+        elTransSenseDots.appendChild(btn);
+      });
+    }
+
+    function applyDictSensePage() {
+      if (!dictSenseState) return;
+      const { wordObj, revealAnswer, full, pages, index } = dictSenseState;
+      const reading = pages[index] || null;
+      const card = buildDictionaryCard(wordObj, { full, revealAnswer, reading });
+      const st = TRAIT_STYLES[reading?.article || wordObj.trait];
+      const pillEl = document.getElementById('trans-pill');
+      const headerLineEl = document.getElementById('trans-header-line');
+      const scorePillEl = document.getElementById('trans-score-pill');
+      const defEl = document.getElementById('trans-definition');
+      const noteEl = document.getElementById('trans-note');
+      const compEl = document.getElementById('trans-compound');
+      const pluralEl = document.getElementById('trans-plural');
+      const bulletsEl = document.getElementById('trans-dict-bullets');
+      const exampleEl = document.getElementById('trans-example');
+      const exampleEnEl = document.getElementById('trans-example-en');
+      const hrExample = document.getElementById('trans-hr-example');
+      const hrBuilds = document.getElementById('trans-hr-builds');
+
+      const definitionText = card.gloss || dictionaryDefinition(wordObj);
+      headerLineEl.textContent = card.citation;
+      if (defEl) defEl.textContent = definitionText;
+      // Score always tracks the curriculum word, not browseOnly siblings.
+      fillDictScorePill(scorePillEl, wordObj);
+
+      if (bulletsEl) {
+        if (card.bullets?.length) {
+          bulletsEl.replaceChildren();
+          for (const b of card.bullets) {
+            const li = document.createElement('li');
+            li.textContent = `• ${b}`;
+            bulletsEl.appendChild(li);
+          }
+          bulletsEl.classList.remove('hidden');
+        } else {
+          bulletsEl.replaceChildren();
+          bulletsEl.classList.add('hidden');
+        }
+      }
+
+      if (pluralEl) {
+        if (card.showPluralLine && card.pluralForm) {
+          pluralEl.textContent = `Plural: die ${card.pluralForm}`;
+          pluralEl.classList.remove('hidden');
+        } else {
+          pluralEl.classList.add('hidden');
+        }
+      }
+
+      if (card.showTraitPill && st) {
+        const trait = reading?.article || wordObj.trait;
+        pillEl.textContent = trait;
+        pillEl.className = `wm-anchor-pill ${st.badgeBg}`;
+        pillEl.classList.remove('hidden');
+      } else {
+        pillEl.classList.add('hidden');
+      }
+
+      // Grammar note stays on the drill entry (answer mode only).
+      if (revealAnswer && wordObj.note && (!reading || reading.kind === 'sense')) {
+        noteEl.textContent = wordObj.note;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      let example = null;
+      if (revealAnswer) {
+        const pageEx = reading?.examples?.[0];
+        if (pageEx) {
+          example = { de: pageEx.de, en: pageEx.en };
+        } else if (!reading || reading.primary) {
+          // Secondary / homograph pages without their own examples: hide.
+          example = getExampleSentence(wordObj, DICTIONARY);
+        }
+      }
+      const showExample = !!(example && exampleEl && exampleEnEl);
+      if (showExample) {
+        exampleEl.textContent = example.de;
+        exampleEl.classList.remove('hidden');
+        exampleEnEl.textContent = example.en;
+        exampleEnEl.classList.remove('hidden');
+      } else if (exampleEl && exampleEnEl) {
+        exampleEl.classList.add('hidden');
+        exampleEnEl.classList.add('hidden');
+      }
+      hrExample?.classList.toggle('hidden', !showExample);
+
+      let compoundHint = '';
+      if (revealAnswer) {
+        compoundHint = formatCompoundHint(wordObj, true) || '';
+      } else if (full && !wordObj.compound) {
+        compoundHint = formatBuildsHint(wordObj) || '';
+      }
+      if (compoundHint) {
+        compEl.textContent = compoundHint;
+        compEl.classList.remove('hidden');
+      } else {
+        compEl.classList.add('hidden');
+      }
+      hrBuilds?.classList.toggle('hidden', !compoundHint);
+
+      renderDictSenseDots();
+      if (elTransSensePager && pages.length > 1) {
+        elTransSensePager.setAttribute(
+          'aria-label',
+          `Word meanings, ${index + 1} of ${pages.length}`,
+        );
+      }
+      return definitionText;
+    }
+
+    function setDictSensePage(nextIndex) {
+      if (!dictSenseState) return;
+      const { pages } = dictSenseState;
+      if (!pages.length) return;
+      const wrapped = ((nextIndex % pages.length) + pages.length) % pages.length;
+      if (wrapped === dictSenseState.index) {
+        applyDictSensePage();
+        return;
+      }
+      dictSenseState.index = wrapped;
+      applyDictSensePage();
+    }
+
+    function attachDictSenseSwipe() {
+      detachDictSenseSwipe();
+      const root = elTransSensePager;
+      if (!root || !dictSenseState || dictSenseState.pages.length <= 1) return;
+
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+      let axis = null; // 'x' | 'y' | null
+      let swiped = false;
+
+      const onPointerDown = (ev) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        // Don't capture when tapping dots/controls — capture steals the click.
+        if (ev.target?.closest?.('button')) return;
+        tracking = true;
+        swiped = false;
+        axis = null;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        try {
+          root.setPointerCapture?.(ev.pointerId);
+        } catch (_) { /* ignore */ }
+      };
+
+      const onPointerMove = (ev) => {
+        if (!tracking) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!axis) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        }
+        if (axis === 'x') {
+          ev.preventDefault();
+        }
+      };
+
+      const onPointerUp = (ev) => {
+        if (!tracking) return;
+        tracking = false;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        try {
+          root.releasePointerCapture?.(ev.pointerId);
+        } catch (_) { /* ignore */ }
+        if (axis === 'x' && Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+          swiped = true;
+          dictSenseSuppressClickUntil = Date.now() + 350;
+          if (dx < 0) setDictSensePage(dictSenseState.index + 1);
+          else setDictSensePage(dictSenseState.index - 1);
+        }
+        axis = null;
+      };
+
+      const onPointerCancel = () => {
+        tracking = false;
+        axis = null;
+      };
+
+      const onKeyDown = (ev) => {
+        if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          setDictSensePage(dictSenseState.index - 1);
+        } else if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          setDictSensePage(dictSenseState.index + 1);
+        }
+      };
+
+      const onClickCapture = (ev) => {
+        if (swiped || Date.now() < dictSenseSuppressClickUntil) {
+          ev.stopPropagation();
+          ev.preventDefault();
+          swiped = false;
+        }
+      };
+
+      root.addEventListener('pointerdown', onPointerDown);
+      root.addEventListener('pointermove', onPointerMove, { passive: false });
+      root.addEventListener('pointerup', onPointerUp);
+      root.addEventListener('pointercancel', onPointerCancel);
+      root.addEventListener('keydown', onKeyDown);
+      root.addEventListener('click', onClickCapture, true);
+
+      dictSenseSwipeCleanup = () => {
+        root.removeEventListener('pointerdown', onPointerDown);
+        root.removeEventListener('pointermove', onPointerMove);
+        root.removeEventListener('pointerup', onPointerUp);
+        root.removeEventListener('pointercancel', onPointerCancel);
+        root.removeEventListener('keydown', onKeyDown);
+        root.removeEventListener('click', onClickCapture, true);
+      };
     }
 
     function showTranslationPopup(wordObj, revealAnswer = false, options = {}) {
@@ -3522,106 +3829,52 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       initAudio();
       clearDictKaraoke();
+      detachDictSenseSwipe();
       if (transHideTimer) {
         clearTimeout(transHideTimer);
         transHideTimer = null;
       }
       transDismissCallback = onComplete;
 
-      const st = TRAIT_STYLES[wordObj.trait];
-      const pillEl = document.getElementById('trans-pill');
-      const headerLineEl = document.getElementById('trans-header-line');
-      const scorePillEl = document.getElementById('trans-score-pill');
-      const defEl = document.getElementById('trans-definition');
-      const noteEl = document.getElementById('trans-note');
-      const compEl = document.getElementById('trans-compound');
-      const pluralEl = document.getElementById('trans-plural');
-      const bulletsEl = document.getElementById('trans-dict-bullets');
-      const exampleEl = document.getElementById('trans-example');
-      const exampleEnEl = document.getElementById('trans-example-en');
-      const hrExample = document.getElementById('trans-hr-example');
-      const hrBuilds = document.getElementById('trans-hr-builds');
-
       const full = isFullDictionary(wordObj, revealAnswer);
       // Trait TTS cue — answer mode only (would spoil the sort).
       const showTrait = !!revealAnswer;
-      const card = buildDictionaryCard(wordObj, { full, revealAnswer });
-      const definitionText = card.gloss || dictionaryDefinition(wordObj);
-      // Examples carry articles / case / plural forms — answer mode only.
-      const example = revealAnswer ? getExampleSentence(wordObj, DICTIONARY) : null;
+      const dictEntry = dictEntryForWord(wordObj);
+      const pages = buildDictionaryReadings(dictEntry);
+      const fallbackGloss = dictionaryDefinition(wordObj);
+      const resolvedPages =
+        pages.length > 0
+          ? pages
+          : Object.freeze([
+              Object.freeze({
+                id: 'sense:fallback',
+                kind: 'sense',
+                gloss: fallbackGloss,
+                examples: Object.freeze([]),
+                article: ['der', 'die', 'das'].includes(wordObj.trait)
+                  ? wordObj.trait
+                  : null,
+                pluralForm: wordObj.pluralForm || null,
+                pluralEnding: wordObj.pluralEnding || null,
+                hasUmlaut: !!wordObj.hasUmlaut,
+                browseOnly: false,
+                primary: true,
+              }),
+            ]);
+      const primaryIndex = Math.max(
+        0,
+        resolvedPages.findIndex((p) => p.primary),
+      );
+      dictSenseState = {
+        wordObj,
+        revealAnswer,
+        full,
+        pages: resolvedPages,
+        index: primaryIndex >= 0 ? primaryIndex : 0,
+      };
 
-      headerLineEl.textContent = card.citation;
-      defEl.textContent = definitionText;
-      fillDictScorePill(scorePillEl, wordObj);
-
-      if (bulletsEl) {
-        if (card.bullets?.length) {
-          bulletsEl.replaceChildren();
-          for (const b of card.bullets) {
-            const li = document.createElement('li');
-            li.textContent = `• ${b}`;
-            bulletsEl.appendChild(li);
-          }
-          bulletsEl.classList.remove('hidden');
-        } else {
-          bulletsEl.replaceChildren();
-          bulletsEl.classList.add('hidden');
-        }
-      }
-
-      if (pluralEl) {
-        if (card.showPluralLine) {
-          pluralEl.textContent = `Plural: die ${wordObj.pluralForm}`;
-          pluralEl.classList.remove('hidden');
-        } else {
-          pluralEl.classList.add('hidden');
-        }
-      }
-
-      // Trait pill only when citation doesn't already carry gender / case / ending.
-      if (card.showTraitPill && st) {
-        pillEl.textContent = wordObj.trait;
-        pillEl.className = `wm-anchor-pill ${st.badgeBg}`;
-        pillEl.classList.remove('hidden');
-      } else {
-        pillEl.classList.add('hidden');
-      }
-
-      // Grammar note (suffix rules, etc.): answer mode only.
-      if (revealAnswer && wordObj.note) {
-        noteEl.textContent = wordObj.note;
-        noteEl.classList.remove('hidden');
-      } else {
-        noteEl.classList.add('hidden');
-      }
-
-      const showExample = !!(example && exampleEl && exampleEnEl);
-      if (showExample) {
-        exampleEl.textContent = example.de;
-        exampleEl.classList.remove('hidden');
-        exampleEnEl.textContent = example.en;
-        exampleEnEl.classList.remove('hidden');
-      } else if (exampleEl && exampleEnEl) {
-        exampleEl.classList.add('hidden');
-        exampleEnEl.classList.add('hidden');
-      }
-      hrExample?.classList.toggle('hidden', !showExample);
-
-      // Compounds: full breakdown after Check; Builds on Learning while sorting.
-      let compoundHint = '';
-      if (revealAnswer) {
-        compoundHint = formatCompoundHint(wordObj, true) || '';
-      } else if (full && !wordObj.compound) {
-        compoundHint = formatBuildsHint(wordObj) || '';
-      }
-      if (compoundHint) {
-        compEl.textContent = compoundHint;
-        compEl.classList.remove('hidden');
-      } else {
-        compEl.classList.add('hidden');
-      }
-      // Divider before Builds only when example (or prior block) is above it.
-      hrBuilds?.classList.toggle('hidden', !compoundHint);
+      const definitionText = applyDictSensePage();
+      attachDictSenseSwipe();
 
       // Don't let the opening long-press also select dictionary text (iOS).
       deferDictTextSelectUntilIdle();
@@ -3794,6 +4047,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         clearTimeout(transHideTimer);
         transHideTimer = null;
       }
+      detachDictSenseSwipe();
+      dictSenseState = null;
       clearDictKaraoke();
       cleanupDictSelectArm();
       clearWindowSelection();
@@ -3819,6 +4074,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     elTransPopover?.addEventListener('click', () => {
       // Selecting/copying dictionary text ends with a click — keep the card open.
       if (hasTextSelection()) return;
+      // Sense swipe ends with a synthetic click — keep the card open.
+      if (Date.now() < dictSenseSuppressClickUntil) return;
       anchorIntroRunId++;
       revealSequenceRunId++;
       clearRevealHighlights();

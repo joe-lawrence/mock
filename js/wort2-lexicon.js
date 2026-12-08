@@ -1,9 +1,8 @@
 /**
- * WortMatch canonical lemma lexicon (gloss, examples, plurals, sisters).
+ * WortMatch canonical lemma lexicon (gloss, examples, plurals, sisters, senses).
  *
- * Gendered person pairs use forms.masculine / forms.feminine (shared gloss).
- * Single-form nouns keep article + plural on the entry.
- * Edit lexical content here; packs / scores stay in wort2-vocab.js.
+ * gloss.en = primary drill/pack string. Optional senses[] for browse + routing.
+ * Homographs with different article/plural are separate entries (see browseOnly).
  */
 
 export const SISTER_CLUSTERS = Object.freeze([
@@ -33,10 +32,12 @@ export const SISTER_CLUSTERS = Object.freeze([
   Object.freeze({ id: "cart", tier: "B", lemmas: Object.freeze(["Wagen", "Einkaufswagen", "Kofferwagen", "Gepäckwagen", "Kinderwagen"]) }),
   Object.freeze({ id: "stop", tier: "B", lemmas: Object.freeze(["Haltestelle", "Bushaltestelle", "Straßenbahnhaltestelle", "Station"]) }),
   Object.freeze({ id: "card_ticket", tier: "B", lemmas: Object.freeze(["Karte", "Fahrkarte", "Eintrittskarte", "Kreditkarte", "Schlüsselkarte", "Bordkarte", "Ticket"]) }),
+  Object.freeze({ id: "box", tier: "A", lemmas: Object.freeze(["Kasten", "Kiste", "Schachtel"]) }),
 ]);
 
 export const LEXICON_ENTRIES = Object.freeze([
   Object.freeze({
+    id: "abend_m",
     lemma: "Abend",
     pos: "noun",
     article: "der",
@@ -46,6 +47,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "abfahrt_f",
     lemma: "Abfahrt",
     pos: "noun",
     article: "die",
@@ -55,6 +57,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["departure"])
   }),
   Object.freeze({
+    id: "abfahrtstafel_f",
     lemma: "Abfahrtstafel",
     pos: "noun",
     article: "die",
@@ -64,6 +67,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["departure"])
   }),
   Object.freeze({
+    id: "abflug_m",
     lemma: "Abflug",
     pos: "noun",
     article: "der",
@@ -73,6 +77,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["departure"])
   }),
   Object.freeze({
+    id: "abgabe_f",
     lemma: "Abgabe",
     pos: "noun",
     article: "die",
@@ -82,6 +87,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "aktion_f",
     lemma: "Aktion",
     pos: "noun",
     article: "die",
@@ -92,6 +98,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["offer"])
   }),
   Object.freeze({
+    id: "alt_x",
     lemma: "alt",
     pos: "adj",
     article: null,
@@ -101,6 +108,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ampel_f",
     lemma: "Ampel",
     pos: "noun",
     article: "die",
@@ -110,6 +118,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "amt_n",
     lemma: "Amt",
     pos: "noun",
     article: "das",
@@ -119,6 +128,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "angebot_n",
     lemma: "Angebot",
     pos: "noun",
     article: "das",
@@ -128,6 +138,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["offer"])
   }),
   Object.freeze({
+    id: "ankunft_f",
     lemma: "Ankunft",
     pos: "noun",
     article: "die",
@@ -137,6 +148,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "anschluss_m",
     lemma: "Anschluss",
     pos: "noun",
     article: "der",
@@ -146,6 +158,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["connection"])
   }),
   Object.freeze({
+    id: "antworten_x",
     lemma: "antworten",
     pos: "verb",
     article: null,
@@ -156,6 +169,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "anzeige_f",
     lemma: "Anzeige",
     pos: "noun",
     article: "die",
@@ -165,6 +179,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["display"])
   }),
   Object.freeze({
+    id: "anzug_m",
     lemma: "Anzug",
     pos: "noun",
     article: "der",
@@ -174,6 +189,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "apfel_m",
     lemma: "Apfel",
     pos: "noun",
     article: "der",
@@ -183,6 +199,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "apotheke_f",
     lemma: "Apotheke",
     pos: "noun",
     article: "die",
@@ -192,6 +209,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "apotheker_person",
     lemma: "Apotheker",
     pos: "noun",
     article: null,
@@ -215,6 +233,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "april_m",
     lemma: "April",
     pos: "noun",
     article: "der",
@@ -225,6 +244,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "arbeit_f",
     lemma: "Arbeit",
     pos: "noun",
     article: "die",
@@ -234,6 +254,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "arbeiter_m",
     lemma: "Arbeiter",
     pos: "noun",
     article: "der",
@@ -244,6 +265,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "arbeitsplatte_f",
     lemma: "Arbeitsplatte",
     pos: "noun",
     article: "die",
@@ -253,6 +275,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "argument_n",
     lemma: "Argument",
     pos: "noun",
     article: "das",
@@ -263,6 +286,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "arzt_person",
     lemma: "Arzt",
     pos: "noun",
     article: null,
@@ -287,6 +311,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "aufgabe_f",
     lemma: "Aufgabe",
     pos: "noun",
     article: "die",
@@ -296,6 +321,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "aufzug_m",
     lemma: "Aufzug",
     pos: "noun",
     article: "der",
@@ -305,6 +331,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "auge_n",
     lemma: "Auge",
     pos: "noun",
     article: "das",
@@ -314,6 +341,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "august_m",
     lemma: "August",
     pos: "noun",
     article: "der",
@@ -324,6 +352,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "aus_x",
     lemma: "aus",
     pos: "prep",
     article: null,
@@ -334,6 +363,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ausgang_m",
     lemma: "Ausgang",
     pos: "noun",
     article: "der",
@@ -343,6 +373,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "auslage_f",
     lemma: "Auslage",
     pos: "noun",
     article: "die",
@@ -352,6 +383,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["display"])
   }),
   Object.freeze({
+    id: "ausser_x",
     lemma: "außer",
     pos: "prep",
     article: null,
@@ -362,6 +394,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ausstellung_f",
     lemma: "Ausstellung",
     pos: "noun",
     article: "die",
@@ -371,6 +404,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "auto_n",
     lemma: "Auto",
     pos: "noun",
     article: "das",
@@ -380,6 +414,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "automat_m",
     lemma: "Automat",
     pos: "noun",
     article: "der",
@@ -389,6 +424,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "backblech_n",
     lemma: "Backblech",
     pos: "noun",
     article: "das",
@@ -398,6 +434,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "baecker_person",
     lemma: "Bäcker",
     pos: "noun",
     article: null,
@@ -422,6 +459,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "baeckerei_f",
     lemma: "Bäckerei",
     pos: "noun",
     article: "die",
@@ -431,6 +469,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "backofen_m",
     lemma: "Backofen",
     pos: "noun",
     article: "der",
@@ -440,6 +479,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["oven"])
   }),
   Object.freeze({
+    id: "bad_n",
     lemma: "Bad",
     pos: "noun",
     article: "das",
@@ -449,6 +489,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bath"])
   }),
   Object.freeze({
+    id: "baden_x",
     lemma: "baden",
     pos: "verb",
     article: null,
@@ -458,6 +499,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "badezimmer_n",
     lemma: "Badezimmer",
     pos: "noun",
     article: "das",
@@ -467,6 +509,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bath"])
   }),
   Object.freeze({
+    id: "bahn_f",
     lemma: "Bahn",
     pos: "noun",
     article: "die",
@@ -476,6 +519,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["train"])
   }),
   Object.freeze({
+    id: "bahnhof_m",
     lemma: "Bahnhof",
     pos: "noun",
     article: "der",
@@ -485,6 +529,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bahnsteig_m",
     lemma: "Bahnsteig",
     pos: "noun",
     article: "der",
@@ -494,6 +539,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "balkon_m",
     lemma: "Balkon",
     pos: "noun",
     article: "der",
@@ -503,6 +549,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ball_m",
     lemma: "Ball",
     pos: "noun",
     article: "der",
@@ -512,6 +559,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "banane_f",
     lemma: "Banane",
     pos: "noun",
     article: "die",
@@ -521,24 +569,75 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "band_f",
     lemma: "Band",
     pos: "noun",
+    homographGroupId: "band",
+    browseOnly: true,
+    article: "die",
+    gloss: Object.freeze({ en: "band (music)" }),
+    examples: Object.freeze([Object.freeze({ de: "Die Band spielt laut.", en: "The band plays loudly." })]),
+    plural: Object.freeze({ form: "Bands", stem: "Band", ending: "s" }),
+    primarySenseId: "music",
+    senses: Object.freeze([Object.freeze({ id: "music", en: "band (music)" })]),
+    sisterClusterIds: Object.freeze([])
+  }),
+  Object.freeze({
+    id: "band_m",
+    lemma: "Band",
+    pos: "noun",
+    homographGroupId: "band",
+    browseOnly: true,
+    article: "der",
+    gloss: Object.freeze({ en: "volume (book)" }),
+    examples: Object.freeze([Object.freeze({ de: "Der Band ist dick.", en: "The volume is thick." })]),
+    plural: Object.freeze({ form: "Bände", stem: "Bänd", ending: "e" }),
+    primarySenseId: "volume",
+    senses: Object.freeze([Object.freeze({ id: "volume", en: "volume (book)" })]),
+    sisterClusterIds: Object.freeze([])
+  }),
+  Object.freeze({
+    id: "band_n",
+    lemma: "Band",
+    pos: "noun",
+    homographGroupId: "band",
     article: "das",
     gloss: Object.freeze({ en: "belt / ribbon" }),
     examples: Object.freeze([Object.freeze({ de: "Das Band ist wichtig.", en: "The belt matters." })]),
     plural: Object.freeze({ form: "Bänder", stem: "Bänd", ending: "er" }),
+    primarySenseId: "ribbon",
+    senses: Object.freeze([Object.freeze({ id: "ribbon", en: "belt / ribbon" })]),
     sisterClusterIds: Object.freeze(["belt"])
   }),
   Object.freeze({
+    id: "bank_bench",
     lemma: "Bank",
     pos: "noun",
+    homographGroupId: "bank",
     article: "die",
     gloss: Object.freeze({ en: "bench" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Bank?", en: "Where is the bench?" })]),
     plural: Object.freeze({ form: "Bänke", stem: "Bänk", ending: "e" }),
+    primarySenseId: "bench",
+    senses: Object.freeze([Object.freeze({ id: "bench", en: "bench" })]),
     sisterClusterIds: Object.freeze(["bench"])
   }),
   Object.freeze({
+    id: "bank_finance",
+    lemma: "Bank",
+    pos: "noun",
+    homographGroupId: "bank",
+    browseOnly: true,
+    article: "die",
+    gloss: Object.freeze({ en: "bank (finance)" }),
+    examples: Object.freeze([Object.freeze({ de: "Die Bank ist geschlossen.", en: "The bank is closed." })]),
+    plural: Object.freeze({ form: "Banken", stem: "Bank", ending: "en" }),
+    primarySenseId: "finance",
+    senses: Object.freeze([Object.freeze({ id: "finance", en: "bank (finance)" })]),
+    sisterClusterIds: Object.freeze([])
+  }),
+  Object.freeze({
+    id: "barhocker_m",
     lemma: "Barhocker",
     pos: "noun",
     article: "der",
@@ -548,6 +647,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["stool"])
   }),
   Object.freeze({
+    id: "bauen_x",
     lemma: "bauen",
     pos: "verb",
     article: null,
@@ -557,6 +657,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "baum_m",
     lemma: "Baum",
     pos: "noun",
     article: "der",
@@ -566,6 +667,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "becken_n",
     lemma: "Becken",
     pos: "noun",
     article: "das",
@@ -575,6 +677,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bedeutung_f",
     lemma: "Bedeutung",
     pos: "noun",
     article: "die",
@@ -585,6 +688,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bei_x",
     lemma: "bei",
     pos: "prep",
     article: null,
@@ -595,6 +699,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "beipackzettel_m",
     lemma: "Beipackzettel",
     pos: "noun",
     article: "der",
@@ -604,6 +709,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "berg_m",
     lemma: "Berg",
     pos: "noun",
     article: "der",
@@ -613,6 +719,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "besteck_n",
     lemma: "Besteck",
     pos: "noun",
     article: "das",
@@ -622,6 +729,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "besuchen_x",
     lemma: "besuchen",
     pos: "verb",
     article: null,
@@ -632,6 +740,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "besucher_person",
     lemma: "Besucher",
     pos: "noun",
     article: null,
@@ -655,6 +764,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bett_n",
     lemma: "Bett",
     pos: "noun",
     article: "das",
@@ -664,6 +774,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "beutel_m",
     lemma: "Beutel",
     pos: "noun",
     article: "der",
@@ -673,6 +784,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "bewegung_f",
     lemma: "Bewegung",
     pos: "noun",
     article: "die",
@@ -683,6 +795,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bier_n",
     lemma: "Bier",
     pos: "noun",
     article: "das",
@@ -692,6 +805,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bierdeckel_m",
     lemma: "Bierdeckel",
     pos: "noun",
     article: "der",
@@ -701,6 +815,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "biergarten_m",
     lemma: "Biergarten",
     pos: "noun",
     article: "der",
@@ -710,6 +825,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bierkrug_m",
     lemma: "Bierkrug",
     pos: "noun",
     article: "der",
@@ -719,6 +835,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bild_n",
     lemma: "Bild",
     pos: "noun",
     article: "das",
@@ -728,6 +845,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["painting"])
   }),
   Object.freeze({
+    id: "bilderrahmen_m",
     lemma: "Bilderrahmen",
     pos: "noun",
     article: "der",
@@ -737,6 +855,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "birne_f",
     lemma: "Birne",
     pos: "noun",
     article: "die",
@@ -746,6 +865,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bitten-um_x",
     lemma: "bitten um",
     pos: "verb+prep",
     article: null,
@@ -756,6 +876,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "blech_n",
     lemma: "Blech",
     pos: "noun",
     article: "das",
@@ -765,6 +886,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "blume_f",
     lemma: "Blume",
     pos: "noun",
     article: "die",
@@ -774,6 +896,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "blumenstrauss_m",
     lemma: "Blumenstrauß",
     pos: "noun",
     article: "der",
@@ -783,6 +906,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "boden_m",
     lemma: "Boden",
     pos: "noun",
     article: "der",
@@ -792,6 +916,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bordkarte_f",
     lemma: "Bordkarte",
     pos: "noun",
     article: "die",
@@ -801,16 +926,20 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "botschaft_f",
     lemma: "Botschaft",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "message" }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Botschaft.", en: "I see the message." })]),
     plural: Object.freeze({ form: "Botschaften", stem: "Botschaft", ending: "en" }),
+    primarySenseId: "message",
+    senses: Object.freeze([Object.freeze({ id: "message", en: "message" }), Object.freeze({ id: "embassy", en: "embassy" })]),
     note: "-schaft suffix → feminine",
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brauchen_x",
     lemma: "brauchen",
     pos: "verb",
     article: null,
@@ -821,6 +950,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brett_n",
     lemma: "Brett",
     pos: "noun",
     article: "das",
@@ -830,6 +960,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brezel_f",
     lemma: "Brezel",
     pos: "noun",
     article: "die",
@@ -839,6 +970,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brief_m",
     lemma: "Brief",
     pos: "noun",
     article: "der",
@@ -848,6 +980,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "briefkasten_m",
     lemma: "Briefkasten",
     pos: "noun",
     article: "der",
@@ -857,6 +990,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brille_f",
     lemma: "Brille",
     pos: "noun",
     article: "die",
@@ -866,6 +1000,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brot_n",
     lemma: "Brot",
     pos: "noun",
     article: "das",
@@ -875,6 +1010,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "broetchen_n",
     lemma: "Brötchen",
     pos: "noun",
     article: "das",
@@ -885,6 +1021,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bruder_m",
     lemma: "Bruder",
     pos: "noun",
     article: "der",
@@ -894,6 +1031,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "brunnen_m",
     lemma: "Brunnen",
     pos: "noun",
     article: "der",
@@ -903,6 +1041,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buch_n",
     lemma: "Buch",
     pos: "noun",
     article: "das",
@@ -912,6 +1051,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buchhandlung_f",
     lemma: "Buchhandlung",
     pos: "noun",
     article: "die",
@@ -921,6 +1061,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buechlein_x",
     lemma: "Büchlein",
     pos: "noun",
     article: null,
@@ -930,6 +1071,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buergersteig_m",
     lemma: "Bürgersteig",
     pos: "noun",
     article: "der",
@@ -939,6 +1081,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buero_n",
     lemma: "Büro",
     pos: "noun",
     article: "das",
@@ -949,6 +1092,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "buerste_f",
     lemma: "Bürste",
     pos: "noun",
     article: "die",
@@ -958,6 +1102,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bus_m",
     lemma: "Bus",
     pos: "noun",
     article: "der",
@@ -967,6 +1112,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "bushaltestelle_f",
     lemma: "Bushaltestelle",
     pos: "noun",
     article: "die",
@@ -976,6 +1122,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["stop"])
   }),
   Object.freeze({
+    id: "butter_f",
     lemma: "Butter",
     pos: "noun",
     article: "die",
@@ -985,6 +1132,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "cafe_n",
     lemma: "Café",
     pos: "noun",
     article: "das",
@@ -995,6 +1143,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "check-in-schalter_m",
     lemma: "Check-in-Schalter",
     pos: "noun",
     article: "der",
@@ -1004,6 +1153,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "computer_m",
     lemma: "Computer",
     pos: "noun",
     article: "der",
@@ -1013,6 +1163,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "creme_f",
     lemma: "Creme",
     pos: "noun",
     article: "die",
@@ -1022,6 +1173,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "croissant_n",
     lemma: "Croissant",
     pos: "noun",
     article: "das",
@@ -1031,6 +1183,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dach_n",
     lemma: "Dach",
     pos: "noun",
     article: "das",
@@ -1040,6 +1193,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "danken_x",
     lemma: "danken",
     pos: "verb",
     article: null,
@@ -1050,6 +1204,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "datum_n",
     lemma: "Datum",
     pos: "noun",
     article: "das",
@@ -1060,24 +1215,31 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "decke_f",
     lemma: "Decke",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "blanket / ceiling" }),
+    gloss: Object.freeze({ en: "blanket" }),
     examples: Object.freeze([Object.freeze({ de: "Die Decke ist hier.", en: "The blanket is here." })]),
     plural: Object.freeze({ form: "Decken", stem: "Decke", ending: "n" }),
+    primarySenseId: "bedding",
+    senses: Object.freeze([Object.freeze({ id: "bedding", en: "blanket" }), Object.freeze({ id: "ceiling", en: "ceiling" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "deckel_m",
     lemma: "Deckel",
     pos: "noun",
     article: "der",
-    gloss: Object.freeze({ en: "lid / coaster" }),
+    gloss: Object.freeze({ en: "lid" }),
     examples: Object.freeze([Object.freeze({ de: "Der Deckel ist wichtig.", en: "The lid matters." })]),
     plural: Object.freeze({ form: "Deckel", stem: "Deckel", ending: "—" }),
+    primarySenseId: "lid",
+    senses: Object.freeze([Object.freeze({ id: "lid", en: "lid / cover" }), Object.freeze({ id: "coaster", en: "beer coaster" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "denken-an_x",
     lemma: "denken an",
     pos: "verb+prep",
     article: null,
@@ -1088,6 +1250,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dezember_m",
     lemma: "Dezember",
     pos: "noun",
     article: "der",
@@ -1098,6 +1261,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dienst_m",
     lemma: "Dienst",
     pos: "noun",
     article: "der",
@@ -1107,6 +1271,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dienstag_m",
     lemma: "Dienstag",
     pos: "noun",
     article: "der",
@@ -1117,6 +1282,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "diskussion_f",
     lemma: "Diskussion",
     pos: "noun",
     article: "die",
@@ -1127,6 +1293,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dokument_n",
     lemma: "Dokument",
     pos: "noun",
     article: "das",
@@ -1137,6 +1304,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "donner_m",
     lemma: "Donner",
     pos: "noun",
     article: "der",
@@ -1147,6 +1315,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "donnerstag_m",
     lemma: "Donnerstag",
     pos: "noun",
     article: "der",
@@ -1157,6 +1326,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dorf_n",
     lemma: "Dorf",
     pos: "noun",
     article: "das",
@@ -1166,6 +1336,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dose_f",
     lemma: "Dose",
     pos: "noun",
     article: "die",
@@ -1175,6 +1346,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "durch_x",
     lemma: "durch",
     pos: "prep",
     article: null,
@@ -1185,6 +1357,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "dusche_f",
     lemma: "Dusche",
     pos: "noun",
     article: "die",
@@ -1194,6 +1367,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ehrlichkeit_f",
     lemma: "Ehrlichkeit",
     pos: "noun",
     article: "die",
@@ -1204,6 +1378,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ei_n",
     lemma: "Ei",
     pos: "noun",
     article: "das",
@@ -1213,6 +1388,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "eimer_m",
     lemma: "Eimer",
     pos: "noun",
     article: "der",
@@ -1222,6 +1398,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "eingang_m",
     lemma: "Eingang",
     pos: "noun",
     article: "der",
@@ -1231,6 +1408,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "einheit_f",
     lemma: "Einheit",
     pos: "noun",
     article: "die",
@@ -1241,6 +1419,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "einkaufskorb_m",
     lemma: "Einkaufskorb",
     pos: "noun",
     article: "der",
@@ -1250,6 +1429,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "einkaufstasche_f",
     lemma: "Einkaufstasche",
     pos: "noun",
     article: "die",
@@ -1259,6 +1439,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "einkaufswagen_m",
     lemma: "Einkaufswagen",
     pos: "noun",
     article: "der",
@@ -1268,6 +1449,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["cart"])
   }),
   Object.freeze({
+    id: "einladung_f",
     lemma: "Einladung",
     pos: "noun",
     article: "die",
@@ -1278,6 +1460,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "eintrittskarte_f",
     lemma: "Eintrittskarte",
     pos: "noun",
     article: "die",
@@ -1287,15 +1470,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "eis_n",
     lemma: "Eis",
     pos: "noun",
     article: "das",
-    gloss: Object.freeze({ en: "ice cream / ice" }),
+    gloss: Object.freeze({ en: "ice cream" }),
     examples: Object.freeze([Object.freeze({ de: "Im Sommer esse ich Eis.", en: "In summer I eat ice cream." })]),
     plural: 'skip',
+    primarySenseId: "icecream",
+    senses: Object.freeze([Object.freeze({ id: "icecream", en: "ice cream" }), Object.freeze({ id: "ice", en: "ice" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "element_n",
     lemma: "Element",
     pos: "noun",
     article: "das",
@@ -1306,6 +1493,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ende_n",
     lemma: "Ende",
     pos: "noun",
     article: "das",
@@ -1315,6 +1503,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "entlang_x",
     lemma: "entlang",
     pos: "prep",
     article: null,
@@ -1325,6 +1514,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "erfahrung_f",
     lemma: "Erfahrung",
     pos: "noun",
     article: "die",
@@ -1335,6 +1525,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "erzaehlen_x",
     lemma: "erzählen",
     pos: "verb",
     article: null,
@@ -1345,6 +1536,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "erzaehlung_f",
     lemma: "Erzählung",
     pos: "noun",
     article: "die",
@@ -1355,6 +1547,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "espressomaschine_f",
     lemma: "Espressomaschine",
     pos: "noun",
     article: "die",
@@ -1364,6 +1557,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "essen_x",
     lemma: "essen",
     pos: "verb",
     article: null,
@@ -1374,6 +1568,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "essen_n",
     lemma: "Essen",
     pos: "noun",
     article: "das",
@@ -1383,6 +1578,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "esszimmer_n",
     lemma: "Esszimmer",
     pos: "noun",
     article: "das",
@@ -1392,6 +1588,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "etikett_n",
     lemma: "Etikett",
     pos: "noun",
     article: "das",
@@ -1402,6 +1599,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "experiment_n",
     lemma: "Experiment",
     pos: "noun",
     article: "das",
@@ -1412,15 +1610,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fach_n",
     lemma: "Fach",
     pos: "noun",
     article: "das",
-    gloss: Object.freeze({ en: "compartment / subject" }),
+    gloss: Object.freeze({ en: "compartment" }),
     examples: Object.freeze([]),
     plural: Object.freeze({ form: "Fächer", stem: "Fäch", ending: "er" }),
+    primarySenseId: "compartment",
+    senses: Object.freeze([Object.freeze({ id: "compartment", en: "compartment / cubby" }), Object.freeze({ id: "subject", en: "school subject / field" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "faehigkeit_f",
     lemma: "Fähigkeit",
     pos: "noun",
     article: "die",
@@ -1431,6 +1633,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahren_x",
     lemma: "fahren",
     pos: "verb",
     article: null,
@@ -1440,6 +1643,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrer_person",
     lemma: "Fahrer",
     pos: "noun",
     article: null,
@@ -1464,6 +1668,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrgast_m",
     lemma: "Fahrgast",
     pos: "noun",
     article: "der",
@@ -1473,6 +1678,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrkarte_f",
     lemma: "Fahrkarte",
     pos: "noun",
     article: "die",
@@ -1482,6 +1688,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "fahrkartenautomat_m",
     lemma: "Fahrkartenautomat",
     pos: "noun",
     article: "der",
@@ -1491,6 +1698,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrplan_m",
     lemma: "Fahrplan",
     pos: "noun",
     article: "der",
@@ -1500,6 +1708,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrrad_n",
     lemma: "Fahrrad",
     pos: "noun",
     article: "das",
@@ -1509,6 +1718,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fahrt_f",
     lemma: "Fahrt",
     pos: "noun",
     article: "die",
@@ -1518,6 +1728,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "familie_f",
     lemma: "Familie",
     pos: "noun",
     article: "die",
@@ -1527,6 +1738,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "februar_m",
     lemma: "Februar",
     pos: "noun",
     article: "der",
@@ -1537,6 +1749,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fenster_n",
     lemma: "Fenster",
     pos: "noun",
     article: "das",
@@ -1546,6 +1759,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fern_x",
     lemma: "fern",
     pos: "adj",
     article: null,
@@ -1555,6 +1769,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "finden_x",
     lemma: "finden",
     pos: "verb",
     article: null,
@@ -1565,6 +1780,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fisch_m",
     lemma: "Fisch",
     pos: "noun",
     article: "der",
@@ -1574,6 +1790,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "flasche_f",
     lemma: "Flasche",
     pos: "noun",
     article: "die",
@@ -1583,6 +1800,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fleisch_n",
     lemma: "Fleisch",
     pos: "noun",
     article: "das",
@@ -1592,6 +1810,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fluechtling_m",
     lemma: "Flüchtling",
     pos: "noun",
     article: "der",
@@ -1602,6 +1821,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "flug_m",
     lemma: "Flug",
     pos: "noun",
     article: "der",
@@ -1611,6 +1831,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "flughafen_m",
     lemma: "Flughafen",
     pos: "noun",
     article: "der",
@@ -1620,6 +1841,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "flugzeug_n",
     lemma: "Flugzeug",
     pos: "noun",
     article: "das",
@@ -1629,6 +1851,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "flur_m",
     lemma: "Flur",
     pos: "noun",
     article: "der",
@@ -1638,6 +1861,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["hallway"])
   }),
   Object.freeze({
+    id: "folgen_x",
     lemma: "folgen",
     pos: "verb",
     article: null,
@@ -1648,6 +1872,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "foerderband_n",
     lemma: "Förderband",
     pos: "noun",
     article: "das",
@@ -1657,6 +1882,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["belt"])
   }),
   Object.freeze({
+    id: "fragen_x",
     lemma: "fragen",
     pos: "verb",
     article: null,
@@ -1667,6 +1893,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "frau_f",
     lemma: "Frau",
     pos: "noun",
     article: "die",
@@ -1677,6 +1904,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fraeulein_x",
     lemma: "Fräulein",
     pos: "noun",
     article: null,
@@ -1686,6 +1914,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "frei_x",
     lemma: "frei",
     pos: "adj",
     article: null,
@@ -1695,6 +1924,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "freiheit_f",
     lemma: "Freiheit",
     pos: "noun",
     article: "die",
@@ -1705,6 +1935,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "freitag_m",
     lemma: "Freitag",
     pos: "noun",
     article: "der",
@@ -1715,6 +1946,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fremd_x",
     lemma: "fremd",
     pos: "adj",
     article: null,
@@ -1724,6 +1956,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "freund_person",
     lemma: "Freund",
     pos: "noun",
     article: null,
@@ -1748,6 +1981,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "freundlichkeit_f",
     lemma: "Freundlichkeit",
     pos: "noun",
     article: "die",
@@ -1758,6 +1992,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "freundschaft_f",
     lemma: "Freundschaft",
     pos: "noun",
     article: "die",
@@ -1768,6 +2003,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "frost_m",
     lemma: "Frost",
     pos: "noun",
     article: "der",
@@ -1778,6 +2014,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fruehling_m",
     lemma: "Frühling",
     pos: "noun",
     article: "der",
@@ -1788,6 +2025,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fuehrer_person",
     lemma: "Führer",
     pos: "noun",
     article: null,
@@ -1811,6 +2049,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fuer_x",
     lemma: "für",
     pos: "prep",
     article: null,
@@ -1821,6 +2060,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fuss_m",
     lemma: "Fuß",
     pos: "noun",
     article: "der",
@@ -1830,6 +2070,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fussgaenger_m",
     lemma: "Fußgänger",
     pos: "noun",
     article: "der",
@@ -1839,6 +2080,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fussgaengerzone_f",
     lemma: "Fußgängerzone",
     pos: "noun",
     article: "die",
@@ -1848,6 +2090,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "fussmatte_f",
     lemma: "Fußmatte",
     pos: "noun",
     article: "die",
@@ -1857,6 +2100,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gabel_f",
     lemma: "Gabel",
     pos: "noun",
     article: "die",
@@ -1866,6 +2110,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gang_m",
     lemma: "Gang",
     pos: "noun",
     article: "der",
@@ -1875,6 +2120,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["hallway"])
   }),
   Object.freeze({
+    id: "garage_f",
     lemma: "Garage",
     pos: "noun",
     article: "die",
@@ -1884,6 +2130,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "garderobenhaken_m",
     lemma: "Garderobenhaken",
     pos: "noun",
     article: "der",
@@ -1893,6 +2140,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "garten_m",
     lemma: "Garten",
     pos: "noun",
     article: "der",
@@ -1902,6 +2150,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gaertner_m",
     lemma: "Gärtner",
     pos: "noun",
     article: "der",
@@ -1912,6 +2161,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gast_m",
     lemma: "Gast",
     pos: "noun",
     article: "der",
@@ -1921,6 +2171,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gate_n",
     lemma: "Gate",
     pos: "noun",
     article: "das",
@@ -1930,6 +2181,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gebaeck_n",
     lemma: "Gebäck",
     pos: "noun",
     article: "das",
@@ -1939,6 +2191,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gebaeude_n",
     lemma: "Gebäude",
     pos: "noun",
     article: "das",
@@ -1948,6 +2201,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "geben_x",
     lemma: "geben",
     pos: "verb",
     article: null,
@@ -1958,6 +2212,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "geburt_f",
     lemma: "Geburt",
     pos: "noun",
     article: "die",
@@ -1967,6 +2222,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gefallen_x",
     lemma: "gefallen",
     pos: "verb",
     article: null,
@@ -1977,6 +2233,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gegen_x",
     lemma: "gegen",
     pos: "prep",
     article: null,
@@ -1987,6 +2244,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gehoeren_x",
     lemma: "gehören",
     pos: "verb",
     article: null,
@@ -1997,6 +2255,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "geld_n",
     lemma: "Geld",
     pos: "noun",
     article: "das",
@@ -2006,6 +2265,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gemaelde_n",
     lemma: "Gemälde",
     pos: "noun",
     article: "das",
@@ -2015,6 +2275,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["painting"])
   }),
   Object.freeze({
+    id: "gemuese_n",
     lemma: "Gemüse",
     pos: "noun",
     article: "das",
@@ -2025,6 +2286,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gepaeck_n",
     lemma: "Gepäck",
     pos: "noun",
     article: "das",
@@ -2034,6 +2296,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gepaeckabgabe_f",
     lemma: "Gepäckabgabe",
     pos: "noun",
     article: "die",
@@ -2043,6 +2306,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gepaeckwagen_m",
     lemma: "Gepäckwagen",
     pos: "noun",
     article: "der",
@@ -2052,6 +2316,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["cart"])
   }),
   Object.freeze({
+    id: "geschaeft_n",
     lemma: "Geschäft",
     pos: "noun",
     article: "das",
@@ -2061,6 +2326,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["shop"])
   }),
   Object.freeze({
+    id: "geschirr_n",
     lemma: "Geschirr",
     pos: "noun",
     article: "das",
@@ -2071,6 +2337,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "geschirrtuch_n",
     lemma: "Geschirrtuch",
     pos: "noun",
     article: "das",
@@ -2080,6 +2347,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["towel"])
   }),
   Object.freeze({
+    id: "geschwindigkeit_f",
     lemma: "Geschwindigkeit",
     pos: "noun",
     article: "die",
@@ -2090,16 +2358,20 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gesellschaft_f",
     lemma: "Gesellschaft",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "society / company" }),
+    gloss: Object.freeze({ en: "society" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Gesellschaft?", en: "Where is the society?" })]),
     plural: Object.freeze({ form: "Gesellschaften", stem: "Gesellschaft", ending: "en" }),
+    primarySenseId: "society",
+    senses: Object.freeze([Object.freeze({ id: "society", en: "society" }), Object.freeze({ id: "company", en: "company / companionship" })]),
     note: "-schaft suffix → feminine",
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gesundheit_f",
     lemma: "Gesundheit",
     pos: "noun",
     article: "die",
@@ -2110,6 +2382,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "getraenkekarte_f",
     lemma: "Getränkekarte",
     pos: "noun",
     article: "die",
@@ -2119,6 +2392,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gewuerz_n",
     lemma: "Gewürz",
     pos: "noun",
     article: "das",
@@ -2129,6 +2403,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "glas_n",
     lemma: "Glas",
     pos: "noun",
     article: "das",
@@ -2138,6 +2413,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "glauben_x",
     lemma: "glauben",
     pos: "verb",
     article: null,
@@ -2148,6 +2424,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gleis_n",
     lemma: "Gleis",
     pos: "noun",
     article: "das",
@@ -2157,6 +2434,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gleisschild_n",
     lemma: "Gleisschild",
     pos: "noun",
     article: "das",
@@ -2166,6 +2444,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "gross_x",
     lemma: "groß",
     pos: "adj",
     article: null,
@@ -2175,6 +2454,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haben_x",
     lemma: "haben",
     pos: "verb",
     article: null,
@@ -2185,6 +2465,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hafen_m",
     lemma: "Hafen",
     pos: "noun",
     article: "der",
@@ -2194,6 +2475,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hagel_m",
     lemma: "Hagel",
     pos: "noun",
     article: "der",
@@ -2204,15 +2486,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hahn_m",
     lemma: "Hahn",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "tap / faucet" }),
     examples: Object.freeze([]),
     plural: Object.freeze({ form: "Hähne", stem: "Hähn", ending: "e" }),
+    primarySenseId: "tap",
+    senses: Object.freeze([Object.freeze({ id: "tap", en: "tap / faucet" }), Object.freeze({ id: "rooster", en: "rooster" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haken_m",
     lemma: "Haken",
     pos: "noun",
     article: "der",
@@ -2222,6 +2508,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "halb_x",
     lemma: "halb",
     pos: "adj",
     article: null,
@@ -2231,6 +2518,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "halten_x",
     lemma: "halten",
     pos: "verb",
     article: null,
@@ -2240,6 +2528,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haltestange_f",
     lemma: "Haltestange",
     pos: "noun",
     article: "die",
@@ -2249,6 +2538,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haltestelle_f",
     lemma: "Haltestelle",
     pos: "noun",
     article: "die",
@@ -2258,6 +2548,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["stop"])
   }),
   Object.freeze({
+    id: "hand_f",
     lemma: "Hand",
     pos: "noun",
     article: "die",
@@ -2267,6 +2558,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "handgepaeck_n",
     lemma: "Handgepäck",
     pos: "noun",
     article: "das",
@@ -2276,6 +2568,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "handlung_f",
     lemma: "Handlung",
     pos: "noun",
     article: "die",
@@ -2285,6 +2578,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "handtuch_n",
     lemma: "Handtuch",
     pos: "noun",
     article: "das",
@@ -2294,6 +2588,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["towel"])
   }),
   Object.freeze({
+    id: "handy_n",
     lemma: "Handy",
     pos: "noun",
     article: "das",
@@ -2303,6 +2598,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haupt_x",
     lemma: "haupt",
     pos: "adj",
     article: null,
@@ -2312,6 +2608,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haus_n",
     lemma: "Haus",
     pos: "noun",
     article: "das",
@@ -2321,6 +2618,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haeuschen_n",
     lemma: "Häuschen",
     pos: "noun",
     article: "das",
@@ -2331,6 +2629,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haeuslein_x",
     lemma: "Häuslein",
     pos: "noun",
     article: null,
@@ -2340,6 +2639,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "haustuer_f",
     lemma: "Haustür",
     pos: "noun",
     article: "die",
@@ -2349,6 +2649,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "heft_n",
     lemma: "Heft",
     pos: "noun",
     article: "das",
@@ -2358,6 +2659,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "helfen_x",
     lemma: "helfen",
     pos: "verb",
     article: null,
@@ -2368,6 +2670,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hemd_n",
     lemma: "Hemd",
     pos: "noun",
     article: "das",
@@ -2377,6 +2680,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "herbst_m",
     lemma: "Herbst",
     pos: "noun",
     article: "der",
@@ -2387,6 +2691,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "herd_m",
     lemma: "Herd",
     pos: "noun",
     article: "der",
@@ -2396,6 +2701,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["oven"])
   }),
   Object.freeze({
+    id: "himmel_m",
     lemma: "Himmel",
     pos: "noun",
     article: "der",
@@ -2405,6 +2711,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hoch_x",
     lemma: "hoch",
     pos: "adj",
     article: null,
@@ -2414,6 +2721,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hocker_m",
     lemma: "Hocker",
     pos: "noun",
     article: "der",
@@ -2423,6 +2731,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["stool"])
   }),
   Object.freeze({
+    id: "hof_m",
     lemma: "Hof",
     pos: "noun",
     article: "der",
@@ -2432,6 +2741,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hoffnung_f",
     lemma: "Hoffnung",
     pos: "noun",
     article: "die",
@@ -2442,6 +2752,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hose_f",
     lemma: "Hose",
     pos: "noun",
     article: "die",
@@ -2451,6 +2762,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hotel_n",
     lemma: "Hotel",
     pos: "noun",
     article: "das",
@@ -2461,6 +2773,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hund_m",
     lemma: "Hund",
     pos: "noun",
     article: "der",
@@ -2470,6 +2783,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "huendchen_n",
     lemma: "Hündchen",
     pos: "noun",
     article: "das",
@@ -2480,6 +2794,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "hustensaft_m",
     lemma: "Hustensaft",
     pos: "noun",
     article: "der",
@@ -2489,6 +2804,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "information_f",
     lemma: "Information",
     pos: "noun",
     article: "die",
@@ -2499,6 +2815,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "instrument_n",
     lemma: "Instrument",
     pos: "noun",
     article: "das",
@@ -2509,6 +2826,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "jacke_f",
     lemma: "Jacke",
     pos: "noun",
     article: "die",
@@ -2518,6 +2836,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "jahr_n",
     lemma: "Jahr",
     pos: "noun",
     article: "das",
@@ -2527,6 +2846,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "januar_m",
     lemma: "Januar",
     pos: "noun",
     article: "der",
@@ -2537,6 +2857,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "joghurt_m",
     lemma: "Joghurt",
     pos: "noun",
     article: "der",
@@ -2546,6 +2867,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "journalismus_m",
     lemma: "Journalismus",
     pos: "noun",
     article: "der",
@@ -2556,6 +2878,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "juli_m",
     lemma: "Juli",
     pos: "noun",
     article: "der",
@@ -2566,6 +2889,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "junge_m",
     lemma: "Junge",
     pos: "noun",
     article: "der",
@@ -2576,6 +2900,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "juni_m",
     lemma: "Juni",
     pos: "noun",
     article: "der",
@@ -2586,6 +2911,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kaffee_m",
     lemma: "Kaffee",
     pos: "noun",
     article: "der",
@@ -2595,6 +2921,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kaninchen_n",
     lemma: "Kaninchen",
     pos: "noun",
     article: "das",
@@ -2605,6 +2932,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kapitalismus_m",
     lemma: "Kapitalismus",
     pos: "noun",
     article: "der",
@@ -2615,6 +2943,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "karotte_f",
     lemma: "Karotte",
     pos: "noun",
     article: "die",
@@ -2624,15 +2953,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "karte_f",
     lemma: "Karte",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "card" }),
     examples: Object.freeze([Object.freeze({ de: "Die Karte ist wichtig.", en: "The card matters." })]),
     plural: Object.freeze({ form: "Karten", stem: "Karte", ending: "n" }),
+    primarySenseId: "card",
+    senses: Object.freeze([Object.freeze({ id: "card", en: "card" }), Object.freeze({ id: "map", en: "map" }), Object.freeze({ id: "menu", en: "menu" }), Object.freeze({ id: "ticket", en: "ticket" })]),
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "kartoffel_f",
     lemma: "Kartoffel",
     pos: "noun",
     article: "die",
@@ -2642,6 +2975,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kaese_m",
     lemma: "Käse",
     pos: "noun",
     article: "der",
@@ -2651,6 +2985,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kasse_f",
     lemma: "Kasse",
     pos: "noun",
     article: "die",
@@ -2660,6 +2995,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kassenband_n",
     lemma: "Kassenband",
     pos: "noun",
     article: "das",
@@ -2669,6 +3005,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["belt"])
   }),
   Object.freeze({
+    id: "kassenkraft_f",
     lemma: "Kassenkraft",
     pos: "noun",
     article: "die",
@@ -2678,15 +3015,17 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kasten_m",
     lemma: "Kasten",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "rigid box" }),
     examples: Object.freeze([Object.freeze({ de: "Der Kasten ist wichtig.", en: "The box matters." })]),
     plural: Object.freeze({ form: "Kästen", stem: "Kästen", ending: "—" }),
-    sisterClusterIds: Object.freeze([])
+    sisterClusterIds: Object.freeze(["box"])
   }),
   Object.freeze({
+    id: "kaetzchen_n",
     lemma: "Kätzchen",
     pos: "noun",
     article: "das",
@@ -2697,6 +3036,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "katze_f",
     lemma: "Katze",
     pos: "noun",
     article: "die",
@@ -2706,6 +3046,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kaufen_x",
     lemma: "kaufen",
     pos: "verb",
     article: null,
@@ -2716,6 +3057,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "keller_m",
     lemma: "Keller",
     pos: "noun",
     article: "der",
@@ -2725,6 +3067,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kellner_person",
     lemma: "Kellner",
     pos: "noun",
     article: null,
@@ -2749,6 +3092,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kind_n",
     lemma: "Kind",
     pos: "noun",
     article: "das",
@@ -2759,6 +3103,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kinderwagen_m",
     lemma: "Kinderwagen",
     pos: "noun",
     article: "der",
@@ -2768,6 +3113,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["cart"])
   }),
   Object.freeze({
+    id: "kindlein_x",
     lemma: "Kindlein",
     pos: "noun",
     article: null,
@@ -2777,6 +3123,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kino_n",
     lemma: "Kino",
     pos: "noun",
     article: "das",
@@ -2787,6 +3134,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kiosk_m",
     lemma: "Kiosk",
     pos: "noun",
     article: "der",
@@ -2796,15 +3144,17 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kiste_f",
     lemma: "Kiste",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "crate" }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Kiste.", en: "I see the crate." })]),
     plural: Object.freeze({ form: "Kisten", stem: "Kiste", ending: "n" }),
-    sisterClusterIds: Object.freeze([])
+    sisterClusterIds: Object.freeze(["box"])
   }),
   Object.freeze({
+    id: "klarheit_f",
     lemma: "Klarheit",
     pos: "noun",
     article: "die",
@@ -2815,6 +3165,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kleidung_f",
     lemma: "Kleidung",
     pos: "noun",
     article: "die",
@@ -2824,6 +3175,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "klein_x",
     lemma: "klein",
     pos: "adj",
     article: null,
@@ -2833,6 +3185,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kleingeld_n",
     lemma: "Kleingeld",
     pos: "noun",
     article: "das",
@@ -2842,6 +3195,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "klingel_f",
     lemma: "Klingel",
     pos: "noun",
     article: "die",
@@ -2851,6 +3205,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kneipe_f",
     lemma: "Kneipe",
     pos: "noun",
     article: "die",
@@ -2860,6 +3215,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "knopf_m",
     lemma: "Knopf",
     pos: "noun",
     article: "der",
@@ -2869,6 +3225,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "koch_person",
     lemma: "Koch",
     pos: "noun",
     article: null,
@@ -2893,6 +3250,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kochen_x",
     lemma: "kochen",
     pos: "verb",
     article: null,
@@ -2902,6 +3260,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kocher_m",
     lemma: "Kocher",
     pos: "noun",
     article: "der",
@@ -2911,6 +3270,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "koffer_m",
     lemma: "Koffer",
     pos: "noun",
     article: "der",
@@ -2920,6 +3280,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kofferwagen_m",
     lemma: "Kofferwagen",
     pos: "noun",
     article: "der",
@@ -2929,6 +3290,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["cart"])
   }),
   Object.freeze({
+    id: "kontrolle_f",
     lemma: "Kontrolle",
     pos: "noun",
     article: "die",
@@ -2938,6 +3300,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kopf_m",
     lemma: "Kopf",
     pos: "noun",
     article: "der",
@@ -2947,6 +3310,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "korb_m",
     lemma: "Korb",
     pos: "noun",
     article: "der",
@@ -2956,6 +3320,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "koerbchen_n",
     lemma: "Körbchen",
     pos: "noun",
     article: "das",
@@ -2966,6 +3331,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kraft_f",
     lemma: "Kraft",
     pos: "noun",
     article: "die",
@@ -2975,6 +3341,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "krank_x",
     lemma: "krank",
     pos: "adj",
     article: null,
@@ -2984,6 +3351,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "krankenhaus_n",
     lemma: "Krankenhaus",
     pos: "noun",
     article: "das",
@@ -2994,6 +3362,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "krankheit_f",
     lemma: "Krankheit",
     pos: "noun",
     article: "die",
@@ -3004,6 +3373,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kreditkarte_f",
     lemma: "Kreditkarte",
     pos: "noun",
     article: "die",
@@ -3013,6 +3383,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "kreidetafel_f",
     lemma: "Kreidetafel",
     pos: "noun",
     article: "die",
@@ -3022,6 +3393,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["chalkboard"])
   }),
   Object.freeze({
+    id: "kreuzung_f",
     lemma: "Kreuzung",
     pos: "noun",
     article: "die",
@@ -3031,6 +3403,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "krug_m",
     lemma: "Krug",
     pos: "noun",
     article: "der",
@@ -3040,6 +3413,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kueche_f",
     lemma: "Küche",
     pos: "noun",
     article: "die",
@@ -3049,6 +3423,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kuchen_m",
     lemma: "Kuchen",
     pos: "noun",
     article: "der",
@@ -3058,6 +3433,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kuehl_x",
     lemma: "kühl",
     pos: "adj",
     article: null,
@@ -3067,6 +3443,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kuehlschrank_m",
     lemma: "Kühlschrank",
     pos: "noun",
     article: "der",
@@ -3076,6 +3453,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kunde_person",
     lemma: "Kunde",
     pos: "noun",
     article: null,
@@ -3099,6 +3477,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kuerbis_m",
     lemma: "Kürbis",
     pos: "noun",
     article: "der",
@@ -3108,6 +3487,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "kurs_m",
     lemma: "Kurs",
     pos: "noun",
     article: "der",
@@ -3117,6 +3497,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "laden_m",
     lemma: "Laden",
     pos: "noun",
     article: "der",
@@ -3126,6 +3507,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["shop"])
   }),
   Object.freeze({
+    id: "laib_m",
     lemma: "Laib",
     pos: "noun",
     article: "der",
@@ -3135,6 +3517,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "lampe_f",
     lemma: "Lampe",
     pos: "noun",
     article: "die",
@@ -3144,6 +3527,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "land_n",
     lemma: "Land",
     pos: "noun",
     article: "das",
@@ -3153,6 +3537,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "landschaft_f",
     lemma: "Landschaft",
     pos: "noun",
     article: "die",
@@ -3163,6 +3548,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "laterne_f",
     lemma: "Laterne",
     pos: "noun",
     article: "die",
@@ -3172,6 +3558,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "leben_n",
     lemma: "Leben",
     pos: "noun",
     article: "das",
@@ -3181,6 +3568,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "lehrer_person",
     lemma: "Lehrer",
     pos: "noun",
     article: null,
@@ -3205,6 +3593,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "lehrling_m",
     lemma: "Lehrling",
     pos: "noun",
     article: "der",
@@ -3215,6 +3604,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "lesen_x",
     lemma: "lesen",
     pos: "verb",
     article: null,
@@ -3225,6 +3615,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "licht_n",
     lemma: "Licht",
     pos: "noun",
     article: "das",
@@ -3234,6 +3625,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "liebling_m",
     lemma: "Liebling",
     pos: "noun",
     article: "der",
@@ -3244,6 +3636,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "lilie_f",
     lemma: "Lilie",
     pos: "noun",
     article: "die",
@@ -3254,6 +3647,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "linie_f",
     lemma: "Linie",
     pos: "noun",
     article: "die",
@@ -3263,6 +3657,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "loeffel_m",
     lemma: "Löffel",
     pos: "noun",
     article: "der",
@@ -3272,6 +3667,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "loesung_f",
     lemma: "Lösung",
     pos: "noun",
     article: "die",
@@ -3282,6 +3678,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "machen_x",
     lemma: "machen",
     pos: "verb",
     article: null,
@@ -3292,6 +3689,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "maedchen_n",
     lemma: "Mädchen",
     pos: "noun",
     article: "das",
@@ -3302,6 +3700,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mai_m",
     lemma: "Mai",
     pos: "noun",
     article: "der",
@@ -3312,6 +3711,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mann_m",
     lemma: "Mann",
     pos: "noun",
     article: "der",
@@ -3322,6 +3722,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mannschaft_f",
     lemma: "Mannschaft",
     pos: "noun",
     article: "die",
@@ -3332,6 +3733,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mantel_m",
     lemma: "Mantel",
     pos: "noun",
     article: "der",
@@ -3341,6 +3743,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "maerchen_n",
     lemma: "Märchen",
     pos: "noun",
     article: "das",
@@ -3351,15 +3754,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "marke_f",
     lemma: "Marke",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "brand / stamp" }),
+    gloss: Object.freeze({ en: "brand" }),
     examples: Object.freeze([Object.freeze({ de: "Die Marke ist bekannt.", en: "The brand is well known." })]),
     plural: Object.freeze({ form: "Marken", stem: "Marke", ending: "n" }),
+    primarySenseId: "brand",
+    senses: Object.freeze([Object.freeze({ id: "brand", en: "brand / make" }), Object.freeze({ id: "stamp", en: "postage stamp" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "markt_m",
     lemma: "Markt",
     pos: "noun",
     article: "der",
@@ -3369,6 +3776,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "marktstand_m",
     lemma: "Marktstand",
     pos: "noun",
     article: "der",
@@ -3378,6 +3786,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "maerz_m",
     lemma: "März",
     pos: "noun",
     article: "der",
@@ -3388,6 +3797,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "maschine_f",
     lemma: "Maschine",
     pos: "noun",
     article: "die",
@@ -3397,6 +3807,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "matte_f",
     lemma: "Matte",
     pos: "noun",
     article: "die",
@@ -3406,6 +3817,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "medikament_n",
     lemma: "Medikament",
     pos: "noun",
     article: "das",
@@ -3416,6 +3828,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "meer_n",
     lemma: "Meer",
     pos: "noun",
     article: "das",
@@ -3425,6 +3838,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mehl_n",
     lemma: "Mehl",
     pos: "noun",
     article: "das",
@@ -3434,6 +3848,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "meinung_f",
     lemma: "Meinung",
     pos: "noun",
     article: "die",
@@ -3444,6 +3859,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "messer_n",
     lemma: "Messer",
     pos: "noun",
     article: "das",
@@ -3453,6 +3869,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mieten_x",
     lemma: "mieten",
     pos: "verb",
     article: null,
@@ -3462,6 +3879,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "milch_f",
     lemma: "Milch",
     pos: "noun",
     article: "die",
@@ -3471,6 +3889,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "million_f",
     lemma: "Million",
     pos: "noun",
     article: "die",
@@ -3481,6 +3900,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "minibar_f",
     lemma: "Minibar",
     pos: "noun",
     article: "die",
@@ -3490,6 +3910,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "minute_f",
     lemma: "Minute",
     pos: "noun",
     article: "die",
@@ -3499,6 +3920,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mit_x",
     lemma: "mit",
     pos: "prep",
     article: null,
@@ -3509,6 +3931,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mittag_m",
     lemma: "Mittag",
     pos: "noun",
     article: "der",
@@ -3518,6 +3941,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mittel_n",
     lemma: "Mittel",
     pos: "noun",
     article: "das",
@@ -3527,6 +3951,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mittwoch_m",
     lemma: "Mittwoch",
     pos: "noun",
     article: "der",
@@ -3537,6 +3962,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "moeglichkeit_f",
     lemma: "Möglichkeit",
     pos: "noun",
     article: "die",
@@ -3547,6 +3973,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "monat_m",
     lemma: "Monat",
     pos: "noun",
     article: "der",
@@ -3556,6 +3983,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "montag_m",
     lemma: "Montag",
     pos: "noun",
     article: "der",
@@ -3566,6 +3994,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "monument_n",
     lemma: "Monument",
     pos: "noun",
     article: "das",
@@ -3576,6 +4005,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "muell_m",
     lemma: "Müll",
     pos: "noun",
     article: "der",
@@ -3585,6 +4015,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "muelleimer_m",
     lemma: "Mülleimer",
     pos: "noun",
     article: "der",
@@ -3594,6 +4025,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["trash"])
   }),
   Object.freeze({
+    id: "muelltonne_f",
     lemma: "Mülltonne",
     pos: "noun",
     article: "die",
@@ -3603,6 +4035,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["trash"])
   }),
   Object.freeze({
+    id: "mund_m",
     lemma: "Mund",
     pos: "noun",
     article: "der",
@@ -3612,6 +4045,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "muenze_f",
     lemma: "Münze",
     pos: "noun",
     article: "die",
@@ -3621,6 +4055,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "museum_n",
     lemma: "Museum",
     pos: "noun",
     article: "das",
@@ -3631,6 +4066,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "mutter_f",
     lemma: "Mutter",
     pos: "noun",
     article: "die",
@@ -3640,6 +4076,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nach_x",
     lemma: "nach",
     pos: "prep",
     article: null,
@@ -3650,6 +4087,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nacht_f",
     lemma: "Nacht",
     pos: "noun",
     article: "die",
@@ -3659,6 +4097,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nachttisch_m",
     lemma: "Nachttisch",
     pos: "noun",
     article: "der",
@@ -3668,6 +4107,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "narzisse_f",
     lemma: "Narzisse",
     pos: "noun",
     article: "die",
@@ -3678,6 +4118,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nation_f",
     lemma: "Nation",
     pos: "noun",
     article: "die",
@@ -3688,6 +4129,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nebel_m",
     lemma: "Nebel",
     pos: "noun",
     article: "der",
@@ -3698,6 +4140,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nehmen_x",
     lemma: "nehmen",
     pos: "verb",
     article: null,
@@ -3708,6 +4151,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nelke_f",
     lemma: "Nelke",
     pos: "noun",
     article: "die",
@@ -3718,6 +4162,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "norden_m",
     lemma: "Norden",
     pos: "noun",
     article: "der",
@@ -3728,6 +4173,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "november_m",
     lemma: "November",
     pos: "noun",
     article: "der",
@@ -3738,6 +4184,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "nummer_f",
     lemma: "Nummer",
     pos: "noun",
     article: "die",
@@ -3747,6 +4194,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "obst_n",
     lemma: "Obst",
     pos: "noun",
     article: "das",
@@ -3757,6 +4205,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ofen_m",
     lemma: "Ofen",
     pos: "noun",
     article: "der",
@@ -3766,6 +4215,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["oven"])
   }),
   Object.freeze({
+    id: "ohne_x",
     lemma: "ohne",
     pos: "prep",
     article: null,
@@ -3776,6 +4226,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ohr_n",
     lemma: "Ohr",
     pos: "noun",
     article: "das",
@@ -3785,6 +4236,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "oktober_m",
     lemma: "Oktober",
     pos: "noun",
     article: "der",
@@ -3795,6 +4247,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "oel_n",
     lemma: "Öl",
     pos: "noun",
     article: "das",
@@ -3805,6 +4258,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "optimismus_m",
     lemma: "Optimismus",
     pos: "noun",
     article: "der",
@@ -3815,6 +4269,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "orchidee_f",
     lemma: "Orchidee",
     pos: "noun",
     article: "die",
@@ -3825,6 +4280,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ort_m",
     lemma: "Ort",
     pos: "noun",
     article: "der",
@@ -3834,6 +4290,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["seat_place"])
   }),
   Object.freeze({
+    id: "osten_m",
     lemma: "Osten",
     pos: "noun",
     article: "der",
@@ -3844,6 +4301,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "paeckchen_n",
     lemma: "Päckchen",
     pos: "noun",
     article: "das",
@@ -3854,6 +4312,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["pack"])
   }),
   Object.freeze({
+    id: "packung_f",
     lemma: "Packung",
     pos: "noun",
     article: "die",
@@ -3863,6 +4322,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["pack"])
   }),
   Object.freeze({
+    id: "paket_n",
     lemma: "Paket",
     pos: "noun",
     article: "das",
@@ -3872,6 +4332,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "papier_n",
     lemma: "Papier",
     pos: "noun",
     article: "das",
@@ -3881,6 +4342,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "papiertuete_f",
     lemma: "Papiertüte",
     pos: "noun",
     article: "die",
@@ -3890,6 +4352,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "park_m",
     lemma: "Park",
     pos: "noun",
     article: "der",
@@ -3899,6 +4362,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "parkbank_f",
     lemma: "Parkbank",
     pos: "noun",
     article: "die",
@@ -3908,6 +4372,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bench"])
   }),
   Object.freeze({
+    id: "parkplan_m",
     lemma: "Parkplan",
     pos: "noun",
     article: "der",
@@ -3917,6 +4382,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "parkweg_m",
     lemma: "Parkweg",
     pos: "noun",
     article: "der",
@@ -3926,6 +4392,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "partner_m",
     lemma: "Partner",
     pos: "noun",
     article: "der",
@@ -3936,6 +4403,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "partnerschaft_f",
     lemma: "Partnerschaft",
     pos: "noun",
     article: "die",
@@ -3946,6 +4414,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pass_m",
     lemma: "Pass",
     pos: "noun",
     article: "der",
@@ -3955,6 +4424,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["passport"])
   }),
   Object.freeze({
+    id: "passen_x",
     lemma: "passen",
     pos: "verb",
     article: null,
@@ -3965,6 +4435,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "passen-zu_x",
     lemma: "passen zu",
     pos: "verb+prep",
     article: null,
@@ -3975,6 +4446,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "passkontrolle_f",
     lemma: "Passkontrolle",
     pos: "noun",
     article: "die",
@@ -3984,6 +4456,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["passport"])
   }),
   Object.freeze({
+    id: "pause_f",
     lemma: "Pause",
     pos: "noun",
     article: "die",
@@ -3993,6 +4466,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pfanne_f",
     lemma: "Pfanne",
     pos: "noun",
     article: "die",
@@ -4002,6 +4476,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pflanze_f",
     lemma: "Pflanze",
     pos: "noun",
     article: "die",
@@ -4011,6 +4486,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pflaster_n",
     lemma: "Pflaster",
     pos: "noun",
     article: "das",
@@ -4020,6 +4496,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pizza_f",
     lemma: "Pizza",
     pos: "noun",
     article: "die",
@@ -4029,6 +4506,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "plan_m",
     lemma: "Plan",
     pos: "noun",
     article: "der",
@@ -4038,6 +4516,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "platte_f",
     lemma: "Platte",
     pos: "noun",
     article: "die",
@@ -4047,15 +4526,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "platz_m",
     lemma: "Platz",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "place / square / seat" }),
     examples: Object.freeze([Object.freeze({ de: "Der Platz ist wichtig.", en: "The place matters." })]),
     plural: Object.freeze({ form: "Plätze", stem: "Plätz", ending: "e" }),
+    primarySenseId: "place",
+    senses: Object.freeze([Object.freeze({ id: "place", en: "place / square / seat" }), Object.freeze({ id: "square", en: "town square" }), Object.freeze({ id: "seat", en: "seat / spot" })]),
     sisterClusterIds: Object.freeze(["seat_place"])
   }),
   Object.freeze({
+    id: "polizist_person",
     lemma: "Polizist",
     pos: "noun",
     article: null,
@@ -4080,24 +4563,31 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "post_f",
     lemma: "Post",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "mail / post office" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Post?", en: "Where is the post office?" })]),
     plural: 'skip',
+    primarySenseId: "mail",
+    senses: Object.freeze([Object.freeze({ id: "mail", en: "mail / post" }), Object.freeze({ id: "office", en: "post office" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "preis_m",
     lemma: "Preis",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "price" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist der Preis?", en: "Where is the price?" })]),
     plural: Object.freeze({ form: "Preise", stem: "Preis", ending: "e" }),
+    primarySenseId: "price",
+    senses: Object.freeze([Object.freeze({ id: "price", en: "price" }), Object.freeze({ id: "prize", en: "prize / award" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "pruefung_f",
     lemma: "Prüfung",
     pos: "noun",
     article: "die",
@@ -4108,6 +4598,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "publikum_n",
     lemma: "Publikum",
     pos: "noun",
     article: "das",
@@ -4118,6 +4609,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "quittung_f",
     lemma: "Quittung",
     pos: "noun",
     article: "die",
@@ -4127,6 +4619,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rad_n",
     lemma: "Rad",
     pos: "noun",
     article: "das",
@@ -4136,6 +4629,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rahmen_m",
     lemma: "Rahmen",
     pos: "noun",
     article: "der",
@@ -4145,6 +4639,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "raum_m",
     lemma: "Raum",
     pos: "noun",
     article: "der",
@@ -4154,6 +4649,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["room"])
   }),
   Object.freeze({
+    id: "rechnung_f",
     lemma: "Rechnung",
     pos: "noun",
     article: "die",
@@ -4164,6 +4660,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "recht_n",
     lemma: "Recht",
     pos: "noun",
     article: "das",
@@ -4173,6 +4670,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "regal_n",
     lemma: "Regal",
     pos: "noun",
     article: "das",
@@ -4182,6 +4680,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "regen_m",
     lemma: "Regen",
     pos: "noun",
     article: "der",
@@ -4192,6 +4691,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "regenschirm_m",
     lemma: "Regenschirm",
     pos: "noun",
     article: "der",
@@ -4201,6 +4701,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["umbrella"])
   }),
   Object.freeze({
+    id: "region_f",
     lemma: "Region",
     pos: "noun",
     article: "die",
@@ -4211,6 +4712,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "reise_f",
     lemma: "Reise",
     pos: "noun",
     article: "die",
@@ -4220,6 +4722,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "reisepass_m",
     lemma: "Reisepass",
     pos: "noun",
     article: "der",
@@ -4229,6 +4732,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["passport"])
   }),
   Object.freeze({
+    id: "rentner_m",
     lemma: "Rentner",
     pos: "noun",
     article: "der",
@@ -4239,6 +4743,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "restaurant_n",
     lemma: "Restaurant",
     pos: "noun",
     article: "das",
@@ -4249,15 +4754,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rezept_n",
     lemma: "Rezept",
     pos: "noun",
     article: "das",
     gloss: Object.freeze({ en: "prescription" }),
     examples: Object.freeze([Object.freeze({ de: "Das Rezept ist hier.", en: "The prescription is here." })]),
     plural: Object.freeze({ form: "Rezepte", stem: "Rezept", ending: "e" }),
+    primarySenseId: "prescription",
+    senses: Object.freeze([Object.freeze({ id: "prescription", en: "prescription" }), Object.freeze({ id: "recipe", en: "recipe" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rezeption_f",
     lemma: "Rezeption",
     pos: "noun",
     article: "die",
@@ -4267,6 +4776,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rezeptionist_person",
     lemma: "Rezeptionist",
     pos: "noun",
     article: null,
@@ -4291,6 +4801,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "richtung_f",
     lemma: "Richtung",
     pos: "noun",
     article: "die",
@@ -4301,6 +4812,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rose_f",
     lemma: "Rose",
     pos: "noun",
     article: "die",
@@ -4311,6 +4823,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rucksack_m",
     lemma: "Rucksack",
     pos: "noun",
     article: "der",
@@ -4320,6 +4833,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "rutsche_f",
     lemma: "Rutsche",
     pos: "noun",
     article: "die",
@@ -4329,6 +4843,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "s-bahn_f",
     lemma: "S-Bahn",
     pos: "noun",
     article: "die",
@@ -4338,6 +4853,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["train"])
   }),
   Object.freeze({
+    id: "saal_m",
     lemma: "Saal",
     pos: "noun",
     article: "der",
@@ -4347,6 +4863,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "saft_m",
     lemma: "Saft",
     pos: "noun",
     article: "der",
@@ -4356,6 +4873,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "salat_m",
     lemma: "Salat",
     pos: "noun",
     article: "der",
@@ -4365,6 +4883,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "salbe_f",
     lemma: "Salbe",
     pos: "noun",
     article: "die",
@@ -4374,6 +4893,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "salz_n",
     lemma: "Salz",
     pos: "noun",
     article: "das",
@@ -4384,6 +4904,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "samstag_m",
     lemma: "Samstag",
     pos: "noun",
     article: "der",
@@ -4394,15 +4915,17 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schachtel_f",
     lemma: "Schachtel",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "cardboard box" }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Schachtel.", en: "I see the cardboard box." })]),
     plural: Object.freeze({ form: "Schachteln", stem: "Schachtel", ending: "n" }),
-    sisterClusterIds: Object.freeze([])
+    sisterClusterIds: Object.freeze(["box"])
   }),
   Object.freeze({
+    id: "schaffner_m",
     lemma: "Schaffner",
     pos: "noun",
     article: "der",
@@ -4412,6 +4935,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schaelchen_n",
     lemma: "Schälchen",
     pos: "noun",
     article: "das",
@@ -4422,15 +4946,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schalter_m",
     lemma: "Schalter",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "service counter" }),
     examples: Object.freeze([Object.freeze({ de: "Der Schalter ist wichtig.", en: "The service counter matters." })]),
     plural: Object.freeze({ form: "Schalter", stem: "Schalter", ending: "—" }),
+    primarySenseId: "counter",
+    senses: Object.freeze([Object.freeze({ id: "counter", en: "service counter" }), Object.freeze({ id: "switch", en: "light switch" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schaufenster_n",
     lemma: "Schaufenster",
     pos: "noun",
     article: "das",
@@ -4440,6 +4968,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schaukel_f",
     lemma: "Schaukel",
     pos: "noun",
     article: "die",
@@ -4449,33 +4978,58 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schein_m",
     lemma: "Schein",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "banknote" }),
     examples: Object.freeze([Object.freeze({ de: "Haben Sie einen Schein?", en: "Do you have a banknote?" })]),
     plural: Object.freeze({ form: "Scheine", stem: "Schein", ending: "e" }),
+    primarySenseId: "banknote",
+    senses: Object.freeze([Object.freeze({ id: "banknote", en: "banknote" }), Object.freeze({ id: "permit", en: "permit / license" }), Object.freeze({ id: "glow", en: "shine / glow" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schild_m",
     lemma: "Schild",
     pos: "noun",
-    article: "das",
-    gloss: Object.freeze({ en: "sign / shield" }),
-    examples: Object.freeze([Object.freeze({ de: "Das Schild ist hier.", en: "The sign is here." })]),
-    plural: Object.freeze({ form: "Schilder", stem: "Schild", ending: "er" }),
+    homographGroupId: "schild",
+    browseOnly: true,
+    article: "der",
+    gloss: Object.freeze({ en: "shield" }),
+    examples: Object.freeze([Object.freeze({ de: "Der Schild hängt an der Wand.", en: "The shield hangs on the wall." })]),
+    plural: Object.freeze({ form: "Schilde", stem: "Schild", ending: "e" }),
+    primarySenseId: "shield",
+    senses: Object.freeze([Object.freeze({ id: "shield", en: "shield" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schild_n",
+    lemma: "Schild",
+    pos: "noun",
+    homographGroupId: "schild",
+    article: "das",
+    gloss: Object.freeze({ en: "sign" }),
+    examples: Object.freeze([Object.freeze({ de: "Das Schild ist hier.", en: "The sign is here." })]),
+    plural: Object.freeze({ form: "Schilder", stem: "Schild", ending: "er" }),
+    primarySenseId: "sign",
+    senses: Object.freeze([Object.freeze({ id: "sign", en: "sign" })]),
+    sisterClusterIds: Object.freeze([])
+  }),
+  Object.freeze({
+    id: "schirm_m",
     lemma: "Schirm",
     pos: "noun",
     article: "der",
-    gloss: Object.freeze({ en: "screen / umbrella" }),
+    gloss: Object.freeze({ en: "umbrella" }),
     examples: Object.freeze([Object.freeze({ de: "Der Schirm ist wichtig.", en: "The umbrella matters." })]),
     plural: Object.freeze({ form: "Schirme", stem: "Schirm", ending: "e" }),
+    primarySenseId: "umbrella",
+    senses: Object.freeze([Object.freeze({ id: "umbrella", en: "umbrella" }), Object.freeze({ id: "screen", en: "screen / shade" })]),
     sisterClusterIds: Object.freeze(["umbrella"])
   }),
   Object.freeze({
+    id: "schlafen_x",
     lemma: "schlafen",
     pos: "verb",
     article: null,
@@ -4485,6 +5039,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schlafzimmer_n",
     lemma: "Schlafzimmer",
     pos: "noun",
     article: "das",
@@ -4494,15 +5049,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schlange_f",
     lemma: "Schlange",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "queue / line" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Schlange?", en: "Where is the queue?" })]),
     plural: Object.freeze({ form: "Schlangen", stem: "Schlange", ending: "n" }),
+    primarySenseId: "queue",
+    senses: Object.freeze([Object.freeze({ id: "queue", en: "queue / line" }), Object.freeze({ id: "snake", en: "snake" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schliessfach_n",
     lemma: "Schließfach",
     pos: "noun",
     article: "das",
@@ -4513,6 +5072,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schluessel_m",
     lemma: "Schlüssel",
     pos: "noun",
     article: "der",
@@ -4522,6 +5082,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schluesselkarte_f",
     lemma: "Schlüsselkarte",
     pos: "noun",
     article: "die",
@@ -4531,6 +5092,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "schmerz_m",
     lemma: "Schmerz",
     pos: "noun",
     article: "der",
@@ -4540,6 +5102,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schmetterling_m",
     lemma: "Schmetterling",
     pos: "noun",
     article: "der",
@@ -4550,6 +5113,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schnee_m",
     lemma: "Schnee",
     pos: "noun",
     article: "der",
@@ -4560,6 +5124,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schneidebrett_n",
     lemma: "Schneidebrett",
     pos: "noun",
     article: "das",
@@ -4569,6 +5134,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schnell_x",
     lemma: "schnell",
     pos: "adj",
     article: null,
@@ -4578,6 +5144,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schokolade_f",
     lemma: "Schokolade",
     pos: "noun",
     article: "die",
@@ -4587,6 +5154,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schoenheit_f",
     lemma: "Schönheit",
     pos: "noun",
     article: "die",
@@ -4597,6 +5165,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schrank_m",
     lemma: "Schrank",
     pos: "noun",
     article: "der",
@@ -4606,6 +5175,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schreiben_x",
     lemma: "schreiben",
     pos: "verb",
     article: null,
@@ -4615,6 +5185,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schublade_f",
     lemma: "Schublade",
     pos: "noun",
     article: "die",
@@ -4624,6 +5195,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schuh_m",
     lemma: "Schuh",
     pos: "noun",
     article: "der",
@@ -4633,6 +5205,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schule_f",
     lemma: "Schule",
     pos: "noun",
     article: "die",
@@ -4642,6 +5215,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schueler_person",
     lemma: "Schüler",
     pos: "noun",
     article: null,
@@ -4666,6 +5240,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schuessel_f",
     lemma: "Schüssel",
     pos: "noun",
     article: "die",
@@ -4675,6 +5250,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schutz_m",
     lemma: "Schutz",
     pos: "noun",
     article: "der",
@@ -4684,6 +5260,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schwester_f",
     lemma: "Schwester",
     pos: "noun",
     article: "die",
@@ -4693,6 +5270,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "schwierigkeit_f",
     lemma: "Schwierigkeit",
     pos: "noun",
     article: "die",
@@ -4703,15 +5281,34 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "see_f",
     lemma: "See",
     pos: "noun",
+    homographGroupId: "see",
+    browseOnly: true,
+    article: "die",
+    gloss: Object.freeze({ en: "sea / ocean" }),
+    examples: Object.freeze([Object.freeze({ de: "Die See ist rau.", en: "The sea is rough." })]),
+    plural: Object.freeze({ form: "Seen", stem: "See", ending: "n" }),
+    primarySenseId: "sea",
+    senses: Object.freeze([Object.freeze({ id: "sea", en: "sea / ocean" })]),
+    sisterClusterIds: Object.freeze([])
+  }),
+  Object.freeze({
+    id: "see_m",
+    lemma: "See",
+    pos: "noun",
+    homographGroupId: "see",
     article: "der",
     gloss: Object.freeze({ en: "lake" }),
     examples: Object.freeze([Object.freeze({ de: "Der See ist kalt.", en: "The lake is cold." })]),
     plural: Object.freeze({ form: "Seen", stem: "See", ending: "n" }),
+    primarySenseId: "lake",
+    senses: Object.freeze([Object.freeze({ id: "lake", en: "lake" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sehen_x",
     lemma: "sehen",
     pos: "verb",
     article: null,
@@ -4722,6 +5319,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "seit_x",
     lemma: "seit",
     pos: "prep",
     article: null,
@@ -4732,6 +5330,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "september_m",
     lemma: "September",
     pos: "noun",
     article: "der",
@@ -4742,6 +5341,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "serviette_f",
     lemma: "Serviette",
     pos: "noun",
     article: "die",
@@ -4751,6 +5351,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sessel_m",
     lemma: "Sessel",
     pos: "noun",
     article: "der",
@@ -4760,6 +5361,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sicherheit_f",
     lemma: "Sicherheit",
     pos: "noun",
     article: "die",
@@ -4770,6 +5372,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sicherheitskontrolle_f",
     lemma: "Sicherheitskontrolle",
     pos: "noun",
     article: "die",
@@ -4779,6 +5382,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "situation_f",
     lemma: "Situation",
     pos: "noun",
     article: "die",
@@ -4789,6 +5393,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sitzbank_f",
     lemma: "Sitzbank",
     pos: "noun",
     article: "die",
@@ -4798,6 +5403,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bench"])
   }),
   Object.freeze({
+    id: "sitzplatz_m",
     lemma: "Sitzplatz",
     pos: "noun",
     article: "der",
@@ -4807,6 +5413,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["seat_place"])
   }),
   Object.freeze({
+    id: "skulptur_f",
     lemma: "Skulptur",
     pos: "noun",
     article: "die",
@@ -4816,6 +5423,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "smartphone_n",
     lemma: "Smartphone",
     pos: "noun",
     article: "das",
@@ -4825,6 +5433,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sockel_m",
     lemma: "Sockel",
     pos: "noun",
     article: "der",
@@ -4834,6 +5443,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sofa_n",
     lemma: "Sofa",
     pos: "noun",
     article: "das",
@@ -4843,6 +5453,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sommer_m",
     lemma: "Sommer",
     pos: "noun",
     article: "der",
@@ -4853,6 +5464,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sonne_f",
     lemma: "Sonne",
     pos: "noun",
     article: "die",
@@ -4862,6 +5474,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sonnenblume_f",
     lemma: "Sonnenblume",
     pos: "noun",
     article: "die",
@@ -4872,6 +5485,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sonnenschirm_m",
     lemma: "Sonnenschirm",
     pos: "noun",
     article: "der",
@@ -4881,6 +5495,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["umbrella"])
   }),
   Object.freeze({
+    id: "sonntag_m",
     lemma: "Sonntag",
     pos: "noun",
     article: "der",
@@ -4891,6 +5506,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "speisekarte_f",
     lemma: "Speisekarte",
     pos: "noun",
     article: "die",
@@ -4900,6 +5516,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spiegel_m",
     lemma: "Spiegel",
     pos: "noun",
     article: "der",
@@ -4909,6 +5526,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spielen_x",
     lemma: "spielen",
     pos: "verb",
     article: null,
@@ -4918,6 +5536,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spielplatz_m",
     lemma: "Spielplatz",
     pos: "noun",
     article: "der",
@@ -4927,6 +5546,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spielzeug_n",
     lemma: "Spielzeug",
     pos: "noun",
     article: "das",
@@ -4937,6 +5557,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sport_m",
     lemma: "Sport",
     pos: "noun",
     article: "der",
@@ -4946,6 +5567,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sprache_f",
     lemma: "Sprache",
     pos: "noun",
     article: "die",
@@ -4955,6 +5577,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sprechen-mit_x",
     lemma: "sprechen mit",
     pos: "verb+prep",
     article: null,
@@ -4965,6 +5588,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spuele_f",
     lemma: "Spüle",
     pos: "noun",
     article: "die",
@@ -4974,6 +5598,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "spuelen_x",
     lemma: "spülen",
     pos: "verb",
     article: null,
@@ -4983,6 +5608,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stadt_f",
     lemma: "Stadt",
     pos: "noun",
     article: "die",
@@ -4992,6 +5618,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stadtpark_m",
     lemma: "Stadtpark",
     pos: "noun",
     article: "der",
@@ -5001,6 +5628,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stammtisch_m",
     lemma: "Stammtisch",
     pos: "noun",
     article: "der",
@@ -5010,6 +5638,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stand_m",
     lemma: "Stand",
     pos: "noun",
     article: "der",
@@ -5019,6 +5648,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stange_f",
     lemma: "Stange",
     pos: "noun",
     article: "die",
@@ -5028,16 +5658,20 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "station_f",
     lemma: "Station",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "stop / ward" }),
+    gloss: Object.freeze({ en: "stop" }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Station.", en: "I see the stop." })]),
     plural: Object.freeze({ form: "Stationen", stem: "Station", ending: "en" }),
+    primarySenseId: "stop",
+    senses: Object.freeze([Object.freeze({ id: "stop", en: "transit stop" }), Object.freeze({ id: "ward", en: "hospital ward" })]),
     note: "-ion suffix → feminine",
     sisterClusterIds: Object.freeze(["stop"])
   }),
   Object.freeze({
+    id: "statue_f",
     lemma: "Statue",
     pos: "noun",
     article: "die",
@@ -5047,6 +5681,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "steig_m",
     lemma: "Steig",
     pos: "noun",
     article: "der",
@@ -5056,6 +5691,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stein_m",
     lemma: "Stein",
     pos: "noun",
     article: "der",
@@ -5065,6 +5701,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stelle_f",
     lemma: "Stelle",
     pos: "noun",
     article: "die",
@@ -5074,6 +5711,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stift_m",
     lemma: "Stift",
     pos: "noun",
     article: "der",
@@ -5083,6 +5721,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "strasse_f",
     lemma: "Straße",
     pos: "noun",
     article: "die",
@@ -5092,6 +5731,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "strassenbahn_f",
     lemma: "Straßenbahn",
     pos: "noun",
     article: "die",
@@ -5101,6 +5741,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "strassenbahnhaltestelle_f",
     lemma: "Straßenbahnhaltestelle",
     pos: "noun",
     article: "die",
@@ -5110,15 +5751,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["stop"])
   }),
   Object.freeze({
+    id: "strauss_m",
     lemma: "Strauß",
     pos: "noun",
     article: "der",
     gloss: Object.freeze({ en: "bouquet" }),
     examples: Object.freeze([]),
     plural: Object.freeze({ form: "Sträuße", stem: "Sträuß", ending: "e" }),
+    primarySenseId: "bouquet",
+    senses: Object.freeze([Object.freeze({ id: "bouquet", en: "bouquet" }), Object.freeze({ id: "ostrich", en: "ostrich" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "streifen_m",
     lemma: "Streifen",
     pos: "noun",
     article: "der",
@@ -5128,6 +5773,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stuhl_m",
     lemma: "Stuhl",
     pos: "noun",
     article: "der",
@@ -5137,15 +5783,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "stunde_f",
     lemma: "Stunde",
     pos: "noun",
     article: "die",
     gloss: Object.freeze({ en: "hour" }),
     examples: Object.freeze([Object.freeze({ de: "Die Stunde ist um.", en: "The hour is up." })]),
     plural: Object.freeze({ form: "Stunden", stem: "Stunde", ending: "n" }),
+    primarySenseId: "hour",
+    senses: Object.freeze([Object.freeze({ id: "hour", en: "hour" }), Object.freeze({ id: "lesson", en: "lesson / class" })]),
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sturm_m",
     lemma: "Sturm",
     pos: "noun",
     article: "der",
@@ -5156,6 +5806,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "suchen_x",
     lemma: "suchen",
     pos: "verb",
     article: null,
@@ -5166,6 +5817,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "sueden_m",
     lemma: "Süden",
     pos: "noun",
     article: "der",
@@ -5176,6 +5828,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "supermarkt_m",
     lemma: "Supermarkt",
     pos: "noun",
     article: "der",
@@ -5185,6 +5838,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "suppe_f",
     lemma: "Suppe",
     pos: "noun",
     article: "die",
@@ -5194,6 +5848,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tablette_f",
     lemma: "Tablette",
     pos: "noun",
     article: "die",
@@ -5203,6 +5858,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tafel_f",
     lemma: "Tafel",
     pos: "noun",
     article: "die",
@@ -5212,6 +5868,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["chalkboard"])
   }),
   Object.freeze({
+    id: "tag_m",
     lemma: "Tag",
     pos: "noun",
     article: "der",
@@ -5221,6 +5878,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tanken_x",
     lemma: "tanken",
     pos: "verb",
     article: null,
@@ -5230,6 +5888,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "taeschchen_n",
     lemma: "Täschchen",
     pos: "noun",
     article: "das",
@@ -5240,15 +5899,19 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "tasche_f",
     lemma: "Tasche",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "bag / handbag / pocket" }),
+    gloss: Object.freeze({ en: "bag / handbag" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Tasche?", en: "Where is the bag?" })]),
     plural: Object.freeze({ form: "Taschen", stem: "Tasche", ending: "n" }),
+    primarySenseId: "bag",
+    senses: Object.freeze([Object.freeze({ id: "bag", en: "bag / handbag" }), Object.freeze({ id: "pocket", en: "pocket" })]),
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "tasse_f",
     lemma: "Tasse",
     pos: "noun",
     article: "die",
@@ -5258,6 +5921,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "taxi_n",
     lemma: "Taxi",
     pos: "noun",
     article: "das",
@@ -5267,6 +5931,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tee_m",
     lemma: "Tee",
     pos: "noun",
     article: "der",
@@ -5276,6 +5941,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "teig_m",
     lemma: "Teig",
     pos: "noun",
     article: "der",
@@ -5285,6 +5951,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "teilchen_n",
     lemma: "Teilchen",
     pos: "noun",
     article: "das",
@@ -5295,6 +5962,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "telefon_n",
     lemma: "Telefon",
     pos: "noun",
     article: "das",
@@ -5304,6 +5972,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "teller_m",
     lemma: "Teller",
     pos: "noun",
     article: "der",
@@ -5313,6 +5982,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "terminal_n",
     lemma: "Terminal",
     pos: "noun",
     article: "das",
@@ -5322,6 +5992,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "text_m",
     lemma: "Text",
     pos: "noun",
     article: "der",
@@ -5331,6 +6002,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "theater_n",
     lemma: "Theater",
     pos: "noun",
     article: "das",
@@ -5341,6 +6013,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "theke_f",
     lemma: "Theke",
     pos: "noun",
     article: "die",
@@ -5350,6 +6023,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "thermometer_n",
     lemma: "Thermometer",
     pos: "noun",
     article: "das",
@@ -5359,6 +6033,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "ticket_n",
     lemma: "Ticket",
     pos: "noun",
     article: "das",
@@ -5369,6 +6044,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["card_ticket"])
   }),
   Object.freeze({
+    id: "tiefkuehltruhe_f",
     lemma: "Tiefkühltruhe",
     pos: "noun",
     article: "die",
@@ -5378,6 +6054,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tier_n",
     lemma: "Tier",
     pos: "noun",
     article: "das",
@@ -5387,6 +6064,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tisch_m",
     lemma: "Tisch",
     pos: "noun",
     article: "der",
@@ -5396,6 +6074,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "toilette_f",
     lemma: "Toilette",
     pos: "noun",
     article: "die",
@@ -5405,6 +6084,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["toilet"])
   }),
   Object.freeze({
+    id: "tomate_f",
     lemma: "Tomate",
     pos: "noun",
     article: "die",
@@ -5414,6 +6094,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tonne_f",
     lemma: "Tonne",
     pos: "noun",
     article: "die",
@@ -5423,6 +6104,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["trash"])
   }),
   Object.freeze({
+    id: "topf_m",
     lemma: "Topf",
     pos: "noun",
     article: "der",
@@ -5432,6 +6114,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tourismus_m",
     lemma: "Tourismus",
     pos: "noun",
     article: "der",
@@ -5442,6 +6125,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tourist_person",
     lemma: "Tourist",
     pos: "noun",
     article: null,
@@ -5466,6 +6150,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tradition_f",
     lemma: "Tradition",
     pos: "noun",
     article: "die",
@@ -5476,6 +6161,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "traube_f",
     lemma: "Traube",
     pos: "noun",
     article: "die",
@@ -5485,6 +6171,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "treppe_f",
     lemma: "Treppe",
     pos: "noun",
     article: "die",
@@ -5494,6 +6181,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "treppenhaus_n",
     lemma: "Treppenhaus",
     pos: "noun",
     article: "das",
@@ -5503,6 +6191,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tresen_m",
     lemma: "Tresen",
     pos: "noun",
     article: "der",
@@ -5512,6 +6201,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "trinken_x",
     lemma: "trinken",
     pos: "verb",
     article: null,
@@ -5522,6 +6212,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "truhe_f",
     lemma: "Truhe",
     pos: "noun",
     article: "die",
@@ -5531,6 +6222,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tuch_n",
     lemma: "Tuch",
     pos: "noun",
     article: "das",
@@ -5540,6 +6232,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["towel"])
   }),
   Object.freeze({
+    id: "tulpe_f",
     lemma: "Tulpe",
     pos: "noun",
     article: "die",
@@ -5550,6 +6243,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tuer_f",
     lemma: "Tür",
     pos: "noun",
     article: "die",
@@ -5559,6 +6253,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "tuete_f",
     lemma: "Tüte",
     pos: "noun",
     article: "die",
@@ -5568,6 +6263,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["bag"])
   }),
   Object.freeze({
+    id: "u-bahn_f",
     lemma: "U-Bahn",
     pos: "noun",
     article: "die",
@@ -5577,6 +6273,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "uebung_f",
     lemma: "Übung",
     pos: "noun",
     article: "die",
@@ -5587,6 +6284,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "uhr_f",
     lemma: "Uhr",
     pos: "noun",
     article: "die",
@@ -5596,6 +6294,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "um_x",
     lemma: "um",
     pos: "prep",
     article: null,
@@ -5606,6 +6305,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "universitaet_f",
     lemma: "Universität",
     pos: "noun",
     article: "die",
@@ -5615,6 +6315,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "urlaub_m",
     lemma: "Urlaub",
     pos: "noun",
     article: "der",
@@ -5624,6 +6325,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "vater_m",
     lemma: "Vater",
     pos: "noun",
     article: "der",
@@ -5633,6 +6335,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "verband_m",
     lemma: "Verband",
     pos: "noun",
     article: "der",
@@ -5642,6 +6345,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "verbindung_f",
     lemma: "Verbindung",
     pos: "noun",
     article: "die",
@@ -5651,6 +6355,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["connection"])
   }),
   Object.freeze({
+    id: "verkaeufer_person",
     lemma: "Verkäufer",
     pos: "noun",
     article: null,
@@ -5675,6 +6380,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "verkehr_m",
     lemma: "Verkehr",
     pos: "noun",
     article: "der",
@@ -5684,6 +6390,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "verspaetung_f",
     lemma: "Verspätung",
     pos: "noun",
     article: "die",
@@ -5693,6 +6400,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "vertrag_m",
     lemma: "Vertrag",
     pos: "noun",
     article: "der",
@@ -5702,6 +6410,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "vitrine_f",
     lemma: "Vitrine",
     pos: "noun",
     article: "die",
@@ -5711,6 +6420,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["display"])
   }),
   Object.freeze({
+    id: "voll_x",
     lemma: "voll",
     pos: "adj",
     article: null,
@@ -5720,6 +6430,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "von_x",
     lemma: "von",
     pos: "prep",
     article: null,
@@ -5730,6 +6441,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "waage_f",
     lemma: "Waage",
     pos: "noun",
     article: "die",
@@ -5739,6 +6451,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wagen_m",
     lemma: "Wagen",
     pos: "noun",
     article: "der",
@@ -5748,6 +6461,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["cart"])
   }),
   Object.freeze({
+    id: "wahrheit_f",
     lemma: "Wahrheit",
     pos: "noun",
     article: "die",
@@ -5758,6 +6472,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wald_m",
     lemma: "Wald",
     pos: "noun",
     article: "der",
@@ -5767,6 +6482,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wand_f",
     lemma: "Wand",
     pos: "noun",
     article: "die",
@@ -5776,6 +6492,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wandern_x",
     lemma: "wandern",
     pos: "verb",
     article: null,
@@ -5785,6 +6502,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "warm_x",
     lemma: "warm",
     pos: "adj",
     article: null,
@@ -5794,6 +6512,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wartehaeuschen_n",
     lemma: "Wartehäuschen",
     pos: "noun",
     article: "das",
@@ -5803,6 +6522,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "warten-auf_x",
     lemma: "warten auf",
     pos: "verb+prep",
     article: null,
@@ -5813,6 +6533,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "waschbecken_n",
     lemma: "Waschbecken",
     pos: "noun",
     article: "das",
@@ -5823,6 +6544,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "waschen_x",
     lemma: "waschen",
     pos: "verb",
     article: null,
@@ -5832,6 +6554,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wasser_n",
     lemma: "Wasser",
     pos: "noun",
     article: "das",
@@ -5841,6 +6564,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wasserhahn_m",
     lemma: "Wasserhahn",
     pos: "noun",
     article: "der",
@@ -5850,6 +6574,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wasserkocher_m",
     lemma: "Wasserkocher",
     pos: "noun",
     article: "der",
@@ -5859,6 +6584,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wc_n",
     lemma: "WC",
     pos: "noun",
     article: "das",
@@ -5868,6 +6594,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["toilet"])
   }),
   Object.freeze({
+    id: "wechselgeld_n",
     lemma: "Wechselgeld",
     pos: "noun",
     article: "das",
@@ -5878,6 +6605,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "weg_m",
     lemma: "Weg",
     pos: "noun",
     article: "der",
@@ -5887,6 +6615,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wein_m",
     lemma: "Wein",
     pos: "noun",
     article: "der",
@@ -5896,6 +6625,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "werk_n",
     lemma: "Werk",
     pos: "noun",
     article: "das",
@@ -5905,6 +6635,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "werkzeug_n",
     lemma: "Werkzeug",
     pos: "noun",
     article: "das",
@@ -5915,6 +6646,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "westen_m",
     lemma: "Westen",
     pos: "noun",
     article: "der",
@@ -5925,6 +6657,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wetter_n",
     lemma: "Wetter",
     pos: "noun",
     article: "das",
@@ -5934,6 +6667,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wind_m",
     lemma: "Wind",
     pos: "noun",
     article: "der",
@@ -5944,6 +6678,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "winter_m",
     lemma: "Winter",
     pos: "noun",
     article: "der",
@@ -5954,6 +6689,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wirklichkeit_f",
     lemma: "Wirklichkeit",
     pos: "noun",
     article: "die",
@@ -5964,6 +6700,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wirt_m",
     lemma: "Wirt",
     pos: "noun",
     article: "der",
@@ -5973,6 +6710,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wirtschaft_f",
     lemma: "Wirtschaft",
     pos: "noun",
     article: "die",
@@ -5983,6 +6721,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wissenschaft_f",
     lemma: "Wissenschaft",
     pos: "noun",
     article: "die",
@@ -5993,6 +6732,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "woche_f",
     lemma: "Woche",
     pos: "noun",
     article: "die",
@@ -6002,6 +6742,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wochenende_n",
     lemma: "Wochenende",
     pos: "noun",
     article: "das",
@@ -6011,6 +6752,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wochenmarkt_m",
     lemma: "Wochenmarkt",
     pos: "noun",
     article: "der",
@@ -6020,6 +6762,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wohnen_x",
     lemma: "wohnen",
     pos: "verb",
     article: null,
@@ -6029,6 +6772,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wohnhaus_n",
     lemma: "Wohnhaus",
     pos: "noun",
     article: "das",
@@ -6038,6 +6782,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wohnung_f",
     lemma: "Wohnung",
     pos: "noun",
     article: "die",
@@ -6048,6 +6793,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wohnzimmer_n",
     lemma: "Wohnzimmer",
     pos: "noun",
     article: "das",
@@ -6057,6 +6803,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wolke_f",
     lemma: "Wolke",
     pos: "noun",
     article: "die",
@@ -6066,6 +6813,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wort_n",
     lemma: "Wort",
     pos: "noun",
     article: "das",
@@ -6075,6 +6823,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "wurst_f",
     lemma: "Wurst",
     pos: "noun",
     article: "die",
@@ -6084,6 +6833,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zahn_m",
     lemma: "Zahn",
     pos: "noun",
     article: "der",
@@ -6093,6 +6843,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zange_f",
     lemma: "Zange",
     pos: "noun",
     article: "die",
@@ -6102,6 +6853,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zapfanlage_f",
     lemma: "Zapfanlage",
     pos: "noun",
     article: "die",
@@ -6111,6 +6863,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zebrastreifen_m",
     lemma: "Zebrastreifen",
     pos: "noun",
     article: "der",
@@ -6120,6 +6873,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zeigen_x",
     lemma: "zeigen",
     pos: "verb",
     article: null,
@@ -6130,6 +6884,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zeit_f",
     lemma: "Zeit",
     pos: "noun",
     article: "die",
@@ -6139,6 +6894,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zeitung_f",
     lemma: "Zeitung",
     pos: "noun",
     article: "die",
@@ -6149,6 +6905,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zelt_n",
     lemma: "Zelt",
     pos: "noun",
     article: "das",
@@ -6158,6 +6915,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zentrum_n",
     lemma: "Zentrum",
     pos: "noun",
     article: "das",
@@ -6168,6 +6926,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zettel_m",
     lemma: "Zettel",
     pos: "noun",
     article: "der",
@@ -6177,6 +6936,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zeug_n",
     lemma: "Zeug",
     pos: "noun",
     article: "das",
@@ -6186,6 +6946,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zimmer_n",
     lemma: "Zimmer",
     pos: "noun",
     article: "das",
@@ -6195,6 +6956,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["room"])
   }),
   Object.freeze({
+    id: "zone_f",
     lemma: "Zone",
     pos: "noun",
     article: "die",
@@ -6204,6 +6966,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zu_x",
     lemma: "zu",
     pos: "prep",
     article: null,
@@ -6214,6 +6977,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zug_m",
     lemma: "Zug",
     pos: "noun",
     article: "der",
@@ -6223,6 +6987,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze(["train"])
   }),
   Object.freeze({
+    id: "zwiebel_f",
     lemma: "Zwiebel",
     pos: "noun",
     article: "die",
@@ -6232,6 +6997,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
+    id: "zwilling_m",
     lemma: "Zwilling",
     pos: "noun",
     article: "der",
@@ -6250,13 +7016,50 @@ function formsSurfaces(entry) {
   return out;
 }
 
+function entrySurfaces(entry) {
+  const forms = formsSurfaces(entry);
+  if (forms.length) return forms;
+  return entry?.lemma ? [entry.lemma] : [];
+}
+
+function normalizeSenses(entry) {
+  if (Array.isArray(entry.senses) && entry.senses.length) {
+    return entry.senses.map((s) =>
+      Object.freeze({
+        id: s.id,
+        en: s.en,
+        examples: Object.freeze(cloneEx(s.examples || [])),
+      })
+    );
+  }
+  const en = entry.gloss?.en || '';
+  if (!en) return [];
+  return [
+    Object.freeze({
+      id: entry.primarySenseId || 'primary',
+      en,
+      examples: Object.freeze(cloneEx(entry.examples || [])),
+    }),
+  ];
+}
+
+function cloneEx(examples) {
+  return (examples || []).map((x) => Object.freeze({ de: x.de, en: x.en || '' }));
+}
+
 /**
- * Resolve a surface spelling to its lexicon head + gendered form (if any).
- * @returns {{ entry: object, gender: 'masculine'|'feminine'|null, form: object|null } | null}
+ * Resolve a surface spelling to its drill-primary lexicon entry + gendered form.
  */
-export function resolveLexiconSurface(surface) {
+export function resolveLexiconSurface(surface, { article = null } = {}) {
   if (!surface) return null;
-  const entry = LEXICON_BY_SURFACE.get(surface) || LEXICON_BY_LEMMA.get(surface);
+  const all = LEXICON_HOMOGRAPHS_BY_LEMMA.get(surface) || [];
+  let entry =
+    (article && all.find((e) => e.article === article)) ||
+    LEXICON_BY_SURFACE.get(surface) ||
+    LEXICON_BY_LEMMA.get(surface) ||
+    all.find((e) => !e.browseOnly) ||
+    all[0] ||
+    null;
   if (!entry) return null;
   if (entry.forms) {
     if (entry.forms.masculine?.form === surface) {
@@ -6272,11 +7075,8 @@ export function resolveLexiconSurface(surface) {
   return { entry, gender: null, form: null };
 }
 
-/** Head-lemma sisters from clusters (gendered pair surfaces share the head). */
 export function sistersForLemma(lemma, clusters = SISTER_CLUSTERS) {
-  let head = lemma;
-  const hit = LEXICON_BY_SURFACE?.get?.(lemma);
-  if (hit?.lemma) head = hit.lemma;
+  const head = lemma;
   const out = new Set();
   for (const c of clusters) {
     if (!c.lemmas.includes(head)) continue;
@@ -6288,58 +7088,108 @@ export function sistersForLemma(lemma, clusters = SISTER_CLUSTERS) {
 }
 
 export function buildLexiconIndex(rawEntries = LEXICON_ENTRIES) {
-  const byLemma = new Map();
+  const byId = new Map();
+  const byLemmaAll = new Map();
   const bySurface = new Map();
   const entries = [];
+
   for (const raw of rawEntries) {
     const lemma = raw.lemma;
-    if (!lemma || byLemma.has(lemma)) continue;
+    if (!lemma) continue;
+    const id = raw.id || `${lemma}`;
+    if (byId.has(id)) continue;
+
+    const senses = normalizeSenses(raw);
+    const primarySenseId = raw.primarySenseId || senses[0]?.id || 'primary';
     const entry = Object.freeze({
       ...raw,
+      id,
+      primarySenseId,
+      senses: Object.freeze(senses),
+      browseOnly: !!raw.browseOnly,
       sisterClusterIds: Object.freeze([...(raw.sisterClusterIds || [])]),
-      sisters: Object.freeze([]), // filled below once surface map exists
+      sisters: Object.freeze([]),
+      homographs: Object.freeze([]),
     });
-    byLemma.set(lemma, entry);
-    bySurface.set(lemma, entry);
-    for (const s of formsSurfaces(entry)) bySurface.set(s, entry);
+    byId.set(id, entry);
+    if (!byLemmaAll.has(lemma)) byLemmaAll.set(lemma, []);
+    byLemmaAll.get(lemma).push(entry);
     entries.push(entry);
   }
-  // Denormalize sisters onto frozen-replace via mutable copy pattern
-  const withSisters = entries.map((entry) => {
-    const sisters = [];
-    for (const c of SISTER_CLUSTERS) {
-      if (!c.lemmas.includes(entry.lemma)) continue;
-      for (const other of c.lemmas) {
-        if (other !== entry.lemma) sisters.push(other);
-      }
+
+  // Attach sisters + homographs
+  const finalized = entries.map((entry) => {
+    const sisters = sistersForLemma(entry.lemma);
+    let homographs = [];
+    if (entry.homographGroupId) {
+      homographs = entries
+        .filter(
+          (e) =>
+            e.homographGroupId === entry.homographGroupId && e.id !== entry.id
+        )
+        .map((e) => e.id);
+    } else {
+      const sibs = byLemmaAll.get(entry.lemma) || [];
+      homographs = sibs.filter((e) => e.id !== entry.id).map((e) => e.id);
     }
-    sisters.sort((a, b) => a.localeCompare(b, 'de'));
     return Object.freeze({
       ...entry,
       sisters: Object.freeze(sisters),
+      homographs: Object.freeze(homographs),
     });
   });
-  const byLemma2 = new Map();
+
+  const byId2 = new Map();
+  const byLemmaAll2 = new Map();
+  const byLemma = new Map();
   const bySurface2 = new Map();
-  for (const entry of withSisters) {
-    byLemma2.set(entry.lemma, entry);
-    bySurface2.set(entry.lemma, entry);
-    for (const s of formsSurfaces(entry)) bySurface2.set(s, entry);
+
+  for (const entry of finalized) {
+    byId2.set(entry.id, entry);
+    if (!byLemmaAll2.has(entry.lemma)) byLemmaAll2.set(entry.lemma, []);
+    byLemmaAll2.get(entry.lemma).push(entry);
+    for (const s of entrySurfaces(entry)) {
+      // Prefer non-browseOnly for bare surface map
+      const prev = bySurface2.get(s);
+      if (!prev || (prev.browseOnly && !entry.browseOnly)) {
+        bySurface2.set(s, entry);
+      }
+    }
   }
+
+  for (const [lemma, list] of byLemmaAll2) {
+    const primary = list.find((e) => !e.browseOnly) || list[0];
+    byLemma.set(lemma, primary);
+  }
+
   return {
-    entries: Object.freeze(withSisters),
-    byLemma: byLemma2,
+    entries: Object.freeze(finalized),
+    byId: byId2,
+    byLemma,
+    byLemmaAll: byLemmaAll2,
     bySurface: bySurface2,
   };
 }
 
 const _index = buildLexiconIndex();
+export const LEXICON_BY_ID = _index.byId;
 export const LEXICON_BY_LEMMA = _index.byLemma;
+export const LEXICON_HOMOGRAPHS_BY_LEMMA = _index.byLemmaAll;
 export const LEXICON_BY_SURFACE = _index.bySurface;
 export const LEXICON_INDEX_ENTRIES = _index.entries;
 
-export function getLexiconEntry(lemma) {
-  if (!lemma) return null;
-  return LEXICON_BY_SURFACE.get(lemma) || LEXICON_BY_LEMMA.get(lemma) || null;
+export function getLexiconEntry(lemmaOrId) {
+  if (!lemmaOrId) return null;
+  return (
+    LEXICON_BY_ID.get(lemmaOrId) ||
+    LEXICON_BY_SURFACE.get(lemmaOrId) ||
+    LEXICON_BY_LEMMA.get(lemmaOrId) ||
+    null
+  );
+}
+
+export function getLexiconHomographs(lemma) {
+  if (!lemma) return [];
+  return [...(LEXICON_HOMOGRAPHS_BY_LEMMA.get(lemma) || [])];
 }
 

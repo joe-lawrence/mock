@@ -1,6 +1,11 @@
 /**
- * Meaning-mode helpers: gloss aliases, answer matching, MC distractors.
+ * Meaning-mode helpers: gloss aliases, answer matching, MC distractors,
+ * sister / secondary-sense collision nudges.
  */
+import {
+  getLexiconEntry,
+  sistersForLemma,
+} from './wort2-lexicon.js';
 
 /** Normalize for answer compare: NFKC, lower, ß↔ss, strip punct, collapse space. */
 export function normalizeMeaningAnswer(raw) {
@@ -105,6 +110,100 @@ export function answersMatchAcceptSet(userRaw, acceptSet) {
   if (!n || !acceptSet || acceptSet.size === 0) return false;
   if (acceptSet.has(n)) return true;
   return false;
+}
+
+/** Strip parentheticals for loose sense matching ("bank (finance)" → "bank"). */
+export function glossMatchCandidates(en) {
+  const out = new Set();
+  for (const part of splitGlossParts(en)) {
+    const n = normalizeMeaningAnswer(part);
+    if (n) out.add(n);
+    const stripped = normalizeMeaningAnswer(
+      String(part || '').replace(/\([^)]*\)/g, ' '),
+    );
+    if (stripped) out.add(stripped);
+  }
+  return out;
+}
+
+/** Parse optional nominative article + lemma from a typed German answer. */
+export function parseGermanArticleLemma(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return { article: null, lemma: '' };
+  const m = s.match(/^(der|die|das)\s+(.+)$/i);
+  if (m) {
+    return { article: m[1].toLowerCase(), lemma: m[2].trim() };
+  }
+  return { article: null, lemma: s };
+}
+
+/**
+ * EN→DE: typed German is a sister lemma of the target (not the target itself).
+ * @returns {{ kind: 'sister', typedLemma: string, targetLemma: string } | null}
+ */
+export function matchSisterGermanAnswer(userRaw, targetWord) {
+  const targetLemma = String(targetWord?.word || targetWord?.lemma || '').trim();
+  if (!targetLemma) return null;
+  const { lemma } = parseGermanArticleLemma(userRaw);
+  if (!lemma) return null;
+
+  const typedNorm = normalizeMeaningAnswer(lemma);
+  const targetNorm = normalizeMeaningAnswer(targetLemma);
+  if (!typedNorm || typedNorm === targetNorm) return null;
+
+  const head = targetWord?.lexiconLemma || targetLemma;
+  const sisters = sistersForLemma(head);
+  if (!sisters.length) return null;
+
+  const typedEntry = getLexiconEntry(lemma);
+  const typedHead = typedEntry?.lemma || lemma;
+  const typedHeadNorm = normalizeMeaningAnswer(typedHead);
+
+  for (const s of sisters) {
+    if (normalizeMeaningAnswer(s) === typedNorm || normalizeMeaningAnswer(s) === typedHeadNorm) {
+      return { kind: 'sister', typedLemma: s, targetLemma };
+    }
+  }
+  return null;
+}
+
+/**
+ * DE→EN: typed English fits a non-primary sense on this entry, or a
+ * same-article homograph sibling (e.g. Bank finance while drilling bench).
+ * @returns {{ kind: 'sense'|'homograph', en: string, senseId?: string, id?: string } | null}
+ */
+export function matchSecondarySenseEnglish(userRaw, targetWord) {
+  const n = normalizeMeaningAnswer(userRaw);
+  if (!n) return null;
+
+  const entry = getLexiconEntry(
+    targetWord?.lexiconId || targetWord?.lexiconLemma || targetWord?.word || targetWord?.lemma,
+  );
+  if (!entry) return null;
+
+  // Already accepted as primary — caller should have passed; still skip primary senses.
+  const primaryId = entry.primarySenseId;
+  for (const sense of entry.senses || []) {
+    if (sense.id === primaryId) continue;
+    if (glossMatchCandidates(sense.en).has(n)) {
+      return { kind: 'sense', senseId: sense.id, en: sense.en };
+    }
+  }
+
+  for (const sibId of entry.homographs || []) {
+    const sib = getLexiconEntry(sibId);
+    if (!sib) continue;
+    if (entry.article && sib.article && entry.article !== sib.article) continue;
+    if (glossMatchCandidates(sib.gloss?.en || '').has(n)) {
+      return { kind: 'homograph', id: sib.id, en: sib.gloss.en };
+    }
+    for (const sense of sib.senses || []) {
+      if (glossMatchCandidates(sense.en).has(n)) {
+        return { kind: 'homograph', id: sib.id, senseId: sense.id, en: sense.en };
+      }
+    }
+  }
+  return null;
 }
 
 /**

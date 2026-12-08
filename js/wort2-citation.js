@@ -247,38 +247,70 @@ export function formatDictionaryBullets(wordObj, flags = {}) {
 }
 
 /**
- * Full dictionary card model for the popup / word bank.
+ * Overlay a browse reading onto a vocab/dict wordObj for citation + gloss.
+ * Score / curriculum fields stay on the original wordObj.
  */
-export function buildDictionaryCard(wordObj, { full = false, revealAnswer = false } = {}) {
-  const flags = dictionaryRevealFlags(wordObj, { full, revealAnswer });
+export function wordObjForReading(wordObj, reading) {
+  if (!wordObj || !reading) return wordObj;
+  const next = {
+    ...wordObj,
+    meaning: reading.gloss || wordObj.meaning,
+  };
+  if (reading.article && ['der', 'die', 'das'].includes(reading.article)) {
+    next.trait = reading.article;
+    next.genderArticle = reading.article;
+  }
+  if (reading.kind === 'homograph') {
+    // Always overwrite — null must clear primary plural (e.g. mass-noun sibling).
+    next.pluralForm = reading.pluralForm ?? null;
+    next.pluralEnding = reading.pluralEnding ?? null;
+    next.hasUmlaut = !!reading.hasUmlaut;
+  } else {
+    if (reading.pluralForm != null) next.pluralForm = reading.pluralForm;
+    if (reading.pluralEnding != null) next.pluralEnding = reading.pluralEnding;
+    if (typeof reading.hasUmlaut === 'boolean') next.hasUmlaut = reading.hasUmlaut;
+  }
+  return next;
+}
+
+/**
+ * Full dictionary card model for the popup / word bank.
+ * Optional `reading` swaps gloss + noun grammar for sense/homograph browse.
+ */
+export function buildDictionaryCard(
+  wordObj,
+  { full = false, revealAnswer = false, reading = null } = {},
+) {
+  const view = reading ? wordObjForReading(wordObj, reading) : wordObj;
+  const flags = dictionaryRevealFlags(view, { full, revealAnswer });
   const showGrammar = full || revealAnswer;
   const citation = formatDictionaryCitation(
-    wordObj,
+    view,
     showGrammar ? flags : { article: false, plural: false, caseGov: false },
   );
-  const gloss = formatDictionaryGloss(wordObj);
+  const gloss = reading?.gloss || formatDictionaryGloss(view);
   const bullets =
     showGrammar && (flags.article || flags.plural || flags.caseGov || revealAnswer)
-      ? formatDictionaryBullets(wordObj, flags)
+      ? formatDictionaryBullets(view, flags)
       : [];
 
   // Trait pill only when the citation doesn't already carry that info.
   let showTraitPill = !!revealAnswer;
-  if (showTraitPill && wordObj) {
-    if (wordObj.pos === 'noun' && flags.article && nounGenderArticle(wordObj)) {
+  if (showTraitPill && view) {
+    if (view.pos === 'noun' && flags.article && nounGenderArticle(view)) {
       showTraitPill = false;
     }
     if (
-      (wordObj.pos === 'prep' ||
-        wordObj.pos === 'verb' ||
-        wordObj.pos === 'verb+prep') &&
+      (view.pos === 'prep' ||
+        view.pos === 'verb' ||
+        view.pos === 'verb+prep') &&
       flags.caseGov
     ) {
       showTraitPill = false;
     }
-    if (wordObj.domain === 'plurals' && flags.plural) {
+    if (view.domain === 'plurals' && flags.plural) {
       // Ending is in the citation; keep pill only if citation omitted it.
-      const pl = pluralEndingCitation(wordObj);
+      const pl = pluralEndingCitation(view);
       if (pl && citation.includes(pl)) showTraitPill = false;
     }
   }
@@ -289,10 +321,12 @@ export function buildDictionaryCard(wordObj, { full = false, revealAnswer = fals
     bullets,
     flags,
     showTraitPill,
+    reading,
     /** Separate "Plural: die X" line — redundant when citation has the ending. */
     showPluralLine:
-      !!wordObj?.pluralForm &&
+      !!view?.pluralForm &&
       flags.plural &&
-      !pluralEndingCitation(wordObj),
+      !pluralEndingCitation(view),
+    pluralForm: view?.pluralForm || null,
   };
 }
