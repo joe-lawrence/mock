@@ -655,6 +655,13 @@
       font-weight: 700;
       color: var(--ink);
     }
+    #meaning-card.has-answer-revealed,
+    #meaning-card.has-answer-revealed * {
+      /* Selection fights long-press (tiny pointermove cancels the hold). */
+      user-select: none !important;
+      -webkit-user-select: none !important;
+      cursor: pointer;
+    }
     .wm-meaning-answer-hr {
       border: 0;
       border-top: 1px solid var(--line-strong);
@@ -1333,6 +1340,91 @@
     .wm-dict-sense-hint[hidden] {
       display: none !important;
     }
+    .wm-dict-pack-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .wm-dict-pack-wrap.hidden {
+      display: none !important;
+    }
+    .wm-user-pack-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      margin-top: 0.1rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      padding: 0;
+      line-height: 0;
+    }
+    .wm-user-pack-icon-btn svg {
+      width: 0.95rem;
+      height: 0.95rem;
+      display: block;
+    }
+    .wm-user-pack-icon-btn.is-on {
+      border-color: var(--line-strong);
+      background: color-mix(in srgb, var(--amber) 18%, var(--surface));
+    }
+    .wm-dict-pack-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.35rem);
+      z-index: 8;
+      min-width: 12.5rem;
+      padding: 0.4rem;
+      border-radius: 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      text-align: left;
+    }
+    .wm-dict-pack-menu[hidden] {
+      display: none !important;
+    }
+    .wm-dict-pack-menu button[role="menuitem"] {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      padding: 0.5rem 0.6rem;
+      border: 0;
+      border-radius: 0.55rem;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wm-dict-pack-menu button[role="menuitem"]:hover {
+      background: var(--surface-2);
+    }
+    .wm-dict-pack-menu .wm-menu-sep {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 0.3rem 0.25rem;
+    }
+    .bank-pack-remove {
+      flex-shrink: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.25rem 0.35rem;
+      border-radius: 0.45rem;
+    }
+    .bank-pack-remove:active {
+      background: var(--surface-2);
+      color: var(--ink);
+    }
     .bank-pack-row {
       display: flex;
       align-items: center;
@@ -1435,6 +1527,7 @@
       background: var(--surface) !important;
       color: var(--ink) !important;
       border-color: var(--line-strong) !important;
+      overflow: visible;
       /* Suppress iOS callout/selection until we re-arm .wm-selectable after open. */
       -webkit-touch-callout: none;
     }
@@ -2152,7 +2245,14 @@
           <span id="trans-pill" class="wm-anchor-pill wm-badge hidden">der</span>
           <span id="trans-header-line" class="wm-display wm-anchor-word tracking-tight wm-word-scroll" style="font-size:1.15rem;line-height:1.35">Lehrer</span>
         </div>
-        <span id="trans-score-pill" class="bank-tier-pill wm-dict-score-pill hidden" aria-hidden="true"></span>
+        <div id="trans-pack-wrap" class="wm-dict-pack-wrap hidden">
+          <button type="button" id="trans-user-pack-btn" class="wm-user-pack-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Word options" title="Word options"></button>
+          <div id="trans-pack-menu" class="wm-dict-pack-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-dict-action="retire">Retire from this session</button>
+            <hr class="wm-menu-sep" />
+            <button type="button" role="menuitem" data-dict-action="pack" id="trans-pack-menu-pack">Add to My Pack</button>
+          </div>
+        </div>
       </div>
       <div id="trans-karaoke-row" class="wm-karaoke-row hidden">
         <button type="button" id="btn-trans-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="trans-karaoke" aria-label="Replay pronunciation"></button>
@@ -2289,7 +2389,7 @@
   </div>
 
   <!-- Custom Non-Blocking Confirm Toast -->
-  <div id="confirm-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden bg-zinc-900 text-white px-4 py-3 rounded-2xl shadow-xl items-center gap-3 text-xs max-w-xs w-[92%]">
+  <div id="confirm-toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] hidden bg-zinc-900 text-white px-4 py-3 rounded-2xl shadow-xl items-center gap-3 text-xs max-w-xs w-[92%]">
     <span id="confirm-toast-msg" class="flex-1 font-medium">Reset all word mastery scores to default?</span>
     <button id="confirm-toast-no" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-zinc-600 font-semibold">Cancel</button>
     <button id="confirm-toast-yes" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold">Reset</button>
@@ -2312,14 +2412,14 @@
       }
       setTimeout(function () {
         var s = document.documentElement.dataset.wortBoot;
-        if (s === '1125f' || s === '1125e' || s === '1125d') return;
+        if (s === 'pack-gear2' || s === 'pack-gear1' || s === 'pack-icon2' || s === 'pack-icon1' || s === 'meaning-dict3' || s === '1125f' || s === '1125e' || s === '1125d') return;
         if (s === 'loading') show('JS still loading…');
         else show('JS failed to load');
       }, 6000);
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261208-sense-swipe2').catch((err) => {
+    import('./js/wort2-app.js?v=20261208-pack-gear2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
