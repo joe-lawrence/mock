@@ -33,7 +33,7 @@ import {
       buildPluralMeaningMcOptions,
       formatNominativePlural,
       scoreTypedPluralAnswer,
-    } from './wort2-plural-foils.js?v=plural-foils5';
+    } from './wort2-plural-foils.js?v=plural-foils6';
     import { flaggedCueHtml } from './lang-flags.js?v=1202flagalign';
     import {
       playKaraokeFlow,
@@ -860,7 +860,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer13';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer14';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -3246,7 +3246,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
         if (judged.missingUmlaut && !card.umlautNudgeUsed) {
           card.umlautNudgeUsed = true;
-          nudgeMeaningTypedRetry('Check the umlaut!');
+          nudgeMeaningTypedRetry('Check the umlaut!', {
+            selectRange: judged.umlautSelect || null,
+          });
           return;
         }
       } else if (card.direction === 'en-de') {
@@ -3990,7 +3992,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     /** Soft typed-path nudge: no score change; unlock input to retry once. */
-    function nudgeMeaningTypedRetry(message) {
+    function nudgeMeaningTypedRetry(message, { selectRange = null } = {}) {
       try {
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           navigator.vibrate([28, 36, 28]);
@@ -4008,7 +4010,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         requestAnimationFrame(() => {
           input.focus();
           try {
-            if (message && /article/i.test(message)) {
+            if (
+              selectRange &&
+              Number.isFinite(selectRange.start) &&
+              Number.isFinite(selectRange.end)
+            ) {
+              input.setSelectionRange(selectRange.start, selectRange.end);
+            } else if (message && /article/i.test(message)) {
               input.setSelectionRange(0, 0);
             } else {
               const len = input.value.length;
@@ -7219,7 +7227,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'meaning-answer13';
+      document.documentElement.dataset.wortBoot = 'meaning-answer14';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {

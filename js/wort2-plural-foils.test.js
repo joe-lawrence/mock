@@ -9,6 +9,8 @@ import {
   canOfferPluralMeaningCard,
   scoreTypedPluralAnswer,
   isUmlautOnlyMiss,
+  findUmlautMismatchRange,
+  umlautSelectInRaw,
   buildPluralMeaningMcOptions,
 } from './wort2-plural-foils.js';
 
@@ -162,6 +164,40 @@ describe('wort2-plural-foils', () => {
     assert.equal(um.missingUmlaut, true);
     assert.equal(um.correct, false);
     assert.equal(scoreTypedPluralAnswer('die Wagen', w).correct, true);
+  });
+
+  it('selects the mismatched umlaut char (missing and extra)', () => {
+    // au↔äu selects the digraph; a↔ä / o↔ö / u↔ü selects one letter.
+    assert.deepEqual(findUmlautMismatchRange('Baume', 'Bäume'), {
+      start: 1,
+      end: 3,
+    });
+    assert.deepEqual(findUmlautMismatchRange('Wägen', 'Wagen'), {
+      start: 1,
+      end: 2,
+    });
+    assert.deepEqual(findUmlautMismatchRange('Mause', 'Mäuse'), {
+      start: 1,
+      end: 3,
+    });
+    assert.deepEqual(findUmlautMismatchRange('Mäuse', 'Mause'), {
+      start: 1,
+      end: 3,
+    });
+    const missing = scoreTypedPluralAnswer('die Baume', {
+      word: 'Baum',
+      pluralForm: 'Bäume',
+    });
+    assert.deepEqual(missing.umlautSelect, { start: 5, end: 7 }); // "die B[au]me"
+    const extra = scoreTypedPluralAnswer('die Wägen', {
+      word: 'Wagen',
+      pluralForm: 'Wagen',
+    });
+    assert.deepEqual(extra.umlautSelect, { start: 5, end: 6 }); // "die W[ä]gen"
+    assert.deepEqual(umlautSelectInRaw('die Baume', 'Baume', 'Bäume'), {
+      start: 5,
+      end: 7,
+    });
   });
 
   it('types: English gloss nudges before counting a miss', () => {

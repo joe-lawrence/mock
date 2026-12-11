@@ -259,6 +259,68 @@ export function isUmlautOnlyMiss(typedLemma, pluralForm) {
   );
 }
 
+/** äu/au digraph length at i, else 1. */
+function umlautUnitLen(s, i) {
+  const two = String(s || '')
+    .slice(i, i + 2)
+    .toLowerCase();
+  if (two === 'äu' || two === 'au') return 2;
+  return 1;
+}
+
+/**
+ * First umlaut-only mismatch span inside typedLemma (missing or extra).
+ * @returns {{ start: number, end: number } | null}
+ */
+export function findUmlautMismatchRange(typedLemma, pluralForm) {
+  const typed = String(typedLemma || '').trim();
+  const form = String(pluralForm || '').trim();
+  if (!isUmlautOnlyMiss(typed, form)) return null;
+
+  let i = 0;
+  let j = 0;
+  while (i < typed.length && j < form.length) {
+    const tLen = umlautUnitLen(typed, i);
+    const fLen = umlautUnitLen(form, j);
+    // Prefer digraph alignment when either side has au/äu.
+    const useDigraph = tLen === 2 || fLen === 2;
+    const tl = useDigraph ? tLen : 1;
+    const fl = useDigraph ? fLen : 1;
+    const tPart = typed.slice(i, i + tl);
+    const fPart = form.slice(j, j + fl);
+    if (
+      stripUmlauts(tPart).toLowerCase() === stripUmlauts(fPart).toLowerCase()
+    ) {
+      if (tPart.toLowerCase() !== fPart.toLowerCase()) {
+        return { start: i, end: i + tl };
+      }
+      i += tl;
+      j += fl;
+      continue;
+    }
+    if (typed[i] === form[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    // Shouldn’t happen for umlaut-only misses; bail.
+    return { start: i, end: i + 1 };
+  }
+  return null;
+}
+
+/** Map a lemma-local umlaut span onto indices in the full typed answer. */
+export function umlautSelectInRaw(userRaw, typedLemma, pluralForm) {
+  const local = findUmlautMismatchRange(typedLemma, pluralForm);
+  if (!local) return null;
+  const raw = String(userRaw || '');
+  const lemma = String(typedLemma || '').trim();
+  if (!lemma) return null;
+  const at = raw.toLowerCase().lastIndexOf(lemma.toLowerCase());
+  if (at < 0) return null;
+  return { start: at + local.start, end: at + local.end };
+}
+
 /**
  * Score typed nominative plural (die + pluralForm).
  * Soft misses (in priority order): English gloss → missing article → umlaut.
@@ -297,7 +359,11 @@ export function scoreTypedPluralAnswer(userRaw, wordObj) {
   }
 
   if (isUmlautOnlyMiss(typedLemma, form)) {
-    return { correct: false, missingUmlaut: true };
+    return {
+      correct: false,
+      missingUmlaut: true,
+      umlautSelect: umlautSelectInRaw(userRaw, typedLemma, form),
+    };
   }
 
   return { correct: false };
