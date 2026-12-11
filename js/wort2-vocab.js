@@ -256,37 +256,34 @@ export const VOCAB_CORE = [
   { id: 'vocab.nouns.spielzeug', domain: 'nouns', pos: 'noun', word: 'Spielzeug', trait: 'das', note: '-zeug collective → neuter', initialScore: 0 },
   { id: 'vocab.nouns.waschbecken', domain: 'nouns', pos: 'noun', word: 'Waschbecken', trait: 'das', note: 'Compound with das Becken → neuter', initialScore: 0 },
 
-  // --- CASE GOVERNANCE: ACCUSATIVE (Akk) ---
+  // --- CASE: Pack I (OFUDGE + Blue Danube + core one-case verbs) ---
   { id: 'vocab.case.sehen', domain: 'case', pos: 'verb', word: 'sehen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.haben', domain: 'case', pos: 'verb', word: 'haben', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.fuer', domain: 'case', pos: 'prep', word: 'für', trait: 'Akk', note: 'Accusative preposition', initialScore: 6 },
   { id: 'vocab.case.ohne', domain: 'case', pos: 'prep', word: 'ohne', trait: 'Akk', note: 'Accusative preposition', initialScore: 3 },
   { id: 'vocab.case.brauchen', domain: 'case', pos: 'verb', word: 'brauchen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.suchen', domain: 'case', pos: 'verb', word: 'suchen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
-  { id: 'vocab.case.nehmen', domain: 'case', pos: 'verb', word: 'nehmen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
-  { id: 'vocab.case.finden', domain: 'case', pos: 'verb', word: 'finden', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
-  { id: 'vocab.case.warten-auf', domain: 'case', pos: 'verb+prep', word: 'warten auf', trait: 'Akk', note: 'auf + Accusative', initialScore: 0 },
   { id: 'vocab.case.um', domain: 'case', pos: 'prep', word: 'um', trait: 'Akk', meaningAliases: ['about'], note: 'Accusative preposition', initialScore: 0 },
-  { id: 'vocab.case.durch', domain: 'case', pos: 'prep', word: 'durch', trait: 'Akk', note: 'Accusative preposition', initialScore: 3 },
-  { id: 'vocab.case.entlang', domain: 'case', pos: 'prep', word: 'entlang', trait: 'Akk', note: 'Often postposed after the noun → Accusative (den Weg entlang)', initialScore: 0 },
   { id: 'vocab.case.gegen', domain: 'case', pos: 'prep', word: 'gegen', trait: 'Akk', note: 'Accusative preposition', initialScore: 0 },
-
-  // --- CASE GOVERNANCE: DATIVE (Dat) ---
   { id: 'vocab.case.helfen', domain: 'case', pos: 'verb', word: 'helfen', trait: 'Dat', note: 'Dative verb', initialScore: 6 },
   { id: 'vocab.case.mit', domain: 'case', pos: 'prep', word: 'mit', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
   { id: 'vocab.case.aus', domain: 'case', pos: 'prep', word: 'aus', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
   { id: 'vocab.case.danken', domain: 'case', pos: 'verb', word: 'danken', trait: 'Dat', note: 'Dative verb', initialScore: 3 },
   { id: 'vocab.case.gefallen', domain: 'case', pos: 'verb', word: 'gefallen', trait: 'Dat', note: 'Dative verb', initialScore: 0 },
-  { id: 'vocab.case.passen-zu', domain: 'case', pos: 'verb+prep', word: 'passen zu', trait: 'Dat', note: 'zu + Dative', initialScore: 0 },
   { id: 'vocab.case.ausser', domain: 'case', pos: 'prep', word: 'außer', trait: 'Dat', note: 'Dative preposition', initialScore: 0 },
   { id: 'vocab.case.bei', domain: 'case', pos: 'prep', word: 'bei', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
   { id: 'vocab.case.nach', domain: 'case', pos: 'prep', word: 'nach', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
-  { id: 'vocab.case.seit', domain: 'case', pos: 'prep', word: 'seit', trait: 'Dat', note: 'Dative preposition', initialScore: 3 },
   { id: 'vocab.case.von', domain: 'case', pos: 'prep', word: 'von', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
   { id: 'vocab.case.zu', domain: 'case', pos: 'prep', word: 'zu', trait: 'Dat', note: 'Dative preposition', initialScore: 6 },
-  { id: 'vocab.case.antworten', domain: 'case', pos: 'verb', word: 'antworten', trait: 'Dat', note: 'Dative verb', initialScore: 3 },
+  { id: 'vocab.case.folgen', domain: 'case', pos: 'verb', word: 'folgen', trait: 'Dat', note: 'Dative verb', initialScore: 0 },
+
+  // --- CASE: Pack II (everyday Akk verbs + remaining one-case items) ---
+  { id: 'vocab.case.nehmen', domain: 'case', pos: 'verb', word: 'nehmen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
+  { id: 'vocab.case.finden', domain: 'case', pos: 'verb', word: 'finden', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
+  { id: 'vocab.case.durch', domain: 'case', pos: 'prep', word: 'durch', trait: 'Akk', note: 'Accusative preposition', initialScore: 3 },
+  { id: 'vocab.case.entlang', domain: 'case', pos: 'prep', word: 'entlang', trait: 'Akk', note: 'Often postposed after the noun → Accusative (den Weg entlang)', initialScore: 0 },
+  { id: 'vocab.case.seit', domain: 'case', pos: 'prep', word: 'seit', trait: 'Dat', note: 'Dative preposition', initialScore: 3 },
   { id: 'vocab.case.gehoeren', domain: 'case', pos: 'verb', word: 'gehören', trait: 'Dat', note: 'Dative verb', initialScore: 3 },
-  { id: 'vocab.case.passen', domain: 'case', pos: 'verb', word: 'passen', trait: 'Dat', note: 'Dative verb', initialScore: 3 },
   { id: 'vocab.case.kaufen', domain: 'case', pos: 'verb', word: 'kaufen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.essen', domain: 'case', pos: 'verb', word: 'essen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.trinken', domain: 'case', pos: 'verb', word: 'trinken', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
@@ -294,14 +291,6 @@ export const VOCAB_CORE = [
   { id: 'vocab.case.machen', domain: 'case', pos: 'verb', word: 'machen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.besuchen', domain: 'case', pos: 'verb', word: 'besuchen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
   { id: 'vocab.case.fragen', domain: 'case', pos: 'verb', word: 'fragen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
-  { id: 'vocab.case.zeigen', domain: 'case', pos: 'verb', word: 'zeigen', trait: 'Dat', note: 'Dative recipient (+ Accusative thing)', initialScore: 3 },
-  { id: 'vocab.case.geben', domain: 'case', pos: 'verb', word: 'geben', trait: 'Dat', note: 'Dative recipient (+ Accusative thing)', initialScore: 6 },
-  { id: 'vocab.case.erzaehlen', domain: 'case', pos: 'verb', word: 'erzählen', trait: 'Dat', note: 'Dative listener', initialScore: 3 },
-  { id: 'vocab.case.glauben', domain: 'case', pos: 'verb', word: 'glauben', trait: 'Dat', note: 'Dative verb', initialScore: 0 },
-  { id: 'vocab.case.folgen', domain: 'case', pos: 'verb', word: 'folgen', trait: 'Dat', note: 'Dative verb', initialScore: 0 },
-  { id: 'vocab.case.bitten-um', domain: 'case', pos: 'verb+prep', word: 'bitten um', trait: 'Akk', note: 'um + Accusative', initialScore: 0 },
-  { id: 'vocab.case.denken-an', domain: 'case', pos: 'verb+prep', word: 'denken an', trait: 'Akk', note: 'an + Accusative', initialScore: 0 },
-  { id: 'vocab.case.sprechen-mit', domain: 'case', pos: 'verb+prep', word: 'sprechen mit', trait: 'Dat', note: 'mit + Dative', initialScore: 3 },
 ];
 
 export const SCENE_NOUN_ENTRIES = [
@@ -802,24 +791,27 @@ export function buildWort2Vocab() {
     plurals: []
   };
 
-  // Assign Case packs
-  const CASE_PACK_1 = new Set([
-    'sehen', 'haben', 'für', 'ohne', 'brauchen', 'suchen', 'helfen', 'mit', 'aus', 'danken', 'bei', 'nach', 'von', 'zu'
+  // Case packs: I = OFUDGE + Blue Danube + core one-case verbs;
+  // II = everyday Akk verbs + remaining fixed preps / Dat verb.
+  const CASE_PACK_I = new Set([
+    'sehen', 'haben', 'für', 'ohne', 'brauchen', 'suchen', 'um', 'gegen',
+    'helfen', 'mit', 'aus', 'danken', 'gefallen', 'außer', 'bei', 'nach', 'von', 'zu', 'folgen',
   ]);
-  const CASE_PACK_2 = new Set([
-    'kaufen', 'essen', 'trinken', 'lesen', 'machen', 'geben', 'zeigen', 'besuchen', 'fragen',
-      'nehmen', 'finden', 'antworten', 'gehören', 'passen', 'durch', 'entlang', 'seit'
+  const CASE_PACK_II = new Set([
+    'nehmen', 'finden', 'durch', 'entlang', 'seit', 'gehören',
+    'kaufen', 'essen', 'trinken', 'lesen', 'machen', 'besuchen', 'fragen',
   ]);
   LEVEL_DEFINITIONS.case = [
-    { id: 1, title: 'Pack 1 · Core' },
-    { id: 2, title: 'Pack 2 · Everyday' },
-    { id: 3, title: 'Pack 3 · Patterns' }
+    { id: 1, title: 'Pack I' },
+    { id: 2, title: 'Pack II' },
   ];
   VOCAB_DATA.forEach(w => {
-    if (w.domain === 'case') {
-      if (CASE_PACK_1.has(w.word)) w.level = 1;
-      else if (CASE_PACK_2.has(w.word)) w.level = 2;
-      else w.level = 3;
+    if (w.domain !== 'case') return;
+    if (CASE_PACK_I.has(w.word)) w.level = 1;
+    else if (CASE_PACK_II.has(w.word)) w.level = 2;
+    else {
+      console.warn(`[wort2-vocab] case word missing pack assignment: ${w.word}`);
+      w.level = 1;
     }
   });
 

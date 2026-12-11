@@ -1,0 +1,333 @@
+/**
+ * Synthetic wrong-plural foils for Meaning MC (same noun only).
+ * Nominative plural target is always die + pluralForm.
+ */
+
+import { pluralEndingTrait, pluralHasUmlaut } from './wort2-dict.js';
+import {
+  normalizeMeaningAnswer,
+  parseGermanArticleLemma,
+  answersMatchAcceptSet,
+  getMeaningAcceptSet,
+} from './wort2-meaning.js';
+
+/** Lemmas that are already plural / have no useful singular→plural step. */
+export const PLURALIA_TANTUM = new Set(
+  [
+    'Eltern',
+    'Leute',
+    'Ferien',
+    'Geschwister',
+    'Möbel',
+    'Kosten',
+    'Trümmer',
+  ].map((s) => s.toLowerCase()),
+);
+
+const MUTABLE_VOWEL_RE = /au|[aou]/gi;
+
+/** Last mutable vowel span in stem: au first preference at end, else a/o/u. */
+export function findLastMutableVowel(stem) {
+  const s = String(stem || '');
+  let best = null;
+  for (let i = 0; i < s.length; i++) {
+    if (i + 1 < s.length && s.slice(i, i + 2).toLowerCase() === 'au') {
+      best = { start: i, end: i + 2, kind: 'au' };
+      i += 1;
+      continue;
+    }
+    const ch = s[i];
+    if (/[aouAOU]/.test(ch) && !/[äöüÄÖÜ]/.test(ch)) {
+      // Skip the 'a' that starts 'au' (already handled).
+      if (i + 1 < s.length && s.slice(i, i + 2).toLowerCase() === 'au') continue;
+      best = { start: i, end: i + 1, kind: ch.toLowerCase() };
+    }
+  }
+  return best;
+}
+
+export function applyUmlautToLastMutable(stem) {
+  const s = String(stem || '');
+  const hit = findLastMutableVowel(s);
+  if (!hit) return s;
+  const map = { a: 'ä', o: 'ö', u: 'ü', au: 'äu', A: 'Ä', O: 'Ö', U: 'Ü', Au: 'Äu', AU: 'ÄU' };
+  const raw = s.slice(hit.start, hit.end);
+  const repl =
+    map[raw] ||
+    map[raw.toLowerCase()] ||
+    (hit.kind === 'au' ? (raw[0] === raw[0].toUpperCase() ? 'Äu' : 'äu') : null);
+  if (!repl) return s;
+  return s.slice(0, hit.start) + repl + s.slice(hit.end);
+}
+
+/** ä/ö/ü/äu → a/o/u/au (for umlaut-miss compare). */
+export function stripUmlauts(stem) {
+  return String(stem || '')
+    .replace(/äu/gi, (m) => (m[0] === 'Ä' ? 'Au' : 'au'))
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/Ä/g, 'A')
+    .replace(/Ö/g, 'O')
+    .replace(/Ü/g, 'U');
+}
+
+export function hasMutableVowel(stem) {
+  return !!findLastMutableVowel(stem);
+}
+
+/**
+ * -el/-er/-en/-chen/-lein stems: avoid stacking -e/-en/-er.
+ * Longer suffixes win (-chen before -en).
+ */
+export function isFragilePluralStem(lemma) {
+  const lower = String(lemma || '').toLowerCase();
+  if (/(chen|lein)$/.test(lower)) return true;
+  if (/(ung|heit|keit|schaft|ion|tät|ik)$/.test(lower)) return false;
+  return /(?:el|er|en)$/.test(lower);
+}
+
+export function joinPluralEnding(stem, ending) {
+  const base = String(stem || '');
+  const e = ending == null ? '—' : String(ending);
+  if (!e || e === '—' || e === '-') return base;
+  if (e === 'n') {
+    if (/e$/i.test(base)) return `${base}n`;
+    return `${base}n`;
+  }
+  return `${base}${e}`;
+}
+
+function trueEndingKey(plural) {
+  return pluralEndingTrait(plural?.ending) || plural?.ending || null;
+}
+
+function preferredFoilEndings(trait) {
+  switch (trait) {
+    case '+e':
+      return ['—', 'en', 'er'];
+    case '+en':
+      return ['—', 'e'];
+    case '+er':
+      return ['—', 'e'];
+    case '+s':
+      return ['—', 'e'];
+    case '—':
+      return ['e', 'en'];
+    default:
+      return ['—', 'e', 'en'];
+  }
+}
+
+function endingToken(ending) {
+  if (!ending || ending === '—' || ending === '-') return '—';
+  if (ending === 'n') return 'n';
+  return String(ending);
+}
+
+/**
+ * @param {string} lemma singular
+ * @param {{ form: string, stem?: string, ending?: string, umlaut?: boolean }|null} plural
+ * @returns {string[]} bare plural-form foils (no article), same noun only
+ */
+export function generatePluralMcFoils(lemma, plural) {
+  const singular = String(lemma || '').trim();
+  const form = String(plural?.form || '').trim();
+  if (!singular || !form) return [];
+
+  const trait = trueEndingKey(plural);
+  const trueEnd = endingToken(plural?.ending);
+  const hasUmlaut = !!(plural?.umlaut || pluralHasUmlaut(singular, plural));
+  const fragile = isFragilePluralStem(singular);
+  const out = new Set();
+
+  const add = (cand) => {
+    const c = String(cand || '').trim();
+    if (!c || c === form) return;
+    out.add(c);
+  };
+
+  // Zero-change foil when plural differs from singular.
+  if (singular !== form) add(singular);
+
+  // Ending foils
+  for (const end of preferredFoilEndings(trait)) {
+    const tok = endingToken(end);
+    if (fragile) {
+      // Prefer -n / -s traps instead of -e/-en/-er stacking.
+      continue;
+    }
+    if (tok === '—') add(singular);
+    else if (tok === trueEnd && !hasUmlaut) continue;
+    else add(joinPluralEnding(singular, tok === '—' ? '—' : tok));
+  }
+
+  if (fragile || trait === '—') {
+    add(`${singular}n`); // dative-plural lookalike
+    add(`${singular}s`); // English-interference
+  }
+
+  // Productive feminine suffixes: foil with zero / short ending
+  if (/(ung|heit|keit|schaft|ion)$/i.test(singular)) {
+    add(singular);
+    add(joinPluralEnding(singular, 'e'));
+  }
+
+  // -in → missing double-n (Lehrerinen vs Lehrerinnen)
+  if (/in$/i.test(singular) && /innen$/i.test(form)) {
+    add(`${singular}en`);
+  }
+
+  // Umlaut foils (skip productive -ung/-heit/… — they never umlaut)
+  const productiveNoUmlaut = /(ung|heit|keit|schaft|ion|tät|chen|lein)$/i.test(singular);
+  if (hasUmlaut) {
+    // Prefer stripping umlaut from the true plural (Mutter←Mütter, Bahnhofe←Bahnhöfe)
+    // instead of re-joining singular+ending (which yields Lehrener / Mutterer).
+    add(stripUmlauts(form));
+  } else if (!productiveNoUmlaut && !fragile && hasMutableVowel(singular)) {
+    const um = applyUmlautToLastMutable(singular);
+    if (um !== singular) {
+      add(joinPluralEnding(um, trueEnd === '—' ? '—' : trueEnd));
+    }
+  }
+
+  return [...out].filter((c) => c !== form);
+}
+
+/** Pick up to `max` foils; caller builds die + form labels. */
+export function pickPluralMcFoils(lemma, plural, max = 3) {
+  const all = generatePluralMcFoils(lemma, plural);
+  // Prefer diverse: shuffle lightly but keep stable-ish order for tests via slice
+  const copy = [...all];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, Math.max(0, max));
+}
+
+export function formatNominativePlural(pluralForm) {
+  const form = String(pluralForm || '').trim();
+  return form ? `die ${form}` : '';
+}
+
+export function isPluraliaTantum(wordObj) {
+  if (!wordObj) return false;
+  if (wordObj.pluralOnly || wordObj.pluraliaTantum) return true;
+  const lemma = String(wordObj.word || wordObj.lemma || '').trim().toLowerCase();
+  return PLURALIA_TANTUM.has(lemma);
+}
+
+/** Noun eligible for plural-form Meaning once Learned+. */
+export function canOfferPluralMeaningCard(wordObj) {
+  if (!wordObj) return false;
+  if (wordObj.pos && wordObj.pos !== 'noun') return false;
+  const plural = String(wordObj.pluralForm || '').trim();
+  if (!plural) return false;
+  if (isPluraliaTantum(wordObj)) return false;
+  // Need a singular surface distinct enough to cue.
+  const singular = String(wordObj.word || '').trim();
+  if (!singular) return false;
+  return true;
+}
+
+export function getPluralAcceptSet(wordObj) {
+  const form = String(wordObj?.pluralForm || '').trim();
+  const out = new Set();
+  if (!form) return out;
+  const full = normalizeMeaningAnswer(formatNominativePlural(form));
+  if (full) out.add(full);
+  return out;
+}
+
+export function isUmlautOnlyMiss(typedLemma, pluralForm) {
+  const typed = String(typedLemma || '').trim();
+  const form = String(pluralForm || '').trim();
+  if (!typed || !form) return false;
+  if (normalizeMeaningAnswer(typed) === normalizeMeaningAnswer(form)) return false;
+  return (
+    normalizeMeaningAnswer(stripUmlauts(typed)) === normalizeMeaningAnswer(stripUmlauts(form)) &&
+    stripUmlauts(form) !== form
+  );
+}
+
+/**
+ * Score typed nominative plural (die + pluralForm).
+ * Soft misses (in priority order): English gloss → missing article → umlaut.
+ */
+export function scoreTypedPluralAnswer(userRaw, wordObj) {
+  const form = String(wordObj?.pluralForm || '').trim();
+  if (!form) return { correct: false };
+  const accept = getPluralAcceptSet(wordObj);
+  if (answersMatchAcceptSet(userRaw, accept)) {
+    return { correct: true };
+  }
+
+  // Gloss reflex: typed the English meaning instead of the German plural.
+  if (answersMatchAcceptSet(userRaw, getMeaningAcceptSet(wordObj))) {
+    return { correct: false, usedEnglishGloss: true };
+  }
+
+  const { article, lemma } = parseGermanArticleLemma(userRaw);
+  const typedLemma = lemma || String(userRaw || '').trim();
+  const bare = normalizeMeaningAnswer(form);
+  const typed = normalizeMeaningAnswer(typedLemma);
+
+  // Bare correct plural (or umlaut-stripped bare) → article first.
+  if (!article) {
+    if (typed === bare || isUmlautOnlyMiss(typedLemma, form)) {
+      return { correct: false, missingArticle: true, article: 'die' };
+    }
+    return { correct: false };
+  }
+
+  if (article !== 'die') {
+    if (typed === bare || isUmlautOnlyMiss(typedLemma, form)) {
+      return { correct: false, wrongArticle: true, article: 'die' };
+    }
+    return { correct: false };
+  }
+
+  if (isUmlautOnlyMiss(typedLemma, form)) {
+    return { correct: false, missingUmlaut: true };
+  }
+
+  return { correct: false };
+}
+
+/**
+ * Build MC options for plural form: die + correct / foils.
+ * Uses 3 total options when fewer than 3 foils exist.
+ */
+export function buildPluralMeaningMcOptions(wordObj, { random = Math.random } = {}) {
+  const lemma = String(wordObj?.word || '').trim();
+  const form = String(wordObj?.pluralForm || '').trim();
+  const plural = {
+    form,
+    stem: wordObj.pluralStem || lemma,
+    ending: wordObj.pluralEnding,
+    umlaut: !!wordObj.hasUmlaut,
+  };
+  const foils = generatePluralMcFoils(lemma, plural);
+  // Deterministic-ish pick without importing rng mess: shuffle via random
+  const shuffled = [...foils];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const picked = shuffled.slice(0, 3);
+  const correctLabel = formatNominativePlural(form);
+  const options = [
+    { label: correctLabel, wordId: wordObj.id, correct: true },
+    ...picked.map((f, i) => ({
+      label: formatNominativePlural(f),
+      wordId: `${wordObj.id}:foil:${i}`,
+      correct: false,
+    })),
+  ];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return options;
+}
