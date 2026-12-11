@@ -1988,7 +1988,7 @@
           <div class="wm-mark w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs">WM</div>
           <div>
             <h1 class="wm-display text-base font-semibold tracking-tight leading-none">WortMatch</h1>
-            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5" style="color:var(--muted)">German grammar sort · html pm8</p>
+            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5" style="color:var(--muted)">German grammar sort</p>
           </div>
         </button>
         <div id="wort-brand-menu-panel" class="wm-brand-menu-panel" role="menu" hidden>
@@ -2478,7 +2478,7 @@
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.pm8.js').catch((err) => {
+    import('./js/wort2-app.js?v=20261211-plural-meaning8').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
