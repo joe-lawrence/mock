@@ -860,7 +860,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer9';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer13';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -2685,6 +2685,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       hideMeaningActionPanels();
 
+      const cardEl = document.getElementById('meaning-card');
+      // Hide until prompt / direction / karaoke layout are settled — avoids resize flicker.
+      if (cardEl) cardEl.classList.add('is-preparing');
+
       document.getElementById('meaning-counter').textContent =
         `${(meaningState.served || 0) + 1}`;
       fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
@@ -2729,7 +2733,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             card.direction === 'de-en' || card.mode === 'plural',
           );
         }
-        scheduleWordScroll(document.getElementById('meaning-card') || promptEl);
       }
       const directionEl = document.getElementById('meaning-direction');
       if (directionEl) {
@@ -2746,7 +2749,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('meaning-article-hint')?.classList.add('hidden');
       hideMeaningAnswerPanel();
 
-      const cardEl = document.getElementById('meaning-card');
       if (cardEl) {
         cardEl.style.borderColor = 'var(--line-strong)';
         cardEl.dataset.answerRevealed = '0';
@@ -2764,29 +2766,31 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           input.value = '';
           input.disabled = false;
           input.placeholder = '';
-          requestAnimationFrame(() => {
-            // preventScroll: let the keyboard overlay; do not scroll the page up.
+        }
+      }
+
+      // Stop prior cue; mount DE karaoke before unhiding so the card doesn’t grow later.
+      stopSpeech();
+      clearDictKaraoke('meaning-karaoke');
+      const speakDeCue = card.direction === 'de-en' || card.mode === 'plural';
+      if (speakDeCue) {
+        speakMeaningCue(wordObj, { pluralAnswer: false });
+      }
+
+      requestAnimationFrame(() => {
+        scheduleWordScroll(cardEl || promptEl);
+        cardEl?.classList.remove('is-preparing');
+        if (card.format === 'type') {
+          const input = document.getElementById('meaning-type-input');
+          if (input) {
             try {
               input.focus({ preventScroll: true });
             } catch (_) {
               input.focus();
             }
-          });
+          }
         }
-      }
-
-      // Stop prior cue; DE prompts get TTS + karaoke (EN cues stay silent to avoid spoilers).
-      stopSpeech();
-      clearDictKaraoke('meaning-karaoke');
-      if (card.direction === 'de-en' || card.mode === 'plural') {
-        const spoken = wordObj;
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            if (!meaningState || meaningState.queue[meaningState.index] !== spoken) return;
-            speakMeaningCue(spoken, { pluralAnswer: false });
-          }, 0);
-        });
-      }
+      });
     }
 
     function advanceMeaningCard(delayMs = 700) {
@@ -2931,6 +2935,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         cardEl.classList.add('has-answer-revealed');
         cardEl.title = 'Long-press for dictionary';
       }
+      // Cue shrank — remeasure marquee after the size transition.
+      scheduleWordScroll(cardEl || document.getElementById('meaning-prompt'));
 
       // Wrong: one-line “Your answer: … ✗”. Correct: no strip — green answer key + corner ✓.
       const strip = document.getElementById('meaning-user-strip');
@@ -3864,15 +3870,17 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         mode: null,
       };
       if (!nodes.length) {
-        setKaraokePlaying(karaokeRootId, true);
         speakGermanUtterance(phrase, gen, () => {
           if (gen === piperSpeakGen) setKaraokePlaying(karaokeRootId, false);
           if (onDone) onDone();
+        }, {
+          onStart: () => {
+            if (gen === piperSpeakGen) setKaraokePlaying(karaokeRootId, true);
+          },
         });
         return;
       }
 
-      setKaraokePlaying(karaokeRootId, true);
       playKaraokeFlow(phrase, syllables, nodes, {
         timers: dictKaraokeTimers,
         getMsPerChar: () => ttsMsPerChar,
@@ -3883,8 +3891,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           speakGermanUtterance(text, gen, null, {
             ...speakOpts,
             onStart: (info) => {
-              if (gen === piperSpeakGen) enterKaraokePhoneticMode(karaokeRootId);
+              if (gen === piperSpeakGen) {
+                // Waveform only while audio is actually playing (not during Piper warmup).
+                setKaraokePlaying(karaokeRootId, true);
+                enterKaraokePhoneticMode(karaokeRootId);
+              }
               speakOpts?.onStart?.(info);
+            },
+            onEnd: () => {
+              if (gen === piperSpeakGen) setKaraokePlaying(karaokeRootId, false);
+              speakOpts?.onEnd?.();
             },
           });
         },
@@ -6349,7 +6365,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
       el.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        if (e.target?.closest?.('button, input, a, [data-karaoke-replay]')) return;
+        if (e.target?.closest?.('button, input, a, [data-karaoke-replay], .wm-karaoke-row')) return;
         if (!isMeaningAnswerRevealed()) return;
         holdPointer = e.pointerId;
         holdX = e.clientX;
@@ -6893,12 +6909,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (e.target === elSkylineModal) closePackSkyline();
     });
 
+    // Waveform icon stays decorative; the whole karaoke row is the replay hit target.
     document.querySelectorAll('[data-karaoke-replay]').forEach((btn) => {
       btn.innerHTML = ICON_SYM_VOICE_WAVE_SVG;
-      btn.addEventListener('click', (e) => {
+    });
+    document.querySelectorAll('.wm-karaoke-row').forEach((row) => {
+      row.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const rootId = btn.dataset.karaokeReplay;
+        const rootId = row.querySelector('[data-karaoke-replay]')?.dataset?.karaokeReplay;
         if (rootId) replayDictKaraoke(rootId);
       });
     });
@@ -7200,7 +7219,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'meaning-answer9';
+      document.documentElement.dataset.wortBoot = 'meaning-answer13';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {
