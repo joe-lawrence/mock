@@ -529,6 +529,15 @@
       font-weight: 650;
       text-align: left;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .wm-meaning-mc button .wm-meaning-plural-icon {
+      color: var(--muted);
+    }
+    .wm-meaning-mc button .wm-meaning-mc-label {
+      min-width: 0;
     }
     .wm-meaning-mc button:active {
       transform: scale(0.99);
@@ -595,48 +604,69 @@
       color: var(--ink);
       font-size: 0.95rem;
     }
-    .wm-meaning-type-field.has-plural-icon input {
-      padding-left: 2.35rem;
+    .wm-meaning-type-field.has-lang-icon input {
+      padding-left: 2.05rem;
+    }
+    .wm-meaning-type-field.has-lang-icon.has-plural-icon input {
+      padding-left: 3.15rem;
     }
     .wm-meaning-type-row input:focus {
       outline: 2px solid var(--signal);
       outline-offset: 1px;
+    }
+    .wm-meaning-type-lang {
+      position: absolute;
+      left: 0.55rem;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.18rem;
+      color: var(--muted);
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+    .wm-meaning-type-lang.hidden {
+      display: none !important;
+    }
+    .wm-meaning-type-lang-code {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: inherit;
     }
     .wm-meaning-plural-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: var(--muted);
+      color: inherit;
       line-height: 0;
     }
     .wm-meaning-plural-icon.hidden {
       display: none !important;
     }
     .wm-meaning-plural-icon svg {
-      width: 1.15rem;
-      height: 1.15rem;
+      width: 1.05rem;
+      height: 1.05rem;
       display: block;
     }
-    .wm-meaning-type-field .wm-meaning-plural-icon {
-      position: absolute;
-      left: 0.7rem;
-      top: 50%;
-      transform: translateY(-50%);
-      pointer-events: none;
+    .wm-meaning-direction {
+      margin: 0;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--amber);
     }
-    .wm-dict-header .wm-meaning-plural-icon {
-      margin-top: 0.15rem;
-      width: 1.55rem;
-      height: 1.55rem;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: color-mix(in srgb, var(--amber) 14%, var(--surface));
-      color: var(--ink);
+    .wm-meaning-direction-em {
+      text-decoration: underline;
+      text-underline-offset: 0.12em;
     }
-    .wm-dict-header .wm-meaning-plural-icon svg {
-      width: 0.95rem;
-      height: 0.95rem;
+    .wm-meaning-direction.hidden {
+      display: none !important;
     }
     .wm-meaning-citation {
       font-size: 0.8rem;
@@ -703,29 +733,142 @@
       color: var(--ink);
     }
     #meaning-card.has-answer-revealed,
-    #meaning-card.has-answer-revealed * {
+    #meaning-card.has-answer-revealed *,
+    #meaning-answer-panel.has-answer-revealed,
+    #meaning-answer-panel.has-answer-revealed * {
       /* Selection fights long-press (tiny pointermove cancels the hold). */
       user-select: none !important;
       -webkit-user-select: none !important;
       cursor: pointer;
     }
-    .wm-meaning-answer-hr {
-      border: 0;
-      border-top: 1px solid var(--line-strong);
-      margin: 0.35rem 0 0.15rem;
+    .wm-meaning-answer-panel {
       width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
     }
-    .wm-meaning-feedback {
-      min-height: 1.25rem;
-      font-size: 0.8rem;
-      font-weight: 750;
-      line-height: 1.35;
+    .wm-meaning-answer-panel.hidden {
+      display: none !important;
     }
-    .wm-meaning-feedback .wm-fb-ok {
+    .wm-meaning-user-strip {
+      display: none;
+      align-items: center;
+      gap: 0.45rem;
+      width: 100%;
+      min-width: 0;
+      padding: 0.65rem 0.85rem;
+      border-radius: 0.9rem;
+      border: 1.5px solid var(--bad);
+      background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+      font-size: 0.9rem;
+      font-weight: 650;
+      line-height: 1.25;
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(0.7rem);
+    }
+    .wm-meaning-user-strip.is-shown {
+      display: flex;
+    }
+    .wm-meaning-user-strip.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.22s ease, transform 0.28s ease;
+    }
+    .wm-meaning-user-strip.is-arrive-mc {
+      transition: opacity 0.2s ease, transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .wm-meaning-user-label {
+      flex: 0 0 auto;
+      font-weight: 650;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .wm-meaning-user-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: 700;
+    }
+    .wm-meaning-user-mark {
+      flex: 0 0 auto;
+      font-size: 0.95rem;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--bad);
+    }
+    .wm-meaning-user-reason {
+      flex: 0 0 auto;
+      font-size: 0.72rem;
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .wm-meaning-answer-key {
+      position: relative;
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 1rem;
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .wm-meaning-answer-key.is-ok {
+      border-color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+      padding-right: 2.1rem;
+    }
+    .wm-meaning-answer-ok-mark {
+      display: none;
+      position: absolute;
+      top: 0.55rem;
+      right: 0.65rem;
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1;
       color: var(--ok);
     }
-    .wm-meaning-feedback .wm-fb-bad {
-      color: var(--bad);
+    .wm-meaning-answer-key.is-ok .wm-meaning-answer-ok-mark {
+      display: block;
+    }
+    .wm-meaning-answer-line {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+    .wm-meaning-answer-line .wm-meaning-plural-icon {
+      color: var(--muted);
+    }
+    .wm-meaning-answer-line .prompt-lang {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      flex: 1 1 auto;
+      font: inherit;
+      color: inherit;
+      font-weight: inherit;
+    }
+    .wm-meaning-answer-line .lang-flag {
+      flex: 0 0 auto;
+      width: 1.35rem;
+      height: 0.9rem;
+      display: block;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+    }
+    .wm-meaning-answer-line .prompt-lang-text {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    #meaning-answer-karaoke-row {
+      margin-top: 0.15rem;
     }
     .wm-meaning-rate {
       display: grid;
@@ -2168,11 +2311,6 @@
       <div id="meaning-card" class="wm-surface wm-selectable w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
         <div class="wm-dict-header">
           <h2 id="meaning-prompt" class="wm-display text-2xl font-semibold tracking-tight min-w-0 flex-1 text-left">Zeitung</h2>
-          <!-- Material Icons "group" — Apache License 2.0 — Copyright Google LLC
-               https://www.apache.org/licenses/LICENSE-2.0 -->
-          <span id="meaning-plural-mark" class="wm-meaning-plural-icon hidden" aria-label="Plural form" title="Plural form">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-          </span>
           <span id="meaning-score-pill" class="bank-tier-pill wm-dict-score-pill" aria-hidden="true">0</span>
         </div>
         <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
@@ -2182,28 +2320,48 @@
             <p id="meaning-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
           </div>
         </div>
-        <p id="meaning-citation" class="wm-meaning-citation hidden text-left"></p>
-        <p id="meaning-study-gloss" class="wm-meaning-study-gloss hidden text-left"></p>
-        <hr id="meaning-answer-hr" class="wm-meaning-answer-hr hidden" />
-        <div id="meaning-feedback" class="wm-meaning-feedback text-left" aria-live="polite"></div>
+        <p id="meaning-direction" class="wm-meaning-direction hidden">Give the English translation</p>
       </div>
       <!-- Type field sits under the cue so the iOS keyboard doesn’t cover/push a bottom footer input. -->
       <div id="meaning-type-actions" class="hidden space-y-2 w-full max-w-[340px] mt-3 shrink-0">
-        <p id="meaning-article-hint" class="hidden text-center text-[13px] font-semibold leading-snug" style="color:var(--amber)">Reminder: add the article!</p>
         <div class="wm-meaning-type-row">
           <div id="meaning-type-field" class="wm-meaning-type-field">
-            <!-- Material Icons "group" — Apache License 2.0 — Copyright Google LLC -->
-            <span id="meaning-plural-icon" class="wm-meaning-plural-icon hidden" aria-label="Plural form" title="Plural form">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+            <span id="meaning-type-lang" class="wm-meaning-type-lang hidden" aria-hidden="true">
+              <span id="meaning-type-lang-code" class="wm-meaning-type-lang-code">DE</span>
+              <!-- Material Icons "group" — Apache License 2.0 — Copyright Google LLC -->
+              <span id="meaning-plural-icon" class="wm-meaning-plural-icon hidden" aria-label="Plural form" title="Plural form">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+              </span>
             </span>
-            <input id="meaning-type-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the answer" />
+            <input id="meaning-type-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="" />
           </div>
           <button id="btn-meaning-check" type="button" class="wm-chip px-3 py-2 text-xs font-bold shrink-0">Check</button>
         </div>
+        <p id="meaning-article-hint" class="hidden text-center text-[13px] font-semibold leading-snug" style="color:var(--amber)">Reminder: add the article!</p>
       </div>
     </main>
 
     <footer class="shrink-0 pb-1 space-y-2 w-full max-w-[340px] mx-auto">
+      <div id="meaning-answer-panel" class="wm-meaning-answer-panel hidden" title="Long-press for dictionary">
+        <div id="meaning-user-strip" class="wm-meaning-user-strip" aria-live="polite">
+          <span class="wm-meaning-user-label">Your answer:</span>
+          <span id="meaning-user-text" class="wm-meaning-user-text wm-word-scroll"></span>
+          <span id="meaning-user-reason" class="wm-meaning-user-reason hidden"></span>
+          <span id="meaning-user-mark" class="wm-meaning-user-mark" aria-hidden="true">✗</span>
+        </div>
+        <div id="meaning-answer-key" class="wm-meaning-answer-key">
+          <span id="meaning-answer-ok-mark" class="wm-meaning-answer-ok-mark" aria-hidden="true">✓</span>
+          <div id="meaning-answer-line" class="wm-meaning-answer-line"></div>
+          <div id="meaning-answer-karaoke-row" class="wm-karaoke-row hidden">
+            <button type="button" id="btn-meaning-answer-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-answer-karaoke" aria-label="Replay answer pronunciation"></button>
+            <div class="wm-karaoke-stack">
+              <div id="meaning-answer-karaoke" class="wm-dict-karaoke" lang="de" translate="no" aria-live="polite"></div>
+              <p id="meaning-answer-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
+            </div>
+          </div>
+          <p id="meaning-citation" class="wm-meaning-citation hidden text-left"></p>
+        </div>
+      </div>
       <div id="meaning-mc-actions" class="wm-meaning-mc hidden"></div>
       <div id="meaning-rate-actions" class="hidden">
         <p class="wm-meaning-rate-prompt">How well did you know it?</p>
@@ -2471,14 +2629,14 @@
       setTimeout(function () {
         var s = document.documentElement.dataset.wortBoot;
         // Intentionally do NOT treat pack-gear2 as success — forces noticing stale cache.
-        if (s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
+        if (s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
         if (s === 'loading') show('JS still loading…');
         else show('JS failed to load');
       }, 6000);
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261211-plural-meaning8').catch((err) => {
+    import('./js/wort2-app.js?v=20261211-meaning-answer9').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

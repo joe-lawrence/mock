@@ -24,6 +24,9 @@ export const PLURALIA_TANTUM = new Set(
   ].map((s) => s.toLowerCase()),
 );
 
+/** Mass / abstract nouns whose stored plural isn’t a beginner drill (e.g. Wässer). */
+export const NO_BEGINNER_PLURAL = new Set(['wasser']);
+
 const MUTABLE_VOWEL_RE = /au|[aou]/gi;
 
 /** Last mutable vowel span in stem: au first preference at end, else a/o/u. */
@@ -222,12 +225,12 @@ export function isPluraliaTantum(wordObj) {
 export function canOfferPluralMeaningCard(wordObj) {
   if (!wordObj) return false;
   if (wordObj.pos && wordObj.pos !== 'noun') return false;
+  const singular = String(wordObj.word || wordObj.lemma || '').trim();
+  if (!singular) return false;
+  if (NO_BEGINNER_PLURAL.has(singular.toLowerCase())) return false;
   const plural = String(wordObj.pluralForm || '').trim();
   if (!plural) return false;
   if (isPluraliaTantum(wordObj)) return false;
-  // Need a singular surface distinct enough to cue.
-  const singular = String(wordObj.word || '').trim();
-  if (!singular) return false;
   return true;
 }
 
@@ -240,14 +243,19 @@ export function getPluralAcceptSet(wordObj) {
   return out;
 }
 
+/**
+ * True when typed and true plural match after stripping umlauts but differ
+ * with umlauts on — covers missing umlaut (Baume vs Bäume) and extra umlaut
+ * (Wägen vs Wagen).
+ */
 export function isUmlautOnlyMiss(typedLemma, pluralForm) {
   const typed = String(typedLemma || '').trim();
   const form = String(pluralForm || '').trim();
   if (!typed || !form) return false;
   if (normalizeMeaningAnswer(typed) === normalizeMeaningAnswer(form)) return false;
   return (
-    normalizeMeaningAnswer(stripUmlauts(typed)) === normalizeMeaningAnswer(stripUmlauts(form)) &&
-    stripUmlauts(form) !== form
+    normalizeMeaningAnswer(stripUmlauts(typed)) ===
+    normalizeMeaningAnswer(stripUmlauts(form))
   );
 }
 

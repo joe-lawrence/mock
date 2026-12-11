@@ -131,6 +131,14 @@ describe('wort2-plural-foils', () => {
       }),
       true,
     );
+    assert.equal(
+      canOfferPluralMeaningCard({
+        word: 'Wasser',
+        pos: 'noun',
+        pluralForm: 'Wässer',
+      }),
+      false,
+    );
   });
 
   it('types: article nudge before umlaut nudge', () => {
@@ -145,6 +153,15 @@ describe('wort2-plural-foils', () => {
 
     assert.equal(scoreTypedPluralAnswer('die Bäume', w).correct, true);
     assert.equal(isUmlautOnlyMiss('Baume', 'Bäume'), true);
+  });
+
+  it('types: extra umlaut also soft-nudges', () => {
+    const w = { word: 'Wagen', pluralForm: 'Wagen' };
+    assert.equal(isUmlautOnlyMiss('Wägen', 'Wagen'), true);
+    const um = scoreTypedPluralAnswer('die Wägen', w);
+    assert.equal(um.missingUmlaut, true);
+    assert.equal(um.correct, false);
+    assert.equal(scoreTypedPluralAnswer('die Wagen', w).correct, true);
   });
 
   it('types: English gloss nudges before counting a miss', () => {

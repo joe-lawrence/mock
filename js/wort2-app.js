@@ -33,7 +33,7 @@ import {
       buildPluralMeaningMcOptions,
       formatNominativePlural,
       scoreTypedPluralAnswer,
-    } from './wort2-plural-foils.js?v=plural-foils3';
+    } from './wort2-plural-foils.js?v=plural-foils5';
     import { flaggedCueHtml } from './lang-flags.js?v=1202flagalign';
     import {
       playKaraokeFlow,
@@ -860,7 +860,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok plural-meaning8';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer9';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -1117,7 +1117,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function stopSpeech() {
       piperSpeakGen += 1;
       clearKaraokeTimers(dictKaraokeTimers);
-      document.querySelectorAll('#trans-karaoke .wm-syl.is-active, #meaning-karaoke .wm-syl.is-active').forEach((el) => {
+      document.querySelectorAll('#trans-karaoke .wm-syl.is-active, #meaning-karaoke .wm-syl.is-active, #meaning-answer-karaoke .wm-syl.is-active').forEach((el) => {
         el.classList.remove('is-active');
       });
       document.querySelectorAll('[data-karaoke-replay].playing').forEach((btn) => {
@@ -2307,7 +2307,41 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (appState.speechEnabled) warmPiperVoice();
     }
 
+    /** Material Icons "group" — Apache License 2.0 — Copyright Google LLC */
+    const MEANING_PLURAL_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>';
+
+    function hideMeaningAnswerPanel() {
+      const panel = document.getElementById('meaning-answer-panel');
+      if (panel) {
+        panel.classList.add('hidden');
+        panel.classList.remove('has-answer-revealed');
+        panel.removeAttribute('title');
+      }
+      const strip = document.getElementById('meaning-user-strip');
+      if (strip) {
+        strip.classList.remove('is-shown', 'is-visible', 'is-arrive-mc', 'is-arrive-type');
+      }
+      const userText = document.getElementById('meaning-user-text');
+      if (userText) {
+        userText.textContent = '';
+        userText.classList.remove('is-overflowing');
+      }
+      const reasonEl = document.getElementById('meaning-user-reason');
+      if (reasonEl) {
+        reasonEl.textContent = '';
+        reasonEl.classList.add('hidden');
+      }
+      const answerKey = document.getElementById('meaning-answer-key');
+      answerKey?.classList.remove('is-ok');
+      const answerLine = document.getElementById('meaning-answer-line');
+      if (answerLine) answerLine.innerHTML = '';
+      document.getElementById('meaning-citation')?.classList.add('hidden');
+      clearDictKaraoke('meaning-answer-karaoke');
+    }
+
     function hideMeaningActionPanels() {
+      hideMeaningAnswerPanel();
       document.getElementById('meaning-mc-actions')?.classList.add('hidden');
       document.getElementById('meaning-type-actions')?.classList.add('hidden');
       document.getElementById('meaning-rate-actions')?.classList.add('hidden');
@@ -2505,10 +2539,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const mcEl = document.getElementById('meaning-mc-actions');
       if (!mcEl) return;
       mcEl.classList.remove('hidden');
+      const pluralPrefix =
+        card.mode === 'plural'
+          ? `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`
+          : '';
       const optsHtml = (card.options || [])
         .map(
           (opt, i) => `
-        <button type="button" data-meaning-opt="${i}">${escapeBankHtml(opt.label)}</button>
+        <button type="button" data-meaning-opt="${i}">${pluralPrefix}<span class="wm-meaning-mc-label">${escapeBankHtml(opt.label)}</span></button>
       `
         )
         .join('');
@@ -2653,14 +2691,23 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const promptEl = document.getElementById('meaning-prompt');
       const isPluralCard = card.mode === 'plural';
-      const isPluralType = isPluralCard && card.format === 'type';
-      const pluralMark = document.getElementById('meaning-plural-mark');
-      const pluralIcon = document.getElementById('meaning-plural-icon');
+      const isTypeCard = card.format === 'type';
+      const isPluralType = isPluralCard && isTypeCard;
       const typeField = document.getElementById('meaning-type-field');
-      // Type cards: icon lives in the text box. MC: compact mark by the cue.
-      if (pluralMark) pluralMark.classList.toggle('hidden', !isPluralCard || isPluralType);
+      const typeLang = document.getElementById('meaning-type-lang');
+      const typeLangCode = document.getElementById('meaning-type-lang-code');
+      const pluralIcon = document.getElementById('meaning-plural-icon');
+      // Type field lang chip: EN | DE | DE+plural SVG (same muted color as the icon).
+      if (typeField) {
+        typeField.classList.toggle('has-lang-icon', isTypeCard);
+        typeField.classList.toggle('has-plural-icon', isPluralType);
+      }
+      if (typeLang) typeLang.classList.toggle('hidden', !isTypeCard);
+      if (typeLangCode) {
+        typeLangCode.textContent =
+          isTypeCard && !isPluralCard && card.direction === 'de-en' ? 'EN' : 'DE';
+      }
       if (pluralIcon) pluralIcon.classList.toggle('hidden', !isPluralType);
-      if (typeField) typeField.classList.toggle('has-plural-icon', isPluralType);
       if (promptEl) {
         // DE→EN / plural: German cue + DE flag; EN→DE gloss: EN flag.
         const flagLang = card.direction === 'en-de' && card.mode !== 'plural' ? 'en' : 'de';
@@ -2684,16 +2731,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
         scheduleWordScroll(document.getElementById('meaning-card') || promptEl);
       }
-      document.getElementById('meaning-citation')?.classList.add('hidden');
-      document.getElementById('meaning-study-gloss')?.classList.add('hidden');
-      document.getElementById('meaning-answer-hr')?.classList.add('hidden');
-      document.getElementById('meaning-article-hint')?.classList.add('hidden');
-      const fb = document.getElementById('meaning-feedback');
-      if (fb) {
-        fb.textContent = '';
-        fb.className = 'wm-meaning-feedback text-left';
-        fb.style.color = '';
+      const directionEl = document.getElementById('meaning-direction');
+      if (directionEl) {
+        const verb = card.format === 'mc' || card.format === 'bootstrap' ? 'Select' : 'Give';
+        if (card.mode === 'plural') {
+          directionEl.innerHTML = `${verb} the <span class="wm-meaning-direction-em">plural</span> German translation`;
+        } else if (card.direction === 'en-de') {
+          directionEl.textContent = `${verb} the German translation`;
+        } else {
+          directionEl.textContent = `${verb} the English translation`;
+        }
+        directionEl.classList.remove('hidden');
       }
+      document.getElementById('meaning-article-hint')?.classList.add('hidden');
+      hideMeaningAnswerPanel();
 
       const cardEl = document.getElementById('meaning-card');
       if (cardEl) {
@@ -2712,14 +2763,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (input) {
           input.value = '';
           input.disabled = false;
-          input.placeholder =
-            card.mode === 'plural'
-              ? 'Plural with die (die …)'
-              : card.direction === 'de-en'
-                ? 'English meaning'
-                : nounArticle(wordObj)
-                  ? 'German with article (die …)'
-                  : 'German word';
+          input.placeholder = '';
           requestAnimationFrame(() => {
             // preventScroll: let the keyboard overlay; do not scroll the page up.
             try {
@@ -2839,20 +2883,101 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       refreshMeaningScorePill(wordObj);
     }
 
-    function revealMeaningAnswer(correct, userAnswer = null, { reason = null, speakAnswer = true } = {}) {
+    /** Build answer-key line HTML: flag (+ plural SVG) + answer text. */
+    function meaningAnswerKeyHtml(card) {
+      if (!card) return '';
+      if (card.mode === 'plural') {
+        const form = String(card.wordObj?.pluralForm || '').trim();
+        const dieClass = TRAIT_STYLES.die?.titleText || '';
+        const pluralHtml = form
+          ? `<span class="wm-gender-article-text ${dieClass}">die</span>\u00a0${highlightUmlautMutations(card.wordObj?.word, form)}`
+          : escapeBankHtml(card.pluralAnswer || '');
+        const icon = `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`;
+        return `${icon}${flaggedCueHtml('de', pluralHtml)}`;
+      }
+      if (card.direction === 'de-en') {
+        const gloss = escapeBankHtml(card.fullGloss || card.gloss || '');
+        return flaggedCueHtml('en', gloss);
+      }
+      const lemmaHtml = formatMeaningGermanHtml(card.wordObj);
+      return flaggedCueHtml('de', lemmaHtml);
+    }
+
+    function revealMeaningAnswer(
+      correct,
+      userAnswer = null,
+      { reason = null, speakAnswer = true, arrive = 'type' } = {}
+    ) {
       const card = meaningState?.card;
       if (!card) return;
-      const answerKey =
-        card.mode === 'plural'
-          ? card.pluralAnswer || formatNominativePlural(card.wordObj?.pluralForm)
-          : card.direction === 'de-en'
-            ? card.fullGloss || card.gloss
-            : formatGermanLemmaWithArticle(card.wordObj);
 
-      // Answer key (correct answer) above the divider.
+      // Keep the cue card; clear the response UI and show the answer panel in the footer.
+      document.getElementById('meaning-mc-actions')?.classList.add('hidden');
+      document.getElementById('meaning-type-actions')?.classList.add('hidden');
+      document.getElementById('meaning-article-hint')?.classList.add('hidden');
+      const mcEl = document.getElementById('meaning-mc-actions');
+      if (mcEl) mcEl.innerHTML = '';
+
+      const panel = document.getElementById('meaning-answer-panel');
+      if (panel) {
+        panel.classList.remove('hidden');
+        panel.classList.add('has-answer-revealed');
+        panel.title = 'Long-press for dictionary';
+      }
+
+      const cardEl = document.getElementById('meaning-card');
+      if (cardEl) {
+        cardEl.dataset.answerRevealed = '1';
+        cardEl.classList.add('has-answer-revealed');
+        cardEl.title = 'Long-press for dictionary';
+      }
+
+      // Wrong: one-line “Your answer: … ✗”. Correct: no strip — green answer key + corner ✓.
+      const strip = document.getElementById('meaning-user-strip');
+      const textEl = document.getElementById('meaning-user-text');
+      const reasonEl = document.getElementById('meaning-user-reason');
+      const answerKey = document.getElementById('meaning-answer-key');
+      const given = String(userAnswer ?? '').trim() || '—';
+      if (correct) {
+        if (strip) {
+          strip.classList.remove('is-shown', 'is-visible', 'is-arrive-mc', 'is-arrive-type');
+        }
+        answerKey?.classList.add('is-ok');
+      } else {
+        answerKey?.classList.remove('is-ok');
+        if (textEl) {
+          textEl.textContent = given;
+          textEl.classList.add('wm-word-scroll');
+        }
+        if (reasonEl) {
+          if (reason) {
+            reasonEl.textContent = reason;
+            reasonEl.classList.remove('hidden');
+          } else {
+            reasonEl.textContent = '';
+            reasonEl.classList.add('hidden');
+          }
+        }
+        if (strip) {
+          strip.classList.remove('is-visible', 'is-arrive-mc', 'is-arrive-type');
+          strip.classList.add('is-shown');
+          strip.classList.add(arrive === 'mc' ? 'is-arrive-mc' : 'is-arrive-type');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => strip.classList.add('is-visible'));
+          });
+        }
+        scheduleWordScroll(textEl || strip);
+      }
+
+      // Answer key: flag / plural SVG + form, citation under karaoke.
+      const answerLine = document.getElementById('meaning-answer-line');
+      if (answerLine) {
+        answerLine.innerHTML = meaningAnswerKeyHtml(card);
+        const cueText = answerLine.querySelector('.prompt-lang-text');
+        if (cueText) cueText.classList.add('wm-word-scroll');
+        scheduleWordScroll(answerLine);
+      }
       const citeEl = document.getElementById('meaning-citation');
-      const glossEl = document.getElementById('meaning-study-gloss');
-      const hrEl = document.getElementById('meaning-answer-hr');
       if (citeEl) {
         if (card.citation) {
           citeEl.textContent = card.citation;
@@ -2862,43 +2987,22 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           citeEl.classList.add('hidden');
         }
       }
-      if (glossEl) {
-        glossEl.textContent = answerKey || card.fullGloss || card.gloss || '';
-        glossEl.classList.remove('hidden');
-      }
-      if (hrEl) hrEl.classList.remove('hidden');
 
-      const cardEl = document.getElementById('meaning-card');
-      if (cardEl) {
-        cardEl.dataset.answerRevealed = '1';
-        cardEl.classList.add('has-answer-revealed');
-        cardEl.title = 'Long-press for dictionary';
-      }
-
-      const fb = document.getElementById('meaning-feedback');
-      if (fb) {
-        fb.className = 'wm-meaning-feedback text-left';
-        fb.style.color = '';
-        const given = String(userAnswer ?? '').trim() || '—';
-        const mark = correct ? '✓' : '✗';
-        const cls = correct ? 'wm-fb-ok' : 'wm-fb-bad';
-        const reasonBit = reason ? ` (${escapeBankHtml(reason)})` : '';
-        fb.innerHTML = `<span class="${cls}">${mark} Your answer${reasonBit}: ${escapeBankHtml(given)}</span>`;
-      }
-
-      // EN→DE gloss or plural reveal: speak the German answer with karaoke.
+      // German answers: speak into answer karaoke — leave cue karaoke alone.
+      // speakAnswer:false (Allow/Typo re-stamp) keeps any already-playing answer karaoke.
       const speakPlural = card.mode === 'plural';
-      const speakGermanAnswer = speakAnswer && card.wordObj && (card.direction === 'en-de' || speakPlural);
+      const speakGermanAnswer =
+        speakAnswer && card.wordObj && (card.direction === 'en-de' || speakPlural);
       if (speakGermanAnswer) {
-        stopSpeech();
-        clearDictKaraoke('meaning-karaoke');
         const spoken = card.wordObj;
         requestAnimationFrame(() => {
           setTimeout(() => {
             if (!meaningState || meaningState.card?.wordObj !== spoken) return;
-            speakMeaningCue(spoken, { pluralAnswer: speakPlural });
+            speakMeaningAnswer(spoken, { pluralAnswer: speakPlural });
           }, 0);
         });
+      } else if (speakAnswer) {
+        clearDictKaraoke('meaning-answer-karaoke');
       }
     }
 
@@ -2976,7 +3080,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const correct = !!opt.correct;
       clearMeaningMcChoices();
       const picked = opt.label || '';
-      revealMeaningAnswer(correct, picked);
+      revealMeaningAnswer(correct, picked, { arrive: 'mc' });
 
       if (card.format === 'bootstrap') {
         if (correct) playSound('correct');
@@ -3052,7 +3156,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       initAudio();
 
       clearMeaningMcChoices();
-      revealMeaningAnswer(false);
+      revealMeaningAnswer(false, 'Don’t know', { arrive: 'mc' });
       card.pendingTyped = '';
       // Don’t know = immediate miss (no override), then Next like a correct.
       commitMeaningAsMiss(card, { waitForNext: true });
@@ -3703,6 +3807,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (isOverlayOpen(elTransPopover) && karaokeReplayByRoot['trans-karaoke']) {
         return replayDictKaraoke('trans-karaoke');
       }
+      if (karaokeReplayByRoot['meaning-answer-karaoke']) {
+        return replayDictKaraoke('meaning-answer-karaoke');
+      }
       if (karaokeReplayByRoot['meaning-karaoke']) {
         return replayDictKaraoke('meaning-karaoke');
       }
@@ -3794,7 +3901,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     }
 
-    /** Meaning-card cue/answer: German TTS + karaoke when speech is on. */
+    /** Meaning cue card: German TTS + karaoke when speech is on (question only). */
     function speakMeaningCue(wordObj, { pluralAnswer = false } = {}) {
       clearDictKaraoke('meaning-karaoke');
       if (!appState.speechEnabled || !wordObj) return;
@@ -3814,6 +3921,35 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           ? formatNominativePlural(wordObj.pluralForm)
           : formatSpokenPhrase(wordObj, true);
       speakGermanWithKaraoke(phrase, wordObj, gen, null, 'meaning-karaoke', {
+        ignoreSingularMeta: !!pluralAnswer,
+      });
+    }
+
+    /** Meaning answer key: separate karaoke root so the cue row stays put. */
+    function speakMeaningAnswer(wordObj, { pluralAnswer = false } = {}) {
+      clearDictKaraoke('meaning-answer-karaoke');
+      // Settle cue karaoke back to orthography; do not clear/mount-over it.
+      try {
+        restoreKaraokeOrtho('meaning-karaoke');
+        setKaraokePlaying('meaning-karaoke', false);
+      } catch (_) { /* ignore */ }
+      if (!appState.speechEnabled || !wordObj) return;
+
+      setKaraokeReplay('meaning-answer-karaoke', () =>
+        speakMeaningAnswer(wordObj, { pluralAnswer }),
+      );
+
+      const gen = ++piperSpeakGen;
+      try {
+        void unlockPiperAudio();
+        initAudio();
+      } catch (_) { /* ignore */ }
+
+      const phrase =
+        pluralAnswer && String(wordObj.pluralForm || '').trim()
+          ? formatNominativePlural(wordObj.pluralForm)
+          : formatSpokenPhrase(wordObj, true);
+      speakGermanWithKaraoke(phrase, wordObj, gen, null, 'meaning-answer-karaoke', {
         ignoreSingularMeta: !!pluralAnswer,
       });
     }
@@ -6162,6 +6298,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     document.getElementById('btn-meaning-exit')?.addEventListener('click', () => {
       meaningState = null;
       clearDictKaraoke('meaning-karaoke');
+      clearDictKaraoke('meaning-answer-karaoke');
       leavePlayToIntro({ showReport: true });
     });
 
@@ -6176,12 +6313,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function isMeaningAnswerRevealed() {
       const cardEl = document.getElementById('meaning-card');
       if (cardEl?.dataset.answerRevealed === '1') return true;
-      const glossEl = document.getElementById('meaning-study-gloss');
-      const citeEl = document.getElementById('meaning-citation');
-      return (
-        (glossEl && !glossEl.classList.contains('hidden')) ||
-        (citeEl && !citeEl.classList.contains('hidden'))
-      );
+      const panel = document.getElementById('meaning-answer-panel');
+      return !!(panel && !panel.classList.contains('hidden'));
     }
 
     function openMeaningAnswerDictionary() {
@@ -6195,61 +6328,61 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     }
 
-    // Meaning answer card: long-press → full dictionary popup.
+    // Meaning cue + answer panel: long-press → full dictionary popup.
     // Custom hold (not bindShortLongPress) so text-selection jitter doesn't cancel it.
-    {
-      const meaningCardEl = document.getElementById('meaning-card');
-      if (meaningCardEl) {
-        meaningCardEl.style.touchAction = 'manipulation';
-        let holdTimer = null;
-        let holdPointer = null;
-        let holdX = 0;
-        let holdY = 0;
-        const clearHold = () => {
-          if (holdTimer) {
-            clearTimeout(holdTimer);
-            holdTimer = null;
-          }
-          holdPointer = null;
-        };
-        meaningCardEl.addEventListener('contextmenu', (e) => {
-          if (isMeaningAnswerRevealed()) e.preventDefault();
-        });
-        meaningCardEl.addEventListener('pointerdown', (e) => {
-          if (e.pointerType === 'mouse' && e.button !== 0) return;
-          if (e.target?.closest?.('button, input, a, [data-karaoke-replay]')) return;
-          if (!isMeaningAnswerRevealed()) return;
-          holdPointer = e.pointerId;
-          holdX = e.clientX;
-          holdY = e.clientY;
-          try {
-            meaningCardEl.setPointerCapture?.(e.pointerId);
-          } catch (_) { /* ignore */ }
-          clearHold();
-          holdPointer = e.pointerId;
-          holdTimer = setTimeout(() => {
-            holdTimer = null;
-            openMeaningAnswerDictionary();
-          }, 420);
-        });
-        meaningCardEl.addEventListener('pointermove', (e) => {
-          if (holdPointer !== e.pointerId || !holdTimer) return;
-          const dx = e.clientX - holdX;
-          const dy = e.clientY - holdY;
-          // More tolerant than generic long-press (selection jitter).
-          if (dx * dx + dy * dy > 400) clearHold();
-        });
-        const endHold = (e) => {
-          if (holdPointer !== e.pointerId) return;
-          clearHold();
-          try {
-            meaningCardEl.releasePointerCapture?.(e.pointerId);
-          } catch (_) { /* ignore */ }
-        };
-        meaningCardEl.addEventListener('pointerup', endHold);
-        meaningCardEl.addEventListener('pointercancel', endHold);
-      }
+    function bindMeaningAnswerLongPress(el) {
+      if (!el) return;
+      el.style.touchAction = 'manipulation';
+      let holdTimer = null;
+      let holdPointer = null;
+      let holdX = 0;
+      let holdY = 0;
+      const clearHold = () => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        holdPointer = null;
+      };
+      el.addEventListener('contextmenu', (e) => {
+        if (isMeaningAnswerRevealed()) e.preventDefault();
+      });
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target?.closest?.('button, input, a, [data-karaoke-replay]')) return;
+        if (!isMeaningAnswerRevealed()) return;
+        holdPointer = e.pointerId;
+        holdX = e.clientX;
+        holdY = e.clientY;
+        try {
+          el.setPointerCapture?.(e.pointerId);
+        } catch (_) { /* ignore */ }
+        clearHold();
+        holdPointer = e.pointerId;
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          openMeaningAnswerDictionary();
+        }, 420);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (holdPointer !== e.pointerId || !holdTimer) return;
+        const dx = e.clientX - holdX;
+        const dy = e.clientY - holdY;
+        // More tolerant than generic long-press (selection jitter).
+        if (dx * dx + dy * dy > 400) clearHold();
+      });
+      const endHold = (e) => {
+        if (holdPointer !== e.pointerId) return;
+        clearHold();
+        try {
+          el.releasePointerCapture?.(e.pointerId);
+        } catch (_) { /* ignore */ }
+      };
+      el.addEventListener('pointerup', endHold);
+      el.addEventListener('pointercancel', endHold);
     }
+    bindMeaningAnswerLongPress(document.getElementById('meaning-card'));
+    bindMeaningAnswerLongPress(document.getElementById('meaning-answer-panel'));
 
     // Soft keyboard: pin page scroll so the keyboard covers instead of shifting/scrolling.
     let kbViewportPinned = false;
@@ -7067,7 +7200,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'plural-meaning8';
+      document.documentElement.dataset.wortBoot = 'meaning-answer9';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {

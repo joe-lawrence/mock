@@ -6560,7 +6560,8 @@ export const LEXICON_ENTRIES = Object.freeze([
     article: "das",
     gloss: Object.freeze({ en: "water" }),
     examples: Object.freeze([Object.freeze({ de: "Ich trinke Wasser.", en: "I am drinking water." })]),
-    plural: Object.freeze({ form: "Wässer", stem: "Wässer", ending: "—" }),
+    // Rare/literary Wässer — not a beginner plural drill.
+    plural: 'skip',
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
