@@ -33,7 +33,8 @@ import {
       buildPluralMeaningMcOptions,
       formatNominativePlural,
       scoreTypedPluralAnswer,
-    } from './wort2-plural-foils.js?v=plural-foils6';
+      pickPluralMeaningSlot,
+    } from './wort2-plural-foils.js?v=plural-foils7';
     import { flaggedCueHtml } from './lang-flags.js?v=1202flagalign';
     import {
       playKaraokeFlow,
@@ -860,7 +861,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer14';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer15';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -2437,29 +2438,67 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const score = getMeaningScore(wordObj.id);
       const tier = getTier(score);
       ensureWordPluralFields(wordObj);
-      // Learned+ nouns with a resolved plural → plural-form Meaning cards (mixed with gloss).
-      // Learned: every other eligible card. Mastered: 4 of 5 (still some gloss).
-      const pluralEligible = score >= 3 && canOfferPluralMeaningCard(wordObj);
-      let pluralMode = false;
-      if (pluralEligible && meaningState) {
+      const canOffer = canOfferPluralMeaningCard(wordObj);
+      const bootstrapped = isMeaningBootstrapped(wordObj.id);
+      // Learning (after bootstrap): soft plural→EN. Learned/Mastered: mix recognition + production.
+      let pluralSlot = null;
+      if (canOffer && meaningState && (score >= 3 || bootstrapped)) {
         meaningState.pluralGateCount = (meaningState.pluralGateCount || 0) + 1;
-        const n = meaningState.pluralGateCount;
-        pluralMode = tier === 'mastered' ? n % 5 !== 0 : n % 2 === 0;
+        pluralSlot = pickPluralMeaningSlot({
+          score,
+          bootstrapped,
+          canOffer,
+          pluralGateCount: meaningState.pluralGateCount,
+        });
       }
       try {
-        document.documentElement.dataset.meaningPluralEligible = pluralEligible ? '1' : '0';
+        document.documentElement.dataset.meaningPluralEligible = canOffer ? '1' : '0';
         document.documentElement.dataset.meaningPluralScore = String(score);
         document.documentElement.dataset.meaningPluralWord = String(wordObj?.word || '');
         document.documentElement.dataset.meaningPluralForm = String(wordObj?.pluralForm || '');
+        document.documentElement.dataset.meaningPluralSlot = pluralSlot?.mode || '0';
       } catch (_) { /* ignore */ }
-      if (pluralMode) {
-        const format = tier === 'mastered' ? 'type' : 'mc';
+
+      if (pluralSlot?.mode === 'plural-gloss') {
+        const format = pluralSlot.format;
+        const options = format === 'mc' ? buildMeaningMcOptionsFor(wordObj, 'de-en') : null;
+        if (format !== 'mc' || (options && options.length >= 2)) {
+          const citationCard = buildDictionaryCard(wordObj, { full: true, revealAnswer: true });
+          const fullGloss = String(wordObj.meaning || '').trim();
+          try {
+            document.documentElement.dataset.meaningPlural = 'gloss';
+          } catch (_) { /* ignore */ }
+          return {
+            wordObj,
+            score,
+            tier,
+            mode: 'plural-gloss',
+            format,
+            direction: 'de-en',
+            inverted: false,
+            prompt: formatNominativePlural(wordObj.pluralForm),
+            citation: citationCard.citation,
+            gloss: primaryMeaningGloss(wordObj),
+            fullGloss,
+            pluralAnswer: formatNominativePlural(wordObj.pluralForm),
+            options,
+            awaitingRate: false,
+            articleNudgeUsed: false,
+            umlautNudgeUsed: false,
+            englishGlossNudgeUsed: false,
+            allowAliases: true,
+          };
+        }
+      }
+
+      if (pluralSlot?.mode === 'plural') {
+        const format = pluralSlot.format;
         const options = format === 'mc' ? buildPluralMeaningMcOptions(wordObj) : null;
         // Need at least correct + one foil; otherwise fall through to gloss.
         if (format !== 'mc' || (options && options.length >= 2)) {
           const citationCard = buildDictionaryCard(wordObj, { full: true, revealAnswer: true });
           try {
-            document.documentElement.dataset.meaningPlural = '1';
+            document.documentElement.dataset.meaningPlural = 'produce';
           } catch (_) { /* ignore */ }
           return {
             wordObj,
@@ -2490,7 +2529,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       // First look only: bootstrap MC + self-rate. After that, Learning/Learned = MC,
       // Mastered = type (± invert).
       let format = 'mc';
-      if (!isMeaningBootstrapped(wordObj.id) && score < 3) format = 'bootstrap';
+      if (!bootstrapped && score < 3) format = 'bootstrap';
       else if (tier === 'mastered') format = 'type';
 
       let inverted = false;
@@ -2535,10 +2574,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       };
     }
 
+    /** die + plural form with umlaut highlight (cue / answer key). */
+    function formatMeaningPluralHtml(wordObj) {
+      const form = String(wordObj?.pluralForm || '').trim();
+      const dieClass = TRAIT_STYLES.die?.titleText || '';
+      if (!form) return '';
+      return `<span class="wm-gender-article-text ${dieClass}">die</span>\u00a0${highlightUmlautMutations(wordObj?.word, form)}`;
+    }
+
     function renderMeaningMcButtons(card) {
       const mcEl = document.getElementById('meaning-mc-actions');
       if (!mcEl) return;
       mcEl.classList.remove('hidden');
+      // Production plural MC options carry the plural SVG; recognition options are EN glosses.
       const pluralPrefix =
         card.mode === 'plural'
           ? `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`
@@ -2694,9 +2742,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
 
       const promptEl = document.getElementById('meaning-prompt');
-      const isPluralCard = card.mode === 'plural';
+      const isPluralProduce = card.mode === 'plural';
+      const isPluralGloss = card.mode === 'plural-gloss';
       const isTypeCard = card.format === 'type';
-      const isPluralType = isPluralCard && isTypeCard;
+      const isPluralProduceType = isPluralProduce && isTypeCard;
       const typeField = document.getElementById('meaning-type-field');
       const typeLang = document.getElementById('meaning-type-lang');
       const typeLangCode = document.getElementById('meaning-type-lang-code');
@@ -2704,24 +2753,32 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       // Type field lang chip: EN | DE | DE+plural SVG (same muted color as the icon).
       if (typeField) {
         typeField.classList.toggle('has-lang-icon', isTypeCard);
-        typeField.classList.toggle('has-plural-icon', isPluralType);
+        typeField.classList.toggle('has-plural-icon', isPluralProduceType);
       }
       if (typeLang) typeLang.classList.toggle('hidden', !isTypeCard);
       if (typeLangCode) {
-        typeLangCode.textContent =
-          isTypeCard && !isPluralCard && card.direction === 'de-en' ? 'EN' : 'DE';
+        const answerIsEn =
+          isTypeCard &&
+          !isPluralProduce &&
+          (card.direction === 'de-en' || isPluralGloss);
+        typeLangCode.textContent = answerIsEn ? 'EN' : 'DE';
       }
-      if (pluralIcon) pluralIcon.classList.toggle('hidden', !isPluralType);
+      if (pluralIcon) pluralIcon.classList.toggle('hidden', !isPluralProduceType);
       if (promptEl) {
-        // DE→EN / plural: German cue + DE flag; EN→DE gloss: EN flag.
-        const flagLang = card.direction === 'en-de' && card.mode !== 'plural' ? 'en' : 'de';
-        const inner =
-          card.direction === 'de-en' || card.mode === 'plural'
-            ? formatMeaningGermanHtml(wordObj)
-            : escapeBankHtml(card.prompt);
+        // Plural→EN: die+plural cue. Produce/DE→EN: singular lemma. EN→DE gloss: EN flag.
+        const flagLang =
+          card.direction === 'en-de' && !isPluralProduce && !isPluralGloss ? 'en' : 'de';
+        let inner;
+        if (isPluralGloss) {
+          inner = formatMeaningPluralHtml(wordObj) || escapeBankHtml(card.prompt);
+        } else if (card.direction === 'de-en' || isPluralProduce) {
+          inner = formatMeaningGermanHtml(wordObj);
+        } else {
+          inner = escapeBankHtml(card.prompt);
+        }
         promptEl.classList.toggle(
           'is-en-gloss',
-          card.direction === 'en-de' && card.mode !== 'plural',
+          card.direction === 'en-de' && !isPluralProduce && !isPluralGloss,
         );
         promptEl.innerHTML = flaggedCueHtml(flagLang, inner);
         // DE cues always use scroll machinery (animate only if overflowing).
@@ -2730,16 +2787,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (cueText) {
           cueText.classList.toggle(
             'wm-word-scroll',
-            card.direction === 'de-en' || card.mode === 'plural',
+            card.direction === 'de-en' || isPluralProduce || isPluralGloss,
           );
         }
       }
       const directionEl = document.getElementById('meaning-direction');
       if (directionEl) {
         const verb = card.format === 'mc' || card.format === 'bootstrap' ? 'Select' : 'Give';
-        if (card.mode === 'plural') {
+        if (isPluralProduce) {
           directionEl.innerHTML = `${verb} the <span class="wm-meaning-direction-em">plural</span> German translation`;
-        } else if (card.direction === 'en-de') {
+        } else if (card.direction === 'en-de' && !isPluralGloss) {
           directionEl.textContent = `${verb} the German translation`;
         } else {
           directionEl.textContent = `${verb} the English translation`;
@@ -2772,9 +2829,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       // Stop prior cue; mount DE karaoke before unhiding so the card doesn’t grow later.
       stopSpeech();
       clearDictKaraoke('meaning-karaoke');
-      const speakDeCue = card.direction === 'de-en' || card.mode === 'plural';
+      const speakDeCue =
+        card.direction === 'de-en' || card.mode === 'plural' || card.mode === 'plural-gloss';
       if (speakDeCue) {
-        speakMeaningCue(wordObj, { pluralAnswer: false });
+        speakMeaningCue(wordObj, { pluralAnswer: card.mode === 'plural-gloss' });
       }
 
       requestAnimationFrame(() => {
@@ -2891,15 +2949,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function meaningAnswerKeyHtml(card) {
       if (!card) return '';
       if (card.mode === 'plural') {
-        const form = String(card.wordObj?.pluralForm || '').trim();
-        const dieClass = TRAIT_STYLES.die?.titleText || '';
-        const pluralHtml = form
-          ? `<span class="wm-gender-article-text ${dieClass}">die</span>\u00a0${highlightUmlautMutations(card.wordObj?.word, form)}`
-          : escapeBankHtml(card.pluralAnswer || '');
+        const pluralHtml =
+          formatMeaningPluralHtml(card.wordObj) || escapeBankHtml(card.pluralAnswer || '');
         const icon = `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`;
         return `${icon}${flaggedCueHtml('de', pluralHtml)}`;
       }
-      if (card.direction === 'de-en') {
+      // plural-gloss + DE→EN gloss: English answer.
+      if (card.mode === 'plural-gloss' || card.direction === 'de-en') {
         const gloss = escapeBankHtml(card.fullGloss || card.gloss || '');
         return flaggedCueHtml('en', gloss);
       }
@@ -2995,10 +3051,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
 
       // German answers: speak into answer karaoke — leave cue karaoke alone.
+      // plural-gloss answers are EN (cue already spoke the plural).
       // speakAnswer:false (Allow/Typo re-stamp) keeps any already-playing answer karaoke.
       const speakPlural = card.mode === 'plural';
       const speakGermanAnswer =
-        speakAnswer && card.wordObj && (card.direction === 'en-de' || speakPlural);
+        speakAnswer &&
+        card.wordObj &&
+        card.mode !== 'plural-gloss' &&
+        (card.direction === 'en-de' || speakPlural);
       if (speakGermanAnswer) {
         const spoken = card.wordObj;
         requestAnimationFrame(() => {
@@ -7227,7 +7287,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'meaning-answer14';
+      document.documentElement.dataset.wortBoot = 'meaning-answer15';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {

@@ -7,6 +7,7 @@ import {
   generatePluralMcFoils,
   formatNominativePlural,
   canOfferPluralMeaningCard,
+  pickPluralMeaningSlot,
   scoreTypedPluralAnswer,
   isUmlautOnlyMiss,
   findUmlautMismatchRange,
@@ -114,6 +115,51 @@ describe('wort2-plural-foils', () => {
 
   it('formats nominative plural', () => {
     assert.equal(formatNominativePlural('Zeitungen'), 'die Zeitungen');
+  });
+
+  it('pickPluralMeaningSlot: Learning recognition after bootstrap', () => {
+    assert.equal(
+      pickPluralMeaningSlot({ score: 1, bootstrapped: false, canOffer: true, pluralGateCount: 3 }),
+      null,
+    );
+    assert.deepEqual(
+      pickPluralMeaningSlot({ score: 1, bootstrapped: true, canOffer: true, pluralGateCount: 3 }),
+      { mode: 'plural-gloss', format: 'mc' },
+    );
+    assert.equal(
+      pickPluralMeaningSlot({ score: 2, bootstrapped: true, canOffer: true, pluralGateCount: 1 }),
+      null,
+    );
+  });
+
+  it('pickPluralMeaningSlot: Learned mixes recognition then production', () => {
+    assert.equal(
+      pickPluralMeaningSlot({ score: 4, bootstrapped: true, canOffer: true, pluralGateCount: 1 }),
+      null,
+    );
+    assert.deepEqual(
+      pickPluralMeaningSlot({ score: 4, bootstrapped: true, canOffer: true, pluralGateCount: 2 }),
+      { mode: 'plural-gloss', format: 'mc' },
+    );
+    assert.deepEqual(
+      pickPluralMeaningSlot({ score: 4, bootstrapped: true, canOffer: true, pluralGateCount: 4 }),
+      { mode: 'plural', format: 'mc' },
+    );
+  });
+
+  it('pickPluralMeaningSlot: Mastered prefers production type', () => {
+    assert.deepEqual(
+      pickPluralMeaningSlot({ score: 7, bootstrapped: true, canOffer: true, pluralGateCount: 1 }),
+      { mode: 'plural', format: 'type' },
+    );
+    assert.deepEqual(
+      pickPluralMeaningSlot({ score: 7, bootstrapped: true, canOffer: true, pluralGateCount: 4 }),
+      { mode: 'plural-gloss', format: 'mc' },
+    );
+    assert.equal(
+      pickPluralMeaningSlot({ score: 7, bootstrapped: true, canOffer: true, pluralGateCount: 5 }),
+      null,
+    );
   });
 
   it('skips pluralia tantum', () => {

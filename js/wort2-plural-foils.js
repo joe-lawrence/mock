@@ -221,7 +221,7 @@ export function isPluraliaTantum(wordObj) {
   return PLURALIA_TANTUM.has(lemma);
 }
 
-/** Noun eligible for plural-form Meaning once Learned+. */
+/** Noun eligible for plural Meaning cards (recognition or production). */
 export function canOfferPluralMeaningCard(wordObj) {
   if (!wordObj) return false;
   if (wordObj.pos && wordObj.pos !== 'noun') return false;
@@ -232,6 +232,49 @@ export function canOfferPluralMeaningCard(wordObj) {
   if (!plural) return false;
   if (isPluraliaTantum(wordObj)) return false;
   return true;
+}
+
+/**
+ * Pick plural-related Meaning slot for this draw (null = stay on gloss).
+ * Learning (bootstrapped): every 3rd → plural→EN MC.
+ * Learned: every other → alternate plural→EN MC then singular→plural MC.
+ * Mastered: 4 of 5 → mostly singular→plural type; every 4th plural slot → plural→EN MC.
+ *
+ * @param {{ score: number, bootstrapped?: boolean, canOffer: boolean, pluralGateCount: number }} opts
+ *   pluralGateCount is 1-based after increment for this draw.
+ * @returns {null | { mode: 'plural-gloss'|'plural', format: 'mc'|'type' }}
+ */
+export function pickPluralMeaningSlot({
+  score,
+  bootstrapped = false,
+  canOffer,
+  pluralGateCount,
+}) {
+  if (!canOffer) return null;
+  const n = Number(pluralGateCount) || 0;
+  if (n < 1) return null;
+  const s = Number(score) || 0;
+
+  // Learning: recognition only, after bootstrap, every 3rd eligible draw.
+  if (s < 3) {
+    if (!bootstrapped) return null;
+    if (n % 3 !== 0) return null;
+    return { mode: 'plural-gloss', format: 'mc' };
+  }
+
+  // Learned: every other draw is plural-related; odd slots = recognition, even = production.
+  if (s < 6) {
+    if (n % 2 !== 0) return null;
+    const kindIdx = Math.floor(n / 2);
+    if (kindIdx % 2 === 1) return { mode: 'plural-gloss', format: 'mc' };
+    return { mode: 'plural', format: 'mc' };
+  }
+
+  // Mastered: 4 of 5 plural-related; mostly production type, occasional recognition MC.
+  if (n % 5 === 0) return null;
+  const pluralSeq = n - Math.floor(n / 5);
+  if (pluralSeq % 4 === 0) return { mode: 'plural-gloss', format: 'mc' };
+  return { mode: 'plural', format: 'type' };
 }
 
 export function getPluralAcceptSet(wordObj) {
