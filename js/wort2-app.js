@@ -6,16 +6,17 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-case-packs2';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-case-packs3';
     import {
       getExampleSentence,
       buildDictionaryReadings,
       resolvePluralForLemma,
-    } from './wort2-dict.js?v=wort2-lexicon5';
+    } from './wort2-dict.js?v=wort2-lexicon6';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite4';
     import {
       primaryMeaningGloss,
       getMeaningAcceptSet,
+      getPluralMeaningAcceptSet,
       getLemmaAcceptSet,
       answersMatchAcceptSet,
       normalizeMeaningAnswer,
@@ -27,7 +28,9 @@ import {
       meaningInvertChance,
       pickMeaningDistractors,
       buildMeaningMcOptions,
-    } from './wort2-meaning.js?v=meaning7';
+      mcMeaningPluralGloss,
+      canOfferEnglishPluralGloss,
+    } from './wort2-meaning.js?v=meaning8';
     import {
       canOfferPluralMeaningCard,
       buildPluralMeaningMcOptions,
@@ -861,7 +864,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer15';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer16';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -2359,10 +2362,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     }
 
-    function meaningAcceptSetFor(wordObj, direction) {
+    function meaningAcceptSetFor(wordObj, direction, { enPlural = false } = {}) {
       const set =
         direction === 'de-en'
-          ? getMeaningAcceptSet(wordObj)
+          ? enPlural
+            ? getPluralMeaningAcceptSet(wordObj)
+            : getMeaningAcceptSet(wordObj)
           : getLemmaAcceptSet(wordObj);
       const extras = appState.meaningUserAliases?.[wordObj.id];
       if (Array.isArray(extras)) {
@@ -2372,6 +2377,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
       }
       return set;
+    }
+
+    function buildPluralGlossMcOptionsFor(wordObj) {
+      const packSet = getSelectedPackSet(appState.domain);
+      const domainPool = VOCAB_DATA.filter(
+        (w) => w.domain === appState.domain && !w.rootOnly && w.level != null
+      );
+      const distractors = pickMeaningDistractors(wordObj, domainPool, {
+        direction: 'de-en',
+        preferPackIds: packSet,
+        count: 3,
+      });
+      return buildMeaningMcOptions(wordObj, distractors, 'de-en', { enPlural: true });
     }
 
     function rememberMeaningAlias(wordId, raw) {
@@ -2459,9 +2477,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         document.documentElement.dataset.meaningPluralSlot = pluralSlot?.mode || '0';
       } catch (_) { /* ignore */ }
 
-      if (pluralSlot?.mode === 'plural-gloss') {
+      if (pluralSlot?.mode === 'plural-gloss' && canOfferEnglishPluralGloss(wordObj)) {
         const format = pluralSlot.format;
-        const options = format === 'mc' ? buildMeaningMcOptionsFor(wordObj, 'de-en') : null;
+        const glossPlural = mcMeaningPluralGloss(wordObj);
+        const options = format === 'mc' ? buildPluralGlossMcOptionsFor(wordObj) : null;
         if (format !== 'mc' || (options && options.length >= 2)) {
           const citationCard = buildDictionaryCard(wordObj, { full: true, revealAnswer: true });
           const fullGloss = String(wordObj.meaning || '').trim();
@@ -2480,6 +2499,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             citation: citationCard.citation,
             gloss: primaryMeaningGloss(wordObj),
             fullGloss,
+            glossPlural,
             pluralAnswer: formatNominativePlural(wordObj.pluralForm),
             options,
             awaitingRate: false,
@@ -2954,8 +2974,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const icon = `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`;
         return `${icon}${flaggedCueHtml('de', pluralHtml)}`;
       }
-      // plural-gloss + DE→EN gloss: English answer.
-      if (card.mode === 'plural-gloss' || card.direction === 'de-en') {
+      // plural-gloss: English plural gloss; DE→EN: singular gloss.
+      if (card.mode === 'plural-gloss') {
+        const gloss = escapeBankHtml(
+          card.glossPlural || mcMeaningPluralGloss(card.wordObj) || card.fullGloss || card.gloss || '',
+        );
+        return flaggedCueHtml('en', gloss);
+      }
+      if (card.direction === 'de-en') {
         const gloss = escapeBankHtml(card.fullGloss || card.gloss || '');
         return flaggedCueHtml('en', gloss);
       }
@@ -3339,7 +3365,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           return;
         }
       } else {
-        const accept = meaningAcceptSetFor(card.wordObj, card.direction);
+        const accept = meaningAcceptSetFor(card.wordObj, card.direction, {
+          enPlural: card.mode === 'plural-gloss',
+        });
         if (answersMatchAcceptSet(raw, accept)) {
           revealMeaningAnswer(true, raw);
           applyMeaningScoreDelta(card.wordObj, true);
@@ -7287,7 +7315,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'meaning-answer15';
+      document.documentElement.dataset.wortBoot = 'meaning-answer16';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {

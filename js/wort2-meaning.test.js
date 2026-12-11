@@ -5,7 +5,9 @@ import {
   splitGlossParts,
   primaryMeaningGloss,
   mcMeaningGloss,
+  mcMeaningPluralGloss,
   getMeaningAcceptSet,
+  getPluralMeaningAcceptSet,
   getLemmaAcceptSet,
   answersMatchAcceptSet,
   formatGermanLemmaWithArticle,
@@ -18,6 +20,9 @@ import {
   meaningInvertChance,
   pickMeaningDistractors,
   buildMeaningMcOptions,
+  pluralizeEnglishWord,
+  pluralizeEnglishGloss,
+  canOfferEnglishPluralGloss,
 } from './wort2-meaning.js';
 
 describe('wort2-meaning', () => {
@@ -53,6 +58,52 @@ describe('wort2-meaning', () => {
 
   it('primary gloss is first segment', () => {
     assert.equal(primaryMeaningGloss(wohnung), 'apartment');
+  });
+
+  it('pluralizes English words and glosses', () => {
+    assert.equal(pluralizeEnglishWord('newspaper'), 'newspapers');
+    assert.equal(pluralizeEnglishWord('box'), 'boxes');
+    assert.equal(pluralizeEnglishWord('party'), 'parties');
+    assert.equal(pluralizeEnglishWord('knife'), 'knives');
+    assert.equal(pluralizeEnglishWord('child'), 'children');
+    assert.equal(pluralizeEnglishWord('fish'), 'fish');
+    assert.equal(pluralizeEnglishWord('health'), null);
+    assert.equal(pluralizeEnglishGloss('apartment / flat'), 'apartments / flats');
+    assert.equal(pluralizeEnglishGloss('special offer'), 'special offers');
+    assert.equal(pluralizeEnglishGloss('work / job'), 'jobs');
+    assert.equal(pluralizeEnglishGloss('traffic light'), 'traffic lights');
+    assert.equal(
+      pluralizeEnglishGloss('experience (knowledge/skill)'),
+      'experiences (knowledge/skill)',
+    );
+  });
+
+  it('plural→EN MC gloss and accept set', () => {
+    const zeitung = {
+      id: 'z',
+      word: 'Zeitung',
+      meaning: 'newspaper',
+      pos: 'noun',
+    };
+    assert.equal(mcMeaningPluralGloss(zeitung), 'newspapers');
+    assert.equal(canOfferEnglishPluralGloss(zeitung), true);
+    const accept = getPluralMeaningAcceptSet(zeitung);
+    assert.ok(answersMatchAcceptSet('newspapers', accept));
+    assert.ok(answersMatchAcceptSet('newspaper', accept)); // soft singular
+    assert.equal(mcMeaningPluralGloss({ meaning: 'health', meaningPlural: false }), '');
+    assert.equal(canOfferEnglishPluralGloss({ meaning: 'health', meaningPlural: false }), false);
+    assert.equal(
+      mcMeaningPluralGloss({ meaning: 'child', meaningPlural: 'kiddos' }),
+      'kiddos',
+    );
+    const opts = buildMeaningMcOptions(
+      zeitung,
+      [{ id: 'a', word: 'Buch', meaning: 'book' }],
+      'de-en',
+      { enPlural: true },
+    );
+    assert.ok(opts.some((o) => o.correct && o.label === 'newspapers'));
+    assert.ok(opts.some((o) => !o.correct && o.label === 'books'));
   });
 
   it('accept set includes aliases and curated meaningAliases', () => {

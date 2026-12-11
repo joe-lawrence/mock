@@ -2,6 +2,8 @@
  * WortMatch canonical lemma lexicon (gloss, examples, plurals, sisters, senses).
  *
  * gloss.en = primary drill/pack string. Optional senses[] for browse + routing.
+ * gloss.enPlural = optional English plural for plural→EN Meaning cards
+ *   (string override, or false to skip). Omitted → heuristic / irregular map.
  * Homographs with different article/plural are separate entries (see browseOnly).
  */
 
@@ -1004,7 +1006,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Brot",
     pos: "noun",
     article: "das",
-    gloss: Object.freeze({ en: "bread" }),
+    gloss: Object.freeze({ en: "bread", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe das Brot.", en: "I see the bread." })]),
     plural: Object.freeze({ form: "Brote", stem: "Brot", ending: "e" }),
     sisterClusterIds: Object.freeze([])
@@ -1371,7 +1373,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Ehrlichkeit",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "honesty" }),
+    gloss: Object.freeze({ en: "honesty", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Ehrlichkeit.", en: "I see the honesty." })]),
     plural: Object.freeze({ form: "Ehrlichkeiten", stem: "Ehrlichkeit", ending: "en" }),
     note: "-keit suffix → feminine",
@@ -1985,7 +1987,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Freundlichkeit",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "friendliness" }),
+    gloss: Object.freeze({ en: "friendliness", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Die Freundlichkeit ist hier.", en: "The friendliness is here." })]),
     plural: Object.freeze({ form: "Freundlichkeiten", stem: "Freundlichkeit", ending: "en" }),
     note: "-keit suffix → feminine",
@@ -2259,7 +2261,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Geld",
     pos: "noun",
     article: "das",
-    gloss: Object.freeze({ en: "money" }),
+    gloss: Object.freeze({ en: "money", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist das Geld?", en: "Where is the money?" })]),
     plural: Object.freeze({ form: "Gelder", stem: "Geld", ending: "er" }),
     sisterClusterIds: Object.freeze([])
@@ -2375,7 +2377,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Gesundheit",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "health" }),
+    gloss: Object.freeze({ en: "health", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Ich sehe die Gesundheit.", en: "I see the health." })]),
     plural: Object.freeze({ form: "Gesundheiten", stem: "Gesundheit", ending: "en" }),
     note: "-heit suffix → feminine",
@@ -2808,7 +2810,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Information",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "information" }),
+    gloss: Object.freeze({ en: "information", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Information?", en: "Where is the information?" })]),
     plural: Object.freeze({ form: "Informationen", stem: "Information", ending: "en" }),
     note: "-ion suffix → feminine",

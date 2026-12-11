@@ -50,6 +50,12 @@ function applyLexiconToVocabRow(w) {
   }
   const gloss = lex.gloss?.en != null ? String(lex.gloss.en).trim() : '';
   if (gloss) w.meaning = gloss;
+  // Optional curated English plural for plural→EN Meaning cards.
+  // gloss.enPlural: string override | false to skip | omitted → heuristic.
+  if (lex.gloss && Object.prototype.hasOwnProperty.call(lex.gloss, 'enPlural')) {
+    const ep = lex.gloss.enPlural;
+    w.meaningPlural = ep === false || ep == null ? false : String(ep).trim() || false;
+  }
   const article = surface?.form?.article || lex.article;
   if (
     (w.pos === 'noun' || (!w.pos && w.domain === 'nouns')) &&

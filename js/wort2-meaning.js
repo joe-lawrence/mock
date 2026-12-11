@@ -76,6 +76,225 @@ export function getMeaningAcceptSet(wordObj) {
   return out;
 }
 
+/**
+ * Irregular / same-form English plurals. `null` = mass/uncountable (no plural gloss).
+ * Shared map — not per-lemma lexicon fields.
+ */
+export const EN_IRREGULAR_PLURALS = Object.freeze({
+  man: 'men',
+  woman: 'women',
+  child: 'children',
+  person: 'people',
+  tooth: 'teeth',
+  foot: 'feet',
+  goose: 'geese',
+  mouse: 'mice',
+  louse: 'lice',
+  ox: 'oxen',
+  sheep: 'sheep',
+  deer: 'deer',
+  fish: 'fish',
+  series: 'series',
+  species: 'species',
+  means: 'means',
+  aircraft: 'aircraft',
+  police: 'police',
+  news: 'news',
+  // Mass / uncountable — no invented plural.
+  information: null,
+  advice: null,
+  furniture: null,
+  luggage: null,
+  baggage: null,
+  homework: null,
+  weather: null,
+  progress: null,
+  music: null,
+  evidence: null,
+  equipment: null,
+  software: null,
+  traffic: null,
+  money: null,
+  rice: null,
+  bread: null,
+  water: null,
+  milk: null,
+  coffee: null,
+  tea: null,
+  sugar: null,
+  salt: null,
+  health: null,
+  honesty: null,
+  friendliness: null,
+  work: null,
+});
+
+/** f→ves only for common irregulars; else roofs/chiefs keep +s. */
+const EN_F_VES = new Set([
+  'leaf',
+  'leaves',
+  'wolf',
+  'loaf',
+  'calf',
+  'half',
+  'shelf',
+  'thief',
+  'self',
+  'elf',
+]);
+
+function matchEnglishPluralCase(singular, plural) {
+  const s = String(singular || '');
+  const p = String(plural || '');
+  if (!s || !p) return p;
+  if (s === s.toUpperCase()) return p.toUpperCase();
+  if (s[0] === s[0].toUpperCase()) return p.charAt(0).toUpperCase() + p.slice(1);
+  return p;
+}
+
+/** Pluralize a single English word; null if mass/unpluralizable. */
+export function pluralizeEnglishWord(word) {
+  const raw = String(word || '').trim();
+  if (!raw || /\s/.test(raw)) return null;
+  const lower = raw.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(EN_IRREGULAR_PLURALS, lower)) {
+    const mapped = EN_IRREGULAR_PLURALS[lower];
+    if (mapped == null) return null;
+    return matchEnglishPluralCase(raw, mapped);
+  }
+  if (/(?:s|ss|sh|ch|x|z)$/i.test(raw)) return `${raw}es`;
+  if (/[^aeiou]y$/i.test(raw)) return `${raw.slice(0, -1)}ies`;
+  if (/fe$/i.test(raw)) return `${raw.slice(0, -2)}ves`;
+  if (/f$/i.test(raw) && EN_F_VES.has(lower)) return `${raw.slice(0, -1)}ves`;
+  return `${raw}s`;
+}
+
+/**
+ * Pluralize one gloss phrase (compound → last token; keep trailing parenthetical).
+ * Returns null when no countable plural can be formed.
+ */
+export function pluralizeEnglishPhrase(phrase) {
+  const full = String(phrase || '').trim();
+  if (!full) return null;
+  const m = full.match(/^(.*?)(\s*\([^)]*\))\s*$/);
+  const core = (m ? m[1] : full).trim();
+  const paren = m ? m[2] : '';
+  if (!core) return null;
+  const tokens = core.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return null;
+  const last = tokens[tokens.length - 1];
+  const pl = pluralizeEnglishWord(last);
+  if (pl == null) return null;
+  tokens[tokens.length - 1] = pl;
+  return `${tokens.join(' ')}${paren}`;
+}
+
+/**
+ * Split gloss senses on / , " or ", ; — ignoring delimiters inside (...).
+ */
+export function splitTopLevelGlossSenses(meaning) {
+  const full = String(meaning || '').trim();
+  if (!full) return [];
+  const senses = [];
+  let depth = 0;
+  let start = 0;
+  let i = 0;
+  while (i < full.length) {
+    const c = full[i];
+    if (c === '(') {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (c === ')') {
+      depth = Math.max(0, depth - 1);
+      i += 1;
+      continue;
+    }
+    if (depth === 0) {
+      const rest = full.slice(i);
+      const m = rest.match(/^(\s*\/\s*|\s+or\s+|;\s*)/i);
+      if (m) {
+        const piece = full.slice(start, i).trim();
+        if (piece) senses.push(piece);
+        i += m[0].length;
+        start = i;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  const tail = full.slice(start).trim();
+  if (tail) senses.push(tail);
+  return senses;
+}
+
+/**
+ * Pluralize a full meaning gloss. Slash / "or" / ";" senses are pluralized
+ * independently; senses that cannot pluralize are dropped. null if none work.
+ */
+export function pluralizeEnglishGloss(meaning) {
+  const full = String(meaning || '').trim();
+  if (!full) return null;
+  const senses = splitTopLevelGlossSenses(full);
+  if (senses.length <= 1) return pluralizeEnglishPhrase(full);
+
+  const pluralized = [];
+  for (const sense of senses) {
+    const pl = pluralizeEnglishPhrase(sense);
+    if (pl) pluralized.push(pl);
+  }
+  return pluralized.length ? pluralized.join(' / ') : null;
+}
+
+/**
+ * Display gloss for plural→EN MC / answer key.
+ * Uses curated wordObj.meaningPlural when set; meaningPlural === false skips.
+ */
+export function mcMeaningPluralGloss(wordObj) {
+  if (wordObj?.meaningPlural === false) return '';
+  if (typeof wordObj?.meaningPlural === 'string' && wordObj.meaningPlural.trim()) {
+    return wordObj.meaningPlural.trim();
+  }
+  return pluralizeEnglishGloss(mcMeaningGloss(wordObj)) || '';
+}
+
+/** True when plural→EN can show/check an English plural gloss. */
+export function canOfferEnglishPluralGloss(wordObj) {
+  if (wordObj?.meaningPlural === false) return false;
+  return !!mcMeaningPluralGloss(wordObj);
+}
+
+/**
+ * Accept set for plural→EN type answers: plural forms + singular (soft accept)
+ * + curated meaningPlural + meaningAliases.
+ */
+export function getPluralMeaningAcceptSet(wordObj) {
+  const out = new Set();
+  const add = (raw) => {
+    const n = normalizeMeaningAnswer(raw);
+    if (n) out.add(n);
+  };
+  const curated =
+    typeof wordObj?.meaningPlural === 'string' ? wordObj.meaningPlural.trim() : '';
+  if (curated) {
+    add(curated);
+    for (const part of splitGlossParts(curated)) add(part);
+  }
+  const plMc = mcMeaningPluralGloss(wordObj);
+  if (plMc) {
+    add(plMc);
+    for (const part of splitGlossParts(plMc)) add(part);
+  }
+  for (const part of splitGlossParts(wordObj?.meaning)) {
+    const pl = pluralizeEnglishGloss(part);
+    if (pl) add(pl);
+  }
+  // Soft-accept singular glosses / aliases.
+  for (const a of getMeaningAcceptSet(wordObj)) out.add(a);
+  return out;
+}
+
 /** Nominative article for Meaning prompts/answers, when known. */
 export function nounArticle(wordObj) {
   if (!wordObj) return null;
@@ -382,22 +601,23 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
 
 /**
  * Build 4 shuffled MC options.
+ * @param {'de-en'|'en-de'} direction
+ * @param {{ enPlural?: boolean }} [opts] enPlural: pluralize English labels (plural→EN).
  * @returns {{ label: string, wordId: string, correct: boolean }[]}
  */
-export function buildMeaningMcOptions(target, distractors, direction = 'de-en') {
+export function buildMeaningMcOptions(target, distractors, direction = 'de-en', opts = {}) {
+  const enPlural = !!opts.enPlural && direction === 'de-en';
+  const enLabel = (w) => (enPlural ? mcMeaningPluralGloss(w) : mcMeaningGloss(w));
   const correctLabel =
-    direction === 'de-en'
-      ? mcMeaningGloss(target)
-      : formatGermanLemmaWithArticle(target);
+    direction === 'de-en' ? enLabel(target) : formatGermanLemmaWithArticle(target);
   const options = [
     { label: correctLabel, wordId: target.id, correct: true },
     ...distractors.map((w) => ({
-      label:
-        direction === 'de-en' ? mcMeaningGloss(w) : formatGermanLemmaWithArticle(w),
+      label: direction === 'de-en' ? enLabel(w) : formatGermanLemmaWithArticle(w),
       wordId: w.id,
       correct: false,
     })),
-  ];
+  ].filter((o) => String(o.label || '').trim());
   return shuffleCopy(options);
 }
 

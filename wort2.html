@@ -2668,14 +2668,14 @@
       setTimeout(function () {
         var s = document.documentElement.dataset.wortBoot;
         // Intentionally do NOT treat pack-gear2 as success — forces noticing stale cache.
-        if (s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
+        if (s === 'meaning-answer16' || s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
         if (s === 'loading') show('JS still loading…');
         else show('JS failed to load');
       }, 6000);
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261211-meaning-answer15').catch((err) => {
+    import('./js/wort2-app.js?v=20261211-meaning-answer16').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
