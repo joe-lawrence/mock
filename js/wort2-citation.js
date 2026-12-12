@@ -289,10 +289,8 @@ export function buildDictionaryCard(
     showGrammar ? flags : { article: false, plural: false, caseGov: false },
   );
   const gloss = reading?.gloss || formatDictionaryGloss(view);
-  const bullets =
-    showGrammar && (flags.article || flags.plural || flags.caseGov || revealAnswer)
-      ? formatDictionaryBullets(view, flags)
-      : [];
+  // Citation line already carries article / genitive / plural; skip the gloss bullets.
+  const bullets = [];
 
   // Trait pill only when the citation doesn't already carry that info.
   let showTraitPill = !!revealAnswer;

@@ -621,6 +621,47 @@ export function buildMeaningMcOptions(target, distractors, direction = 'de-en', 
   return shuffleCopy(options);
 }
 
+/**
+ * Plural→EN MC: correct English plural + singular of the same gloss as a trap
+ * foil (when they differ) + other plural distractors.
+ * @returns {{ label: string, wordId: string, correct: boolean, singularTrap?: boolean }[]}
+ */
+export function buildPluralGlossMcOptions(target, distractors) {
+  const plural = mcMeaningPluralGloss(target);
+  const singular = mcMeaningGloss(target);
+  if (!plural) return [];
+
+  const used = new Set([normalizeMeaningAnswer(plural)]);
+  const options = [{ label: plural, wordId: target.id, correct: true }];
+
+  const singularNorm = normalizeMeaningAnswer(singular);
+  const canTrap =
+    !!singularNorm &&
+    singularNorm !== normalizeMeaningAnswer(plural) &&
+    !used.has(singularNorm);
+  if (canTrap) {
+    used.add(singularNorm);
+    options.push({
+      label: singular,
+      wordId: target.id,
+      correct: false,
+      singularTrap: true,
+    });
+  }
+
+  for (const w of distractors || []) {
+    if (options.length >= 4) break;
+    if (!w || w.id === target.id) continue;
+    const label = mcMeaningPluralGloss(w) || mcMeaningGloss(w);
+    const n = normalizeMeaningAnswer(label);
+    if (!n || used.has(n)) continue;
+    used.add(n);
+    options.push({ label, wordId: w.id, correct: false });
+  }
+
+  return shuffleCopy(options);
+}
+
 function shuffleCopy(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {

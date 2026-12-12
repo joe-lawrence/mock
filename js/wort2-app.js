@@ -12,7 +12,7 @@ import {
       buildDictionaryReadings,
       resolvePluralForLemma,
     } from './wort2-dict.js?v=wort2-lexicon6';
-    import { buildDictionaryCard } from './wort2-citation.js?v=cite4';
+    import { buildDictionaryCard } from './wort2-citation.js?v=cite5';
     import {
       primaryMeaningGloss,
       getMeaningAcceptSet,
@@ -28,9 +28,10 @@ import {
       meaningInvertChance,
       pickMeaningDistractors,
       buildMeaningMcOptions,
+      buildPluralGlossMcOptions,
       mcMeaningPluralGloss,
       canOfferEnglishPluralGloss,
-    } from './wort2-meaning.js?v=meaning8';
+    } from './wort2-meaning.js?v=meaning9';
     import {
       canOfferPluralMeaningCard,
       buildPluralMeaningMcOptions,
@@ -864,7 +865,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer16';
+    const APP_STATUS_OK = 'German grammar sort · js ok meaning-answer24';
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -1118,7 +1119,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     }
 
+    function clearDictTtsHighlight() {
+      document.querySelectorAll('.is-tts-active').forEach((el) => {
+        el.classList.remove('is-tts-active');
+      });
+    }
+
+    function markDictTtsActive(el) {
+      clearDictTtsHighlight();
+      el?.classList.add('is-tts-active');
+    }
+
     function stopSpeech() {
+      clearDictTtsHighlight();
       piperSpeakGen += 1;
       clearKaraokeTimers(dictKaraokeTimers);
       document.querySelectorAll('#trans-karaoke .wm-syl.is-active, #meaning-karaoke .wm-syl.is-active, #meaning-answer-karaoke .wm-syl.is-active').forEach((el) => {
@@ -1240,13 +1253,28 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return wordObj.word;
     }
 
+    /** Lexical gender color for a noun (trait, else stored article). */
+    function nounGenderColorClass(wordObj, articleTrait = null) {
+      const art =
+        articleTrait ||
+        (['der', 'die', 'das'].includes(wordObj?.trait) ? wordObj.trait : null) ||
+        wordObj?.genderArticle ||
+        nounArticle(wordObj);
+      return TRAIT_STYLES[art]?.titleText || '';
+    }
+
+    function genderColoredNounHtml(wordObj, innerHtml, articleTrait = null) {
+      const colorClass = nounGenderColorClass(wordObj, articleTrait);
+      const body = innerHtml == null ? '' : String(innerHtml);
+      return colorClass ? `<span class="${colorClass}">${body}</span>` : body;
+    }
+
     function formatGenderArticleHtml(wordObj, { articleTrait = null } = {}) {
       if (!wordObj || wordObj.domain !== 'nouns') return '';
       const art = articleTrait || wordObj.trait;
       if (!['der', 'die', 'das'].includes(art)) return '';
-      const st = TRAIT_STYLES[art];
-      const colorClass = st?.titleText || '';
-      return `<span class="wm-gender-article-text ${colorClass}">${art}</span>\u00a0${wordObj.word}`;
+      // Article stays body ink; noun carries gender color (column trait while sorting).
+      return `<span class="wm-gender-article-text">${art}</span>\u00a0${genderColoredNounHtml(wordObj, escapeBankHtml(wordObj.word), art)}`;
     }
 
     /**
@@ -2384,12 +2412,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const domainPool = VOCAB_DATA.filter(
         (w) => w.domain === appState.domain && !w.rootOnly && w.level != null
       );
+      // Extra distractors: one slot is often the singular trap of the target.
       const distractors = pickMeaningDistractors(wordObj, domainPool, {
         direction: 'de-en',
         preferPackIds: packSet,
-        count: 3,
+        count: 4,
       });
-      return buildMeaningMcOptions(wordObj, distractors, 'de-en', { enPlural: true });
+      return buildPluralGlossMcOptions(wordObj, distractors);
     }
 
     function rememberMeaningAlias(wordId, raw) {
@@ -2597,9 +2626,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** die + plural form with umlaut highlight (cue / answer key). */
     function formatMeaningPluralHtml(wordObj) {
       const form = String(wordObj?.pluralForm || '').trim();
-      const dieClass = TRAIT_STYLES.die?.titleText || '';
       if (!form) return '';
-      return `<span class="wm-gender-article-text ${dieClass}">die</span>\u00a0${highlightUmlautMutations(wordObj?.word, form)}`;
+      const nounHtml = genderColoredNounHtml(
+        wordObj,
+        highlightUmlautMutations(wordObj?.word, form),
+      );
+      return `<span class="wm-gender-article-text">die</span>\u00a0${nounHtml}`;
+    }
+
+    /** Plural MC label: uncolored die + gender-colored form. */
+    function formatPluralMcLabelHtml(wordObj, label) {
+      const raw = String(label || '').trim();
+      const m = raw.match(/^(die)\s+(.+)$/i);
+      if (!m) return escapeBankHtml(raw);
+      return `<span class="wm-gender-article-text">die</span>\u00a0${genderColoredNounHtml(wordObj, escapeBankHtml(m[2]))}`;
     }
 
     function renderMeaningMcButtons(card) {
@@ -2612,11 +2652,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           ? `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`
           : '';
       const optsHtml = (card.options || [])
-        .map(
-          (opt, i) => `
-        <button type="button" data-meaning-opt="${i}">${pluralPrefix}<span class="wm-meaning-mc-label">${escapeBankHtml(opt.label)}</span></button>
-      `
-        )
+        .map((opt, i) => {
+          const labelHtml =
+            card.mode === 'plural'
+              ? formatPluralMcLabelHtml(card.wordObj, opt.label)
+              : escapeBankHtml(opt.label);
+          return `
+        <button type="button" data-meaning-opt="${i}">${pluralPrefix}<span class="wm-meaning-mc-label">${labelHtml}</span></button>
+      `;
+        })
         .join('');
       mcEl.innerHTML =
         optsHtml +
@@ -3517,7 +3561,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     const elTransCard = document.getElementById('translation-card');
     const elTransSensePager = document.getElementById('trans-sense-pager');
     const elTransSenseDots = document.getElementById('trans-sense-dots');
-    const elTransSenseHint = document.getElementById('trans-sense-hint');
     let transHideTimer = null;
     /** @type {{ wordObj: object, revealAnswer: boolean, full: boolean, pages: object[], index: number, flags?: object, pluralSurface?: boolean } | null} */
     let dictSenseState = null;
@@ -4060,7 +4103,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
     }
 
-    /** Colored article + lemma for Meaning DE cues (HTML, already escaped lemma). */
+    /** Article + gender-colored lemma for Meaning DE cues (HTML). */
     function formatMeaningGermanHtml(wordObj) {
       if (!wordObj) return '';
       if (wordObj.domain === 'nouns' && ['der', 'die', 'das'].includes(wordObj.trait)) {
@@ -4068,11 +4111,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       const art = nounArticle(wordObj);
       if (art) {
-        const st = TRAIT_STYLES[art];
-        const colorClass = st?.titleText || '';
-        return `<span class="wm-gender-article-text ${colorClass}">${art}</span>\u00a0${escapeBankHtml(wordObj.word)}`;
+        return `<span class="wm-gender-article-text">${art}</span>\u00a0${genderColoredNounHtml(wordObj, escapeBankHtml(wordObj.word), art)}`;
       }
-      return escapeBankHtml(wordObj.word);
+      return genderColoredNounHtml(wordObj, escapeBankHtml(wordObj.word)) || escapeBankHtml(wordObj.word);
     }
 
     function nudgeMeaningArticleReminder() {
@@ -4142,12 +4183,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       elTransSenseDots.replaceChildren();
       if (pages.length <= 1) {
         elTransSenseDots.hidden = true;
-        elTransSenseHint && (elTransSenseHint.hidden = true);
         elTransSensePager?.classList.remove('is-multi');
         return;
       }
       elTransSenseDots.hidden = false;
-      if (elTransSenseHint) elTransSenseHint.hidden = false;
       elTransSensePager?.classList.add('is-multi');
       pages.forEach((page, i) => {
         const btn = document.createElement('button');
@@ -4161,6 +4200,84 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         });
         elTransSenseDots.appendChild(btn);
       });
+    }
+
+    function dictionaryImageKey(wordObj) {
+      return String(wordObj?.lexiconLemma || wordObj?.word || '')
+        .trim()
+        .toLowerCase()
+        .replace(/ä/g, 'ae')
+        .replace(/ö/g, 'oe')
+        .replace(/ü/g, 'ue')
+        .replace(/ß/g, 'ss')
+        .replace(/[^a-z0-9]+/g, '');
+    }
+
+    /**
+     * Image filenames follow dictionary ids, not sense order.
+     * See images/dictionary/README.md.
+     */
+    function dictionaryImageCandidates(wordObj, reading) {
+      const entry = dictEntryForWord(wordObj);
+      const lexiconId = String(entry?.lexiconId || entry?.id || wordObj?.lexiconId || '').trim();
+      const lemmaKey = dictionaryImageKey(wordObj);
+      const out = [];
+      const add = (name) => {
+        if (name && !out.includes(name)) out.push(name);
+      };
+
+      if (reading?.kind === 'homograph') {
+        const homographId = String(reading.id || '').replace(/^homograph:/, '');
+        add(homographId);
+        return out;
+      }
+
+      const senseId = String(reading?.id || '').replace(/^sense:/, '');
+      if (lexiconId && senseId) add(`${lexiconId}.${senseId}`);
+
+      // Lemma / entry fallback is only for the primary reading, so a second
+      // sense does not inherit the first sense's picture.
+      const primary = !reading || reading.primary !== false;
+      if (primary) {
+        if (lexiconId) add(lexiconId);
+        if (lemmaKey) add(lemmaKey);
+      }
+      return out;
+    }
+
+    let dictImageLoadGen = 0;
+
+    function fillDictionaryImage(wordObj, reading) {
+      const img = document.getElementById('trans-dict-image');
+      if (!img) return;
+      const names = dictionaryImageCandidates(wordObj, reading);
+      const gen = ++dictImageLoadGen;
+      const hide = () => {
+        img.classList.add('hidden');
+        img.removeAttribute('src');
+        img.alt = '';
+      };
+      const tryAt = (i) => {
+        if (gen !== dictImageLoadGen) return;
+        if (i >= names.length) {
+          hide();
+          return;
+        }
+        img.alt = String(reading?.gloss || wordObj?.word || names[i]);
+        img.onload = () => {
+          if (gen !== dictImageLoadGen) return;
+          img.classList.remove('hidden');
+        };
+        img.onerror = () => tryAt(i + 1);
+        img.classList.add('hidden');
+        img.src = `images/dictionary/${names[i]}.webp`;
+        if (img.complete && img.naturalWidth) img.classList.remove('hidden');
+      };
+      if (!names.length) {
+        hide();
+        return;
+      }
+      tryAt(0);
     }
 
     function applyDictSensePage() {
@@ -4193,9 +4310,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (headerLineEl) {
         if (pluralSurface) {
           // Variant under quiz: "die Zeitungen" (not classical singular citation).
-          const dieClass = TRAIT_STYLES.die?.titleText || '';
           const plural = String(wordObj.pluralForm || '').trim();
-          headerLineEl.innerHTML = `<span class="wm-gender-article-text ${dieClass}">die</span>\u00a0${escapeBankHtml(plural)}`;
+          headerLineEl.innerHTML = `<span class="wm-gender-article-text">die</span>\u00a0${genderColoredNounHtml(wordObj, escapeBankHtml(plural))}`;
         } else {
           headerLineEl.textContent = card.citation;
         }
@@ -4244,6 +4360,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         noteEl.classList.add('hidden');
       }
 
+      fillDictionaryImage(wordObj, reading);
+
       let example = null;
       if (revealAnswer) {
         const pageEx = reading?.examples?.[0];
@@ -4257,12 +4375,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const showExample = !!(example && exampleEl && exampleEnEl);
       if (showExample) {
         exampleEl.textContent = example.de;
-        exampleEl.classList.remove('hidden');
+        exampleEl.classList.remove('hidden', 'is-tts-active');
         exampleEnEl.textContent = example.en;
-        exampleEnEl.classList.remove('hidden');
+        exampleEnEl.classList.remove('hidden', 'is-tts-active');
       } else if (exampleEl && exampleEnEl) {
         exampleEl.classList.add('hidden');
+        exampleEl.classList.remove('is-tts-active');
         exampleEnEl.classList.add('hidden');
+        exampleEnEl.classList.remove('is-tts-active');
       }
       hrExample?.classList.toggle('hidden', !showExample);
 
@@ -4289,6 +4409,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           `Word meanings, ${index + 1} of ${pages.length}`,
         );
       }
+      if (dictSenseState) prepareDictionaryKaraoke(wordObj, !!revealAnswer);
       return definitionText;
     }
 
@@ -4559,6 +4680,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       const definitionText = applyDictSensePage();
       attachDictSenseSwipe();
+      prepareDictionaryKaraoke(wordObj, showTrait);
 
       // Don't let the opening long-press also select dictionary text (iOS).
       deferDictTextSelectUntilIdle();
@@ -4585,20 +4707,75 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }, remaining);
       };
 
-      speakDictionaryCard(wordObj, showTrait, () => {
-        if (popupRunId !== anchorIntroRunId) return;
-        if (readDefinitionAloud && definitionText) {
-          setTimeout(() => {
-            if (popupRunId !== anchorIntroRunId) return;
-            speakEnglishDefinition(definitionText, () => {
-              transSpeechDone = true;
-              scheduleFadeOutAfterMinRead();
-            });
-          }, 160);
-        } else {
-          transSpeechDone = true;
-          scheduleFadeOutAfterMinRead();
-        }
+      // Dictionary opens silent; the user taps karaoke or an example to hear it.
+      void definitionText;
+      void readDefinitionAloud;
+      void popupRunId;
+      transSpeechDone = true;
+      scheduleFadeOutAfterMinRead();
+    }
+
+    function dictionaryKaraokePhrase(wordObj, includeArticle) {
+      const speakPlural =
+        !!includeArticle &&
+        dictSenseState?.wordObj === wordObj &&
+        !!dictSenseState.pluralSurface;
+      if (speakPlural) {
+        return { phrase: dictionarySurfacePhrase(wordObj), ignoreSingularMeta: true };
+      }
+      if (includeArticle && isCategoryLabelDomain(wordObj.domain)) {
+        return { phrase: formatSpokenPhrase(wordObj, true), ignoreSingularMeta: false };
+      }
+      return {
+        phrase: formatSpokenPhrase(wordObj, includeArticle),
+        ignoreSingularMeta: false,
+      };
+    }
+
+    /** Show resting dictionary karaoke without speaking. */
+    function prepareDictionaryKaraoke(wordObj, includeArticle) {
+      if (!wordObj) return;
+      setKaraokeReplay('trans-karaoke', () =>
+        speakDictionaryCard(wordObj, includeArticle, null)
+      );
+      const { phrase, ignoreSingularMeta } = dictionaryKaraokePhrase(wordObj, includeArticle);
+      if (!phrase) return;
+      const syllables = karaokeSyllablesForPhrase(phrase, {
+        compound: ignoreSingularMeta ? null : wordObj?.compound || null,
+      });
+      const nodes = mountDictKaraoke(syllables, 'trans-karaoke');
+      karaokeSessionByRoot['trans-karaoke'] = {
+        beats: syllables,
+        nodes,
+        phoneticOpts: {
+          phonetic: ignoreSingularMeta ? null : wordObj?.phonetic ?? null,
+          phoneticOverrides: PHONETIC_OVERRIDES,
+        },
+        shownAt: 0,
+        mode: null,
+      };
+    }
+
+    function speakDictExample() {
+      const el = document.getElementById('trans-example');
+      const text = String(el?.textContent || '').trim();
+      if (!el || !text || el.classList.contains('hidden')) return;
+      if (!appState.speechEnabled) return;
+      stopSpeech();
+      markDictTtsActive(el);
+      const gen = ++piperSpeakGen;
+      const done = () => {
+        if (gen !== piperSpeakGen) return;
+        el.classList.remove('is-tts-active');
+      };
+      try {
+        void unlockPiperAudio();
+        initAudio();
+      } catch (_) { /* ignore */ }
+      speakGermanUtterance(text, gen, done, {
+        onStart: () => {
+          if (gen === piperSpeakGen) markDictTtsActive(el);
+        },
       });
     }
 
@@ -4622,8 +4799,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         initAudio();
       } catch (_) { /* ignore */ }
 
+      const headerEl = document.getElementById('trans-header-line');
+      markDictTtsActive(headerEl);
       const finish = () => {
         if (gen !== piperSpeakGen) return;
+        headerEl?.classList.remove('is-tts-active');
         if (onDone) onDone();
       };
 
@@ -4767,6 +4947,22 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!sel || sel.isCollapsed) return false;
       return String(sel.toString() || '').trim().length > 0;
     }
+
+    function bindDictExampleSpeak(el) {
+      if (!el) return;
+      const play = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasTextSelection()) return;
+        speakDictExample();
+      };
+      el.addEventListener('click', play);
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        play(ev);
+      });
+    }
+    bindDictExampleSpeak(document.getElementById('trans-example'));
 
     elTransPopover?.addEventListener('click', (ev) => {
       // Selecting/copying dictionary text ends with a click — keep the card open.
@@ -7315,7 +7511,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 8. BOOTSTRAP
     // =========================================================================
     function bootWortMatch() {
-      document.documentElement.dataset.wortBoot = 'meaning-answer16';
+      document.documentElement.dataset.wortBoot = 'meaning-answer24';
       setAppStatus(APP_STATUS_OK);
       let themePref = 'system';
       try {

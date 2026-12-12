@@ -20,6 +20,7 @@ import {
   meaningInvertChance,
   pickMeaningDistractors,
   buildMeaningMcOptions,
+  buildPluralGlossMcOptions,
   pluralizeEnglishWord,
   pluralizeEnglishGloss,
   canOfferEnglishPluralGloss,
@@ -104,6 +105,22 @@ describe('wort2-meaning', () => {
     );
     assert.ok(opts.some((o) => o.correct && o.label === 'newspapers'));
     assert.ok(opts.some((o) => !o.correct && o.label === 'books'));
+
+    const withTrap = buildPluralGlossMcOptions(zeitung, [
+      { id: 'a', word: 'Buch', meaning: 'book' },
+      { id: 'b', word: 'Haus', meaning: 'house' },
+      { id: 'c', word: 'Auto', meaning: 'car' },
+    ]);
+    assert.ok(withTrap.some((o) => o.correct && o.label === 'newspapers'));
+    assert.ok(withTrap.some((o) => o.singularTrap && o.label === 'newspaper'));
+    assert.equal(withTrap.filter((o) => o.correct).length, 1);
+
+    // Same-form plural (fish) — no singular trap.
+    const fish = { id: 'f', word: 'Fisch', meaning: 'fish' };
+    const fishOpts = buildPluralGlossMcOptions(fish, [
+      { id: 'a', word: 'Buch', meaning: 'book' },
+    ]);
+    assert.ok(!fishOpts.some((o) => o.singularTrap));
   });
 
   it('accept set includes aliases and curated meaningAliases', () => {

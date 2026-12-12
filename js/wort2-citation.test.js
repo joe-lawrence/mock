@@ -42,7 +42,7 @@ describe('wort2-citation', () => {
   it('nouns after Check: Lemma, art; genitive, plural', () => {
     const card = buildDictionaryCard(noun, { full: true, revealAnswer: true });
     assert.equal(card.citation, 'Zeitung, die; -, -en');
-    assert.ok(card.bullets.some((b) => b.startsWith('die:')));
+    assert.equal(card.bullets.length, 0);
     assert.equal(card.showTraitPill, false);
   });
 

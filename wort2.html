@@ -665,6 +665,29 @@
       text-decoration: underline;
       text-underline-offset: 0.12em;
     }
+    #trans-example {
+      cursor: pointer;
+    }
+    .wm-dict-image {
+      display: block;
+      width: 168px;
+      height: 168px;
+      object-fit: contain;
+      margin: 0.7rem auto 0.2rem;
+      border-radius: 10px;
+      background: #f6f0e4;
+    }
+    .wm-dict-image.hidden {
+      display: none !important;
+    }
+    html[data-theme="dark"] .wm-dict-image {
+      filter: brightness(0.92);
+    }
+    #trans-example.is-tts-active,
+    #trans-header-line.is-tts-active,
+    #trans-header-line.is-tts-active * {
+      color: var(--amber) !important;
+    }
     .wm-meaning-direction.hidden {
       display: none !important;
     }
@@ -2520,14 +2543,14 @@
         <div id="trans-sense-pager" class="wm-dict-sense-pager" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Word meanings">
           <p id="trans-definition" class="text-base leading-relaxed"></p>
           <div id="trans-sense-dots" class="wm-dict-sense-dots" hidden></div>
-          <p id="trans-sense-hint" class="wm-dict-sense-hint" hidden>Swipe for other meanings</p>
         </div>
       </div>
       <ul id="trans-dict-bullets" class="hidden text-left text-[13px] leading-snug mt-2 space-y-1 pl-0 list-none" style="color:var(--muted)"></ul>
       <p id="trans-plural" class="text-sm font-semibold mt-2 hidden" style="color:var(--ink)"></p>
       <p id="trans-note" class="text-xs mt-1.5 hidden"></p>
+      <img id="trans-dict-image" class="wm-dict-image hidden" alt="" width="512" height="512" decoding="async">
       <hr id="trans-hr-example" class="hidden my-2.5 border-0 border-t" style="border-color:var(--line)">
-      <p id="trans-example" class="text-sm leading-snug hidden" style="color:var(--ink)"></p>
+      <p id="trans-example" class="text-sm leading-snug hidden" style="color:var(--ink)" role="button" tabindex="0" aria-label="Play German example"></p>
       <p id="trans-example-en" class="text-[13px] leading-snug mt-1 hidden" style="color:var(--muted)"></p>
       <hr id="trans-hr-builds" class="hidden my-2.5 border-0 border-t" style="border-color:var(--line)">
       <p id="trans-compound" class="text-sm wm-mono hidden" style="color:var(--ink)"></p>
@@ -2668,14 +2691,14 @@
       setTimeout(function () {
         var s = document.documentElement.dataset.wortBoot;
         // Intentionally do NOT treat pack-gear2 as success — forces noticing stale cache.
-        if (s === 'meaning-answer16' || s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
+        if (s === 'meaning-answer24' || s === 'meaning-answer23' || s === 'meaning-answer22' || s === 'meaning-answer21' || s === 'meaning-answer20' || s === 'meaning-answer19' || s === 'meaning-answer18' || s === 'meaning-answer17' || s === 'meaning-answer16' || s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
         if (s === 'loading') show('JS still loading…');
         else show('JS failed to load');
       }, 6000);
     })();
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261211-meaning-answer16').catch((err) => {
+    import('./js/wort2-app.js?v=20261212-meaning-answer24').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
