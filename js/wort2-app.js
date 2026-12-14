@@ -1086,14 +1086,75 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       ];
     }
 
+    function wordCanHavePluralQuestions(word) {
+      if (!word) return false;
+      const probe = { ...word };
+      if (!probe.pos && (probe.domain === 'nouns' || probe.domain === 'plurals')) probe.pos = 'noun';
+      ensureWordPluralFields(probe);
+      return canOfferPluralMeaningCard(probe);
+    }
+
+    function skillApplicability(word) {
+      if (!word) return [true, true, true, true, false];
+      const sortOk =
+        !word.sortExempt &&
+        !word.rootOnly &&
+        (word.domain === 'case' ||
+          word.domain === 'plurals' ||
+          (word.domain === 'nouns' && ['der', 'die', 'das'].includes(word.trait)));
+      const meaningOk = !word.rootOnly;
+      const pluralOk = wordCanHavePluralQuestions(word);
+      return [sortOk, meaningOk, pluralOk, pluralOk, false];
+    }
+
+    function wordHasApplicableProgress(word, scores, applicable) {
+      if (applicable.some((ok, i) => ok && Number(scores[i]) > 0)) return true;
+      const id = word?.id;
+      if (!id) return false;
+      return !!(
+        appState.meaningLastSeenAt?.[id] ||
+        appState.lastSeenAt?.[id] ||
+        appState.introduced?.[id]
+      );
+    }
+
+    function displayScoreState(word) {
+      const scores = wordScoreVector(word?.id).map((score) => Number(score) || 0);
+      const applicable = skillApplicability(word);
+      const progressed = wordHasApplicableProgress(word, scores, applicable);
+      const gray = scores.map((_, i) => progressed && !applicable[i] && i !== 4);
+      return {
+        scores: scores.map((score, i) => (gray[i] ? 8 : score)),
+        gray,
+        applicable,
+      };
+    }
+
     function averageScoreVector(words) {
+      const list = words || [];
       const sums = SCORE_SKILLS.map(() => 0);
-      for (const w of words) {
-        wordScoreVector(w.id).forEach((score, i) => {
+      const unavailable = SCORE_SKILLS.map(() => true);
+      for (const w of list) {
+        const shown = displayScoreState(w);
+        shown.scores.forEach((score, i) => {
           sums[i] += Number(score) || 0;
         });
+        shown.applicable.forEach((ok, i) => {
+          if (ok) unavailable[i] = false;
+        });
       }
-      return sums.map((sum) => (words.length ? sum / words.length : 0));
+      const progressed = list.some((w) => {
+        const scores = wordScoreVector(w.id);
+        return wordHasApplicableProgress(w, scores, skillApplicability(w));
+      });
+      return {
+        scores: sums.map((sum) => (list.length ? sum / list.length : 0)),
+        gray: unavailable.map((none, i) => list.length > 0 && none && progressed && i !== 4),
+      };
+    }
+
+    function averageDisplayScore(words) {
+      return averageScoreVector(words);
     }
 
     function scoreTierColor(score) {
@@ -1108,31 +1169,49 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
     }
 
-    function scorePetalsHtml(scores, size) {
+    function scorePetalsHtml(scores, size, gray = []) {
       const cx = size / 2;
       const cy = size / 2;
       const parts = scores.map((score, i) => {
-        const len = 5 + (Math.max(0, score) / 8) * (size * 0.38);
+        const closed = !!gray[i];
+        const shown = Math.min(8, Math.max(0, score));
+        const len = 5 + (shown / 8) * (size * 0.38);
         const [x, y] = polarPoint(cx, cy, len * 0.55, i, scores.length);
         const rot = (360 * i) / scores.length;
-        return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.max(2.2, len * 0.28).toFixed(1)}" ry="${(len * 0.48).toFixed(1)}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${SCORE_SKILLS[i].color}" opacity="${(0.35 + (Math.max(0, score) / 8) * 0.65).toFixed(2)}" />`;
+        const fill = closed ? 'color-mix(in srgb, var(--muted) 72%, transparent)' : SCORE_SKILLS[i].color;
+        const opacity = closed ? 0.92 : 0.35 + (shown / 8) * 0.65;
+        return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.max(2.2, len * 0.28).toFixed(1)}" ry="${(len * 0.48).toFixed(1)}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${fill}" opacity="${opacity.toFixed(2)}" />`;
       });
       return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${parts.join('')}<circle cx="${cx}" cy="${cy}" r="2.6" fill="currentColor" /></svg>`;
     }
 
-    function scoreBarsHtml(scores) {
+    function scoreBarsHtml(scores, gray = []) {
       return `<span class="score-bars">${scores
-        .map(
-          (score, i) =>
-            `<span title="${SCORE_SKILLS[i].label} ${Number(score).toFixed(1)}" style="height:${4 + Math.max(0, score) * 3}px;background:${scoreTierColor(score)}"></span>`,
-        )
+        .map((score, i) => {
+          const closed = !!gray[i];
+          const shown = Math.min(8, Math.max(0, score));
+          const background = closed
+            ? 'color-mix(in srgb, var(--muted) 55%, transparent)'
+            : scoreTierColor(score);
+          const title = closed
+            ? `${SCORE_SKILLS[i].label} unavailable`
+            : `${SCORE_SKILLS[i].label} ${Number(score).toFixed(1)}`;
+          return `<span title="${title}" style="height:${4 + shown * 3}px;background:${background}"></span>`;
+        })
         .join('')}</span>`;
     }
 
-    function scoreGlyphHtml(scores, size = 42) {
-      const inner = setupScoreGlyph === 'bars' ? scoreBarsHtml(scores) : scorePetalsHtml(scores, size);
+    function scoreGlyphHtml(state, size = 42) {
+      const scores = Array.isArray(state) ? state : state?.scores || [];
+      const gray = Array.isArray(state) ? [] : state?.gray || [];
+      const inner =
+        setupScoreGlyph === 'bars' ? scoreBarsHtml(scores, gray) : scorePetalsHtml(scores, size, gray);
       const label = scores
-        .map((score, i) => `${SCORE_SKILLS[i].label} ${Number(score).toFixed(1).replace(/\.0$/, '')}`)
+        .map((score, i) =>
+          gray[i]
+            ? `${SCORE_SKILLS[i].label} unavailable`
+            : `${SCORE_SKILLS[i].label} ${Number(score).toFixed(1).replace(/\.0$/, '')}`,
+        )
         .join(', ');
       const mode = setupScoreGlyph === 'bars' ? 'Score bars' : 'Score petals';
       return `<button type="button" class="score-glyph" data-score-glyph title="${mode}: ${label}. Click to switch petals and bars" aria-label="${mode}. ${label}">${inner}</button>`;
@@ -6539,7 +6618,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const summary = selected.size
           ? `${selected.size} ${packWord} · ${unique.length} words · ${learned} learned · ${mastered} mastered`
           : 'No packs selected';
-        const aggregate = selected.size ? scoreGlyphHtml(averageScoreVector(unique), 42) : '';
+        const aggregate = selected.size ? scoreGlyphHtml(averageDisplayScore(unique), 42) : '';
         statsEl.innerHTML = `<span>${summary}</span>${aggregate}`;
       }
       if (!packGrid) return;
@@ -7948,7 +8027,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const removeBtn = showRemove
           ? `<button type="button" class="bank-pack-remove" data-user-pack-remove="${escapeBankHtml(w.id)}" aria-label="Remove from My Pack">Remove</button>`
           : '';
-        const glyph = packList ? scoreGlyphHtml(wordScoreVector(w.id)) : '';
+        const glyph = packList ? scoreGlyphHtml(displayScoreState(w)) : '';
         const bar = packList
           ? ''
           : `<div class="bank-pack-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>`;
