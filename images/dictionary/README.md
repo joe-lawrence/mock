@@ -11,6 +11,7 @@ Name files after stable dictionary ids, not after first / second / third meaning
 | Single meaning, short name | `<lemma>.webp` | `apfel.webp` |
 | Single meaning, lexicon id | `<lexiconId>.webp` | `apfel_m.webp` |
 | Same spelling, separate entry | `<lexiconId>.webp` | `see_m.webp` (lake), `see_f.webp` (sea) |
+| Gendered form of one entry | `<displayedLemma>.webp` | `arzt.webp` (Arzt), `aerztin.webp` (Ärztin) |
 | Same entry, one sense | `<lexiconId>.<senseId>.webp` | `decke_f.bedding.webp`, `decke_f.ceiling.webp` |
 | Homograph sense, if needed | `<lexiconId>.<senseId>.webp` | `see_f.sea.webp` |
 

@@ -27,6 +27,76 @@ export function pluralHasUmlaut(lemma, plural) {
   return countUmlauts(plural?.stem) > countUmlauts(lemma);
 }
 
+/** Plurals for newly added catalog nouns that the lexicon does not yet list. */
+const PLANNED_NOUN_PLURALS = {
+  Miete: ['Mieten', 'Miete', 'n'],
+  Name: ['Namen', 'Name', 'n'],
+  Adresse: ['Adressen', 'Adresse', 'n'],
+  'E-Mail': ['E-Mails', 'E-Mail', 's'],
+  Tochter: ['Töchter', 'Töcht', 'er'],
+  Frühstück: ['Frühstücke', 'Frühstück', 'e'],
+  Seife: ['Seifen', 'Seife', 'n'],
+  Rock: ['Röcke', 'Röck', 'e'],
+  Mütze: ['Mützen', 'Mütze', 'n'],
+  Socke: ['Socken', 'Socke', 'n'],
+  Stiefel: ['Stiefel', 'Stiefel', '—'],
+  Nachbar: ['Nachbarn', 'Nachbar', 'n'],
+  Stockwerk: ['Stockwerke', 'Stockwerk', 'e'],
+  Waschmaschine: ['Waschmaschinen', 'Waschmaschine', 'n'],
+  Umzug: ['Umzüge', 'Umzüg', 'e'],
+  Haushalt: ['Haushalte', 'Haushalt', 'e'],
+  Brücke: ['Brücken', 'Brücke', 'n'],
+  Schiff: ['Schiffe', 'Schiff', 'e'],
+  Ausweis: ['Ausweise', 'Ausweis', 'e'],
+  Grenze: ['Grenzen', 'Grenze', 'n'],
+  Kirche: ['Kirchen', 'Kirche', 'n'],
+  Stadtplan: ['Stadtpläne', 'Stadtplän', 'e'],
+  Parkplatz: ['Parkplätze', 'Parkplätz', 'e'],
+  Motorrad: ['Motorräder', 'Motorräd', 'er'],
+  Führerschein: ['Führerscheine', 'Führerschein', 'e'],
+  Klasse: ['Klassen', 'Klasse', 'n'],
+  Hausaufgabe: ['Hausaufgaben', 'Hausaufgabe', 'n'],
+  Bibliothek: ['Bibliotheken', 'Bibliothek', 'en'],
+  Firma: ['Firmen', 'Firm', 'en'],
+  Beruf: ['Berufe', 'Beruf', 'e'],
+  Kollege: ['Kollegen', 'Kollege', 'n'],
+  Kollegin: ['Kolleginnen', 'Kollegin', 'en'],
+  Termin: ['Termine', 'Termin', 'e'],
+  Geburtstag: ['Geburtstage', 'Geburtstag', 'e'],
+  Feiertag: ['Feiertage', 'Feiertag', 'e'],
+  Student: ['Studenten', 'Student', 'en'],
+  Studentin: ['Studentinnen', 'Studentin', 'en'],
+  Studium: ['Studien', 'Studi', 'en'],
+  Oma: ['Omas', 'Oma', 's'],
+  Opa: ['Opas', 'Opa', 's'],
+  Onkel: ['Onkel', 'Onkel', '—'],
+  Tante: ['Tanten', 'Tante', 'n'],
+  Mittagessen: ['Mittagessen', 'Mittagessen', '—'],
+  Abendessen: ['Abendessen', 'Abendessen', '—'],
+  Orange: ['Orangen', 'Orange', 'n'],
+  Zitrone: ['Zitronen', 'Zitrone', 'n'],
+  Nudel: ['Nudeln', 'Nudel', 'n'],
+  Schinken: ['Schinken', 'Schinken', '—'],
+  Arm: ['Arme', 'Arm', 'e'],
+  Bein: ['Beine', 'Bein', 'e'],
+  Rücken: ['Rücken', 'Rücken', '—'],
+  Bauch: ['Bäuche', 'Bäuch', 'e'],
+  Hals: ['Hälse', 'Häls', 'e'],
+  Haar: ['Haare', 'Haar', 'e'],
+  Gesicht: ['Gesichter', 'Gesicht', 'er'],
+  Nase: ['Nasen', 'Nase', 'n'],
+  Pferd: ['Pferde', 'Pferd', 'e'],
+  Vogel: ['Vögel', 'Vögel', '—'],
+  Fluss: ['Flüsse', 'Flüss', 'e'],
+  Strand: ['Strände', 'Stränd', 'e'],
+  Insel: ['Inseln', 'Insel', 'n'],
+  Nachbarin: ['Nachbarinnen', 'Nachbarin', 'en'],
+  Morgen: ['Morgen', 'Morgen', '—'],
+  Pullover: ['Pullover', 'Pullover', '—'],
+  Euro: ['Euro', 'Euro', '—'],
+  Cent: ['Cent', 'Cent', '—'],
+};
+
 /**
  * Resolve plural for a lemma: wort2-lexicon → engine LEXICON → productive rule.
  * @returns {{ form: string, stem: string, ending: string, umlaut: boolean, source: string } | null}
@@ -70,6 +140,16 @@ export function resolvePluralForLemma(lemma) {
       stem: prod.stem || word,
       ending: prod.ending,
       source: 'productive',
+    };
+    return { ...plural, umlaut: pluralHasUmlaut(word, plural) };
+  }
+  const planned = PLANNED_NOUN_PLURALS[word];
+  if (planned) {
+    const plural = {
+      form: planned[0],
+      stem: planned[1],
+      ending: planned[2],
+      source: 'planned',
     };
     return { ...plural, umlaut: pluralHasUmlaut(word, plural) };
   }

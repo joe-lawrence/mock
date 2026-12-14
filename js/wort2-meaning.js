@@ -551,8 +551,14 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
     }
 
     const samePos = w.pos && target.pos && w.pos === target.pos ? 1 : 0;
+    const packIdsOf = (row) =>
+      Array.isArray(row?.packIds) && row.packIds.length ? row.packIds : row?.level != null ? [row.level] : [];
     const samePack =
-      preferPackIds && preferPackIds.has(w.level) ? 1 : w.level === target.level ? 0.75 : 0;
+      preferPackIds && packIdsOf(w).some((id) => preferPackIds.has(id))
+        ? 1
+        : packIdsOf(w).some((id) => packIdsOf(target).includes(id))
+          ? 0.75
+          : 0;
     // Always rank by German lemma spelling (even when MC labels are English).
     const sim = stringSimilarity(target.word, w.word);
 

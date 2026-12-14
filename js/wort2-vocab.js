@@ -20,6 +20,8 @@ import {
   getLexiconHomographs,
   resolveLexiconSurface,
 } from './wort2-lexicon.js';
+import { PLANNED_VOCAB_ADDITIONS } from './wort2-pack-catalog.js';
+import { applyPlannedPacks } from './wort2-packs.js';
 
 export { pluralEndingTrait, resolvePluralForLemma };
 export { COMPOUND_BASE_ENTRIES, COMPOUND_BASE_THEME_PACKS };
@@ -988,6 +990,37 @@ export function buildWort2Vocab() {
     }
   });
 
+  // Planned A1/A2, scene, and pattern words that were not already in the corpus.
+  const plannedKeys = new Set(
+    VOCAB_DATA.filter((w) => w.domain === 'nouns').map((w) => `${w.pos || 'noun'}:${w.word}`)
+  );
+  PLANNED_VOCAB_ADDITIONS.forEach((add, idx) => {
+    const pos = add.pos || (add.article ? 'noun' : 'noun');
+    const key = `${pos}:${add.word}`;
+    if (plannedKeys.has(key)) return;
+    plannedKeys.add(key);
+    const entry = applyLexiconToVocabRow({
+      id: `vocab.planned.${lemmaSlug(add.word)}.${idx}`,
+      domain: 'nouns',
+      pos,
+      word: add.word,
+      trait: pos === 'noun' && add.article ? add.article : null,
+      meaning: add.meaning || '',
+      initialScore: 0,
+      ...(pos !== 'noun' ? { sortExempt: true } : {}),
+    });
+    if (entry.pos && entry.pos !== pos) {
+      entry.pos = pos;
+      entry.meaning = add.meaning || entry.meaning;
+      if (pos !== 'noun') {
+        entry.trait = null;
+        entry.sortExempt = true;
+      }
+    }
+    if (pos !== 'noun') entry.sortExempt = true;
+    VOCAB_DATA.push(entry);
+  });
+
   // Partition sortable Noun Gender words into packs (~6 per gender when supply allows).
   // rootOnly entries stay in VOCAB_DATA for compound hints but are not drilled.
   // Compound-base theme lemmas are held out for dedicated thematic packs (below).
@@ -1229,6 +1262,8 @@ export function buildWort2Vocab() {
   for (const t of PLURAL_TRAITS) {
     VOCAB_DATA.push(...pluralPools[t]);
   }
+
+  applyPlannedPacks(VOCAB_DATA, LEVEL_DEFINITIONS);
 
   // Final gate: browse-only lexicon homographs never enter deal pools.
   const dealable = VOCAB_DATA.filter((w) => !w.browseOnly);

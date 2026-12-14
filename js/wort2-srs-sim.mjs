@@ -30,8 +30,13 @@ const WORDS_PER_ROUND = 5;
 const SELECTED_PACKS = [1, 2, 3, 4, 5, 6, 7, 8];
 const SORT_MODE = 'sequential';
 
+const inSelectedPacks = (w) => {
+  const ids = Array.isArray(w.packIds) && w.packIds.length ? w.packIds : w.level != null ? [w.level] : [];
+  return ids.some((id) => SELECTED_PACKS.includes(id));
+};
+
 const pool = VOCAB_DATA.filter(
-  (w) => w.domain === 'nouns' && !w.rootOnly && SELECTED_PACKS.includes(w.level)
+  (w) => w.domain === 'nouns' && !w.rootOnly && inSelectedPacks(w)
 );
 
 const state = {
@@ -84,7 +89,10 @@ function pickWeighted(items, weightFn) {
 }
 
 function getLevelStats(levelId) {
-  const items = pool.filter((w) => w.level === levelId);
+  const items = pool.filter((w) => {
+    const ids = Array.isArray(w.packIds) && w.packIds.length ? w.packIds : w.level != null ? [w.level] : [];
+    return ids.includes(levelId);
+  });
   return evaluatePackGraduation(items, {
     getSortScore: (id) => state.scores[id] ?? 0,
     getMeaningScore: (id) => state.meaningScores[id] ?? 0,
@@ -94,7 +102,10 @@ function getLevelStats(levelId) {
 }
 
 function isPackMostlyMastered(packId, getScore) {
-  const items = pool.filter((w) => w.level === packId);
+  const items = pool.filter((w) => {
+    const ids = Array.isArray(w.packIds) && w.packIds.length ? w.packIds : w.level != null ? [w.level] : [];
+    return ids.includes(packId);
+  });
   if (!items.length) return true;
   const mastered = items.filter((w) => (getScore(w.id) ?? 0) >= 6).length;
   return mastered / items.length >= PACK_MOSTLY_MASTERED_RATIO;
@@ -149,7 +160,10 @@ function autoAdvance() {
 }
 
 function activePool() {
-  return pool.filter((w) => state.selectedPacks.includes(w.level));
+  return pool.filter((w) => {
+    const ids = Array.isArray(w.packIds) && w.packIds.length ? w.packIds : w.level != null ? [w.level] : [];
+    return ids.some((id) => state.selectedPacks.includes(id));
+  });
 }
 
 function sortDealPool() {
@@ -329,7 +343,10 @@ function printTiers(label) {
 
 function printEarlyPacks(label) {
   for (const packId of [1, 2, 3]) {
-    const words = pool.filter((w) => w.level === packId);
+    const words = pool.filter((w) => {
+      const ids = Array.isArray(w.packIds) && w.packIds.length ? w.packIds : w.level != null ? [w.level] : [];
+      return ids.includes(packId);
+    });
     const sort = tierCounts(state.scores, words);
     const rank = sequentialPackRank(packId, {
       selectedPackIds: state.selectedPacks,
