@@ -68,6 +68,7 @@ import {
       groupContiguousRuns,
       SPOTLIGHT_WEIGHT_COVERAGE,
     } from './wort2-srs.js?v=srs4';
+    import { createWort2Sync } from './wort2-sync.js?v=sync7';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
@@ -75,7 +76,7 @@ const __wortBootLine = document.getElementById('intro-build-line');
 if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading…';
 
     // Immediately clear stuck overlays (Safari can leave `hidden`+`flex` visible).
-    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast'].forEach((id) => {
+    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
 
@@ -214,6 +215,475 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Sentinel pack id for the dynamic global My Pack. */
     const USER_PACK_ID = 'user';
     const VOCAB_BY_ID = new Map(VOCAB_DATA.map((w) => [w.id, w]));
+
+    let wort2Sync = null;
+    let syncStatusInfo = {
+      signedIn: false,
+      pending: 0,
+      syncing: false,
+      phase: 'idle',
+      lastSyncAt: null,
+      lastError: null,
+      hasClientId: false,
+      email: null,
+      peerHint: null,
+    };
+    let syncOverlayDepth = 0;
+    let syncPeerDismissedAt = null;
+    let syncCompleteFlashTimer = null;
+
+    /*
+     * Bootstrap Icons (cloud / cloud-check / cloud-arrow-up / cloud-arrow-down) — MIT License.
+     * Copyright (c) 2019-2024 The Bootstrap Authors
+     *
+     * Permission is hereby granted, free of charge, to any person obtaining a copy
+     * of this software and associated documentation files (the "Software"), to deal
+     * in the Software without restriction, including without limitation the rights
+     * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     * copies of the Software, and to permit persons to whom the Software is
+     * furnished to do so, subject to the following conditions:
+     *
+     * The above copyright notice and this permission notice shall be included in
+     * all copies or substantial portions of the Software.
+     *
+     * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+     * THE SOFTWARE.
+     */
+    const SYNC_ICON_CLOUD = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-cloud sync-cloud-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383m.653.757c-.757.653-1.153 1.44-1.153 2.056v.448l-.445.049C2.064 6.805 1 7.952 1 9.318 1 10.785 2.23 12 3.781 12h8.906C13.98 12 15 10.988 15 9.773c0-1.216-1.02-2.228-2.313-2.228h-.5v-.5C12.188 4.825 10.328 3 8 3a4.53 4.53 0 0 0-2.941 1.1z"/></svg>`;
+    const SYNC_ICON_CLOUD_CHECK = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-cloud-check sync-cloud-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M10.354 6.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7 8.793l2.646-2.647a.5.5 0 0 1 .708 0"/><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383m.653.757c-.757.653-1.153 1.44-1.153 2.056v.448l-.445.049C2.064 6.805 1 7.952 1 9.318 1 10.785 2.23 12 3.781 12h8.906C13.98 12 15 10.988 15 9.773c0-1.216-1.02-2.228-2.313-2.228h-.5v-.5C12.188 4.825 10.328 3 8 3a4.53 4.53 0 0 0-2.941 1.1z"/></svg>`;
+    const SYNC_ICON_CLOUD_UP = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-cloud-arrow-up sync-cloud-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M7.646 5.146a.5.5 0 0 1 .708 0l2 2a.5.5 0 0 1-.708.708L8.5 6.707V10.5a.5.5 0 0 1-1 0V6.707L6.354 7.854a.5.5 0 1 1-.708-.708z"/><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383m.653.757c-.757.653-1.153 1.44-1.153 2.056v.448l-.445.049C2.064 6.805 1 7.952 1 9.318 1 10.785 2.23 12 3.781 12h8.906C13.98 12 15 10.988 15 9.773c0-1.216-1.02-2.228-2.313-2.228h-.5v-.5C12.188 4.825 10.328 3 8 3a4.53 4.53 0 0 0-2.941 1.1z"/></svg>`;
+    const SYNC_ICON_CLOUD_DOWN = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-cloud-arrow-down sync-cloud-icon" viewBox="0 0 16 16" aria-hidden="true"><!-- Bootstrap Icons — MIT License — Copyright (c) 2019-2024 The Bootstrap Authors --><path fill-rule="evenodd" d="M7.646 10.854a.5.5 0 0 0 .708 0l2-2a.5.5 0 0 0-.708-.708L8.5 9.293V5.5a.5.5 0 0 0-1 0v3.793L6.354 8.146a.5.5 0 1 0-.708.708z"/><path d="M4.406 3.342A5.53 5.53 0 0 1 8 2c2.69 0 4.923 2 5.166 4.579C14.758 6.804 16 8.137 16 9.773 16 11.569 14.502 13 12.687 13H3.781C1.708 13 0 11.366 0 9.318c0-1.763 1.266-3.223 2.942-3.593.143-.863.698-1.723 1.464-2.383m.653.757c-.757.653-1.153 1.44-1.153 2.056v.448l-.445.049C2.064 6.805 1 7.952 1 9.318 1 10.785 2.23 12 3.781 12h8.906C13.98 12 15 10.988 15 9.773c0-1.216-1.02-2.228-2.313-2.228h-.5v-.5C12.188 4.825 10.328 3 8 3a4.53 4.53 0 0 0-2.941 1.1z"/></svg>`;
+
+    function syncVisualState(info = syncStatusInfo) {
+      const phase = info.phase || (info.syncing ? 'syncing' : 'idle');
+      if (info.lastError && !info.syncing) {
+        return { kind: 'cloud', tone: 'problem', pulse: false, label: 'problem' };
+      }
+      if (info.syncing || phase === 'uploading' || phase === 'syncing') {
+        if (phase === 'downloading') {
+          return { kind: 'down', tone: 'ok', pulse: true, label: 'downloading' };
+        }
+        return { kind: 'up', tone: 'ok', pulse: true, label: 'uploading' };
+      }
+      if (phase === 'downloading') {
+        return { kind: 'down', tone: 'ok', pulse: true, label: 'downloading' };
+      }
+      if (phase === 'synced') {
+        return { kind: 'check', tone: 'ok', pulse: false, label: 'synced' };
+      }
+      if (!info.hasClientId || !info.signedIn) {
+        return { kind: 'cloud', tone: 'disabled', pulse: false, label: 'disabled' };
+      }
+      if (info.peerHint?.stale) {
+        return { kind: 'cloud', tone: 'problem', pulse: false, label: 'stale' };
+      }
+      return { kind: 'cloud', tone: 'ok', pulse: false, label: 'ok' };
+    }
+
+    function syncIconHtml(visual) {
+      const toneClass =
+        visual.tone === 'disabled'
+          ? 'is-disabled'
+          : visual.tone === 'problem'
+            ? 'is-problem'
+            : 'is-ok';
+      const pulseClass = visual.pulse ? ' is-pulse' : '';
+      const svg =
+        visual.kind === 'check'
+          ? SYNC_ICON_CLOUD_CHECK
+          : visual.kind === 'up'
+            ? SYNC_ICON_CLOUD_UP
+            : visual.kind === 'down'
+              ? SYNC_ICON_CLOUD_DOWN
+              : SYNC_ICON_CLOUD;
+      return svg.replace(
+        'class="bi',
+        `class="${toneClass}${pulseClass} bi`,
+      );
+    }
+
+    function formatSyncStatus(info = syncStatusInfo) {
+      const phase = info.phase || '';
+      if (info.syncing || phase === 'uploading') return 'Backup: uploading…';
+      if (phase === 'downloading') return 'Backup: downloading…';
+      if (phase === 'synced') return 'Backup: synced';
+      if (info.lastError) return `Backup: ${info.lastError}`;
+      const pending = info.pending ? ` · ${info.pending} pending` : '';
+      const peer = info.peerHint?.stale ? ' · other device newer' : '';
+      if (info.signedIn) {
+        const when = info.lastSyncAt
+          ? ` · synced ${info.lastSyncAt.slice(11, 19)}`
+          : '';
+        return `Backup: ${info.email || 'signed in'}${when}${pending}${peer}`;
+      }
+      if (info.hasClientId) return `Backup: signed out${pending}`;
+      return `Backup: local only${pending}`;
+    }
+
+    function paintSyncStatusTarget(el, text, visual) {
+      if (!el) return;
+      const icon = syncIconHtml(visual);
+      const textSpan = el.querySelector?.('.sync-status-text');
+      if (textSpan) {
+        el.querySelectorAll('.sync-cloud-icon, svg.bi-cloud, svg.bi-cloud-check, svg.bi-cloud-arrow-up, svg.bi-cloud-arrow-down').forEach((n) => n.remove());
+        textSpan.insertAdjacentHTML('beforebegin', icon);
+        textSpan.textContent = text;
+        return;
+      }
+      el.innerHTML = `${icon}<span class="sync-status-text"></span>`;
+      const span = el.querySelector('.sync-status-text');
+      if (span) span.textContent = text;
+    }
+
+    let syncSeedResolver = null;
+
+    function openSyncSeedModal({ reason = 'first-sync' } = {}) {
+      const modal = document.getElementById('sync-seed-modal');
+      const title = document.getElementById('sync-seed-title');
+      const copy = document.getElementById('sync-seed-copy');
+      if (title) {
+        title.textContent =
+          reason === 'account-switch'
+            ? 'Google account changed'
+            : 'Scores on cloud and this device';
+      }
+      if (copy) {
+        copy.textContent =
+          reason === 'account-switch'
+            ? 'This Google account already has a backup, and this browser still has scores from before. How should we combine them?'
+            : 'This Google account already has a backup, and this device has local scores. How should we combine them?';
+      }
+      modal?.classList.remove('hidden');
+      // Don't leave the blocking overlay covering the chooser.
+      document.getElementById('sync-blocking-overlay')?.classList.add('hidden');
+    }
+
+    function closeSyncSeedModal() {
+      document.getElementById('sync-seed-modal')?.classList.add('hidden');
+    }
+
+    function chooseSyncSeedConflict(info = {}) {
+      return new Promise((resolve) => {
+        syncSeedResolver = resolve;
+        openSyncSeedModal(info);
+      });
+    }
+
+    function resolveSyncSeedChoice(choice) {
+      const resolve = syncSeedResolver;
+      syncSeedResolver = null;
+      closeSyncSeedModal();
+      if (resolve) resolve(choice);
+    }
+
+    function setSyncBlockingOverlay(visible, info = syncStatusInfo) {
+      const overlay = document.getElementById('sync-blocking-overlay');
+      const iconEl = document.getElementById('sync-blocking-icon');
+      const labelEl = document.getElementById('sync-blocking-label');
+      if (!overlay) return;
+      if (info.phase === 'choosing') {
+        overlay.classList.add('hidden');
+        overlay.setAttribute('aria-busy', 'false');
+        return;
+      }
+      if (visible) {
+        const phase = info.phase || '';
+        const visual =
+          phase === 'downloading'
+            ? { kind: 'down', tone: 'ok', pulse: true }
+            : phase === 'synced'
+              ? { kind: 'check', tone: 'ok', pulse: false }
+              : { kind: 'up', tone: 'ok', pulse: true };
+        if (iconEl) iconEl.innerHTML = syncIconHtml(visual);
+        if (labelEl) {
+          labelEl.textContent =
+            phase === 'downloading'
+              ? 'Downloading scores…'
+              : phase === 'synced'
+                ? 'Backup complete'
+                : phase === 'uploading'
+                  ? 'Uploading scores…'
+                  : 'Backing up scores…';
+        }
+        overlay.classList.remove('hidden');
+        overlay.setAttribute('aria-busy', phase === 'synced' ? 'false' : 'true');
+      } else if (syncOverlayDepth <= 0) {
+        overlay.classList.add('hidden');
+        overlay.setAttribute('aria-busy', 'false');
+      }
+    }
+
+    function beginSyncOverlay() {
+      syncOverlayDepth += 1;
+      setSyncBlockingOverlay(true, syncStatusInfo);
+    }
+
+    function endSyncOverlay() {
+      syncOverlayDepth = Math.max(0, syncOverlayDepth - 1);
+      if (syncOverlayDepth === 0) setSyncBlockingOverlay(false);
+    }
+
+    async function runBlockingSync(runner) {
+      beginSyncOverlay();
+      try {
+        return await runner();
+      } finally {
+        if (syncStatusInfo.phase === 'synced' || syncStatusInfo.phase === 'error') {
+          setSyncBlockingOverlay(true, syncStatusInfo);
+          await new Promise((r) => setTimeout(r, syncStatusInfo.phase === 'synced' ? 450 : 0));
+        }
+        endSyncOverlay();
+      }
+    }
+
+    function paintPlaySyncButtons(visual = syncVisualState(syncStatusInfo)) {
+      const pending = syncStatusInfo.pending || 0;
+      const peerStale = !!syncStatusInfo.peerHint?.stale;
+      const icon = syncIconHtml(visual);
+      document.querySelectorAll('.sync-play-btn').forEach((btn) => {
+        const iconSlot = btn.querySelector('.sync-play-btn-icon');
+        const countEl = btn.querySelector('.sync-play-btn-count');
+        if (iconSlot) iconSlot.innerHTML = icon;
+        if (countEl) countEl.textContent = String(pending);
+        btn.classList.toggle('is-empty', pending === 0);
+        btn.classList.toggle('has-peer-stale', peerStale);
+        btn.toggleAttribute('disabled', !!syncStatusInfo.syncing);
+        const label =
+          pending > 0
+            ? `Sync backup · ${pending} pending`
+            : peerStale
+              ? 'Sync backup · other device newer'
+              : 'Sync backup';
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+      });
+    }
+
+    function renderSyncStatus(info) {
+      if (info) syncStatusInfo = { ...syncStatusInfo, ...info };
+      if (syncStatusInfo.phase === 'synced' && !syncStatusInfo.syncing) {
+        if (syncCompleteFlashTimer) clearTimeout(syncCompleteFlashTimer);
+        syncCompleteFlashTimer = setTimeout(() => {
+          if (syncStatusInfo.phase === 'synced' && !syncStatusInfo.syncing) {
+            syncStatusInfo = { ...syncStatusInfo, phase: 'idle' };
+            renderSyncStatus();
+          }
+        }, 1600);
+      }
+      const text = formatSyncStatus(syncStatusInfo);
+      const visual = syncVisualState(syncStatusInfo);
+      paintSyncStatusTarget(document.getElementById('sync-status-line'), text, visual);
+      paintSyncStatusTarget(document.getElementById('sync-menu-status'), text, visual);
+      paintSyncStatusTarget(document.getElementById('sync-session-status'), text, visual);
+      paintPlaySyncButtons(visual);
+      if (syncStatusInfo.phase === 'choosing') {
+        setSyncBlockingOverlay(false, syncStatusInfo);
+      } else if (syncOverlayDepth > 0) {
+        setSyncBlockingOverlay(true, syncStatusInfo);
+      }
+
+      // Header cloud buttons carry pending count; keep the floating banner off.
+      document.getElementById('sync-play-banner')?.classList.add('hidden');
+
+      document.getElementById('btn-sync-now')?.toggleAttribute('disabled', !!syncStatusInfo.syncing);
+      document.getElementById('btn-sync-session')?.toggleAttribute('disabled', !!syncStatusInfo.syncing);
+      document.getElementById('btn-sync-sign-in')?.toggleAttribute('disabled', !!syncStatusInfo.syncing);
+    }
+
+    async function runPlaySyncNow() {
+      if (!wort2Sync) return;
+      try {
+        await runBlockingSync(async () => wort2Sync.syncNow());
+        await wort2Sync.checkPeerRecency();
+        updateHeaderAndLegend?.();
+      } catch (err) {
+        renderSyncStatus({ lastError: String(err?.message || err) });
+      }
+    }
+
+    /**
+     * Mid-play cloud button: sync now, but if Drive is newer than this device’s
+     * last sync, ask before merging cross-device updates.
+     */
+    async function handlePlaySyncClick() {
+      if (!wort2Sync || syncStatusInfo.syncing) return;
+      if (!syncStatusInfo.hasClientId) {
+        showConfirmToast({
+          message: 'Set a Google client ID in the Backup menu to sync scores.',
+          yesLabel: 'OK',
+          noLabel: 'Close',
+          onYes: () => {},
+        });
+        return;
+      }
+      if (!syncStatusInfo.signedIn) {
+        showConfirmToast({
+          message: 'Sign in to Google to sync your score backup?',
+          yesLabel: 'Sign in',
+          noLabel: 'Cancel',
+          onYes: () => {
+            void (async () => {
+              try {
+                await wort2Sync.signIn();
+                await runPlaySyncNow();
+              } catch (err) {
+                renderSyncStatus({ lastError: String(err?.message || err) });
+              }
+            })();
+          },
+        });
+        return;
+      }
+
+      let peer = null;
+      try {
+        peer = await wort2Sync.checkPeerRecency();
+      } catch (_) {
+        peer = null;
+      }
+      if (peer?.stale) {
+        showConfirmToast({
+          message:
+            'Cloud backup was updated more recently on another device. Sync now to merge both?',
+          yesLabel: 'Sync',
+          noLabel: 'Cancel',
+          onYes: () => {
+            void runPlaySyncNow();
+          },
+        });
+        return;
+      }
+      await runPlaySyncNow();
+    }
+
+    /**
+     * Soft one-active-device rule: if another device synced more recently,
+     * offer to sync before play (Cancel = play anyway).
+     */
+    async function guardPlayWithPeerSync(continueFn) {
+      if (typeof continueFn !== 'function') return;
+      if (!wort2Sync || !syncStatusInfo.signedIn) {
+        continueFn();
+        return;
+      }
+      let peer;
+      try {
+        peer = await wort2Sync.checkPeerRecency();
+      } catch (_) {
+        continueFn();
+        return;
+      }
+      if (!peer?.stale) {
+        continueFn();
+        return;
+      }
+      const stamp = peer.newestPeer?.modifiedTime || peer.newerPeers?.[0]?.modifiedTime || '';
+      if (stamp && stamp === syncPeerDismissedAt) {
+        continueFn();
+        return;
+      }
+      showConfirmToast({
+        message: 'Another device synced more recently — sync before playing?',
+        yesLabel: 'Sync',
+        noLabel: 'Play anyway',
+        onYes: () => {
+          void runPlaySyncNow().then(() => continueFn());
+        },
+        onNo: () => {
+          syncPeerDismissedAt = stamp || new Date().toISOString();
+          continueFn();
+        },
+      });
+    }
+
+    function applySyncProgressToApp(dense, { replace = false } = {}) {
+      if (!dense) return;
+      if (replace) {
+        const nextScores = {};
+        const nextMeaning = {};
+        const nextPluralRec = {};
+        const nextPluralProd = {};
+        const nextPicture = {};
+        for (const w of VOCAB_DATA) {
+          nextScores[w.id] = typeof w.initialScore === 'number' ? w.initialScore : 0;
+          nextMeaning[w.id] = 0;
+          nextPluralRec[w.id] = 0;
+          nextPluralProd[w.id] = 0;
+          nextPicture[w.id] = 0;
+        }
+        for (const [id, value] of Object.entries(dense.scores || {})) nextScores[id] = value;
+        for (const [id, value] of Object.entries(dense.meaningScores || {})) nextMeaning[id] = value;
+        for (const [id, value] of Object.entries(dense.pluralRecognizeScores || {})) {
+          nextPluralRec[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.pluralProduceScores || {})) {
+          nextPluralProd[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.pictureScores || {})) nextPicture[id] = value;
+        appState.scores = nextScores;
+        appState.meaningScores = nextMeaning;
+        appState.pluralRecognizeScores = nextPluralRec;
+        appState.pluralProduceScores = nextPluralProd;
+        appState.pictureScores = nextPicture;
+        appState.meaningUserAliases = { ...(dense.meaningUserAliases || {}) };
+        appState.userPackIds = Object.entries(dense.myPack || {})
+          .filter(([, present]) => !!present)
+          .map(([id]) => id);
+      } else {
+        for (const [id, value] of Object.entries(dense.scores || {})) {
+          appState.scores[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.meaningScores || {})) {
+          appState.meaningScores[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.pluralRecognizeScores || {})) {
+          appState.pluralRecognizeScores[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.pluralProduceScores || {})) {
+          appState.pluralProduceScores[id] = value;
+        }
+        for (const [id, value] of Object.entries(dense.pictureScores || {})) {
+          appState.pictureScores[id] = value;
+        }
+        for (const [id, aliases] of Object.entries(dense.meaningUserAliases || {})) {
+          appState.meaningUserAliases[id] = aliases;
+        }
+        if (dense.myPack && typeof dense.myPack === 'object') {
+          const set = new Set(appState.userPackIds || []);
+          for (const [id, present] of Object.entries(dense.myPack)) {
+            if (present) set.add(id);
+            else set.delete(id);
+          }
+          appState.userPackIds = [...set];
+        }
+      }
+      const prefs = dense.prefs || {};
+      if (Array.isArray(prefs.packSelection)) {
+        appState.setupPackKeys = [...prefs.packSelection];
+      }
+      if (typeof prefs.practice === 'string') appState.setupPractice = prefs.practice;
+      if (typeof prefs.sortMode === 'string') appState.sortMode = prefs.sortMode;
+      if (typeof prefs.soundEnabled === 'boolean') appState.soundEnabled = prefs.soundEnabled;
+      if (typeof prefs.speechEnabled === 'boolean') appState.speechEnabled = prefs.speechEnabled;
+      updateHeaderAndLegend?.();
+    }
+
+    function syncNoteCurrentScore(wordId, skill) {
+      if (!wort2Sync || !wordId || !skill) return;
+      let value = 0;
+      if (skill === 'sort') value = appState.scores[wordId] ?? 0;
+      else if (skill === 'meaning') value = appState.meaningScores[wordId] ?? 0;
+      else if (skill === 'pluralRecognize') value = appState.pluralRecognizeScores[wordId] ?? 0;
+      else if (skill === 'pluralProduce') value = appState.pluralProduceScores[wordId] ?? 0;
+      else if (skill === 'picture') value = appState.pictureScores[wordId] ?? 0;
+      else return;
+      wort2Sync.noteScore(wordId, skill, value);
+    }
     const MAX_SCORE = SRS_MAX_SCORE;
     const GRADUATION_RATIO = SRS_GRADUATION_RATIO; // 75% Learned marks a pack complete
     /** Hard cap so column chips + learning anchors still fit on one screen. */
@@ -497,6 +967,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       showScreen('intro');
       refreshIntroSessionCard();
       if (showReport && report) openSessionReport(report);
+      // End-of-session backup pull/push when signed in.
+      if (wort2Sync && syncStatusInfo.signedIn) {
+        void runBlockingSync(async () => wort2Sync.syncIfPossible()).then(() => {
+          renderSyncStatus();
+          updateHeaderAndLegend?.();
+        });
+      }
     }
 
     function loadState() {
@@ -693,6 +1170,173 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
     }
 
+    const LOCAL_BACKUP_KIND = 'wortmatch-local-backup';
+    const LOCAL_BACKUP_FORMAT = 1;
+
+    function localBackupFilename() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `wortmatch-backup-${y}-${m}-${day}.json`;
+    }
+
+    function buildLocalBackupPayload() {
+      saveState();
+      return {
+        kind: LOCAL_BACKUP_KIND,
+        formatVersion: LOCAL_BACKUP_FORMAT,
+        exportedAt: new Date().toISOString(),
+        storageKey: STORAGE_KEY,
+        appState: JSON.parse(JSON.stringify(appState)),
+      };
+    }
+
+    function localBackupFileFromPayload(payload) {
+      const text = `${JSON.stringify(payload, null, 2)}\n`;
+      return new File([text], localBackupFilename(), { type: 'application/json' });
+    }
+
+    function canShareBackupFile(file) {
+      try {
+        return !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function refreshLocalBackupShareLabel() {
+      const btn = document.getElementById('btn-local-backup-share');
+      if (!btn) return;
+      const probe = new File(['{}'], 'wortmatch-backup.json', { type: 'application/json' });
+      btn.textContent = canShareBackupFile(probe) ? 'Share backup' : 'Download backup';
+    }
+
+    function downloadBackupFile(file) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name || localBackupFilename();
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function shareOrDownloadLocalBackup() {
+      const payload = buildLocalBackupPayload();
+      const file = localBackupFileFromPayload(payload);
+      setWortBrandMenuOpen(false);
+      if (canShareBackupFile(file) && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'WortMatch backup',
+            text: 'Local score backup',
+          });
+          return;
+        } catch (err) {
+          if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
+          // Fall through to download if share fails for another reason.
+        }
+      }
+      downloadBackupFile(file);
+    }
+
+    function unwrapLocalBackup(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Backup file is not valid JSON object');
+      }
+      if (data.kind === LOCAL_BACKUP_KIND && data.appState && typeof data.appState === 'object') {
+        return data.appState;
+      }
+      // Raw localStorage dump (DevTools copy) or older hand-made export.
+      if (
+        (data.scores && typeof data.scores === 'object') ||
+        (data.meaningScores && typeof data.meaningScores === 'object')
+      ) {
+        return data;
+      }
+      throw new Error('Not a WortMatch score backup');
+    }
+
+    function clearAppStateMapsForRestore() {
+      appState.scores = {};
+      appState.meaningScores = {};
+      appState.pluralRecognizeScores = {};
+      appState.pluralProduceScores = {};
+      appState.pictureScores = {};
+      appState.meaningUserAliases = {};
+      appState.meaningBootstrapped = {};
+      appState.introduced = {};
+      appState.lastMissAt = {};
+      appState.meaningLastMissAt = {};
+      appState.lastMissRound = {};
+      appState.meaningLastMissRound = {};
+      appState.lastSeenAt = {};
+      appState.meaningLastSeenAt = {};
+      appState.selectedPacks = { nouns: [], case: [], plurals: [] };
+      appState.userPackIds = [];
+      appState.seenCombinations = [];
+      appState.setupPackKeys = [];
+    }
+
+    function applyLocalBackupState(rawState) {
+      const state = unwrapLocalBackup(rawState);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      clearAppStateMapsForRestore();
+      loadState();
+      bankOpenId = null;
+      updateHeaderAndLegend();
+      if (elBankModal && !elBankModal.classList.contains('hidden')) renderWordBank();
+      if (activeScreen === 'game') startNewRound();
+    }
+
+    function showLocalBackupNotice(message) {
+      showConfirmToast({
+        message,
+        yesLabel: 'OK',
+        noLabel: 'Close',
+      });
+    }
+
+    async function restoreLocalBackupFromFile(file) {
+      if (!file) return;
+      const text = await file.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (_) {
+        showLocalBackupNotice('Could not read backup JSON.');
+        return false;
+      }
+      try {
+        unwrapLocalBackup(parsed);
+      } catch (err) {
+        showLocalBackupNotice(String(err?.message || err));
+        return false;
+      }
+      return new Promise((resolve) => {
+        showConfirmToast({
+          message: 'Replace local scores with this backup file?',
+          yesLabel: 'Restore',
+          noLabel: 'Cancel',
+          onYes: () => {
+            try {
+              applyLocalBackupState(parsed);
+              showLocalBackupNotice('Local scores restored from file.');
+              resolve(true);
+            } catch (err) {
+              showLocalBackupNotice(String(err?.message || err));
+              resolve(false);
+            }
+          },
+          onNo: () => resolve(false),
+        });
+      });
+    }
+
     function getTier(score) {
       if (score >= 6) return 'mastered';
       if (score >= 3) return 'learned';
@@ -817,6 +1461,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (isInUserPack(wordId)) return false;
       appState.userPackIds = [...(appState.userPackIds || []), wordId];
       saveState();
+      wort2Sync?.notePackAdd?.(wordId);
       return true;
     }
 
@@ -825,6 +1470,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!prev.includes(wordId)) return false;
       appState.userPackIds = prev.filter((id) => id !== wordId);
       saveState();
+      wort2Sync?.notePackRemove?.(wordId);
       return true;
     }
 
@@ -2688,6 +3334,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       // Sprint always reveals the correct trait — safe to sort later.
       markIntroduced(wordObj.id);
+      syncNoteCurrentScore(wordObj.id, 'sort');
 
       autoAdvanceGraduatedPacks(appState.domain);
       saveState();
@@ -2907,6 +3554,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!list.some((x) => normalizeMeaningAnswer(x) === n)) {
         list.push(String(raw || '').trim());
         appState.meaningUserAliases[wordId] = list;
+        wort2Sync?.noteAlias?.(wordId, list[list.length - 1]);
       }
     }
 
@@ -3472,6 +4120,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       trackMeaningSessionResult(wordObj, correct, prev, next);
       saveState();
+      syncNoteCurrentScore(wordObj.id, skill);
       updateHeaderAndLegend();
       refreshMeaningScorePill(wordObj);
     }
@@ -3488,6 +4137,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       else if (play === 'sort') playSound('sort');
       trackMeaningSessionResult(wordObj, !!correct, prev, next);
       saveState();
+      syncNoteCurrentScore(wordObj.id, skill);
       updateHeaderAndLegend();
       refreshMeaningScorePill(wordObj);
     }
@@ -5863,6 +6513,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         setScreenVisible(elGameScreen, true);
         startNewRound();
       }
+      renderSyncStatus();
     }
 
     function startNewRound() {
@@ -6575,6 +7226,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
 
       saveState();
+      for (const item of currentRound.items) {
+        syncNoteCurrentScore(item.id, 'sort');
+      }
+      if (currentRound.leftAnchor) syncNoteCurrentScore(currentRound.leftAnchor.id, 'sort');
+      if (currentRound.rightAnchor) syncNoteCurrentScore(currentRound.rightAnchor.id, 'sort');
 
       renderColumnItems(elColLeftItems, 'left');
       renderColumnItems(elColRightItems, 'right');
@@ -7138,8 +7794,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       leavePlayToIntro({ showReport: true });
     });
 
-    document.getElementById('btn-meaning-skip')?.addEventListener('click', () => {
-      handleMeaningSkip();
+    document.querySelectorAll('.sync-play-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        void handlePlaySyncClick();
+      });
     });
 
     document.getElementById('btn-meaning-check')?.addEventListener('click', () => {
@@ -7414,17 +8072,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (ev.target.closest('#setup-start-btn')) {
         if (setupMissingNote(setupPractice)) return;
         prepareSetupPractice(setupPractice);
-        if (setupPractice === 'meaning') {
-          document.getElementById('btn-start-meaning')?.click();
-        } else {
-          document.getElementById('btn-start-game')?.click();
-        }
+        void guardPlayWithPeerSync(() => {
+          if (setupPractice === 'meaning') {
+            document.getElementById('btn-start-meaning')?.click();
+          } else {
+            document.getElementById('btn-start-game')?.click();
+          }
+        });
         return;
       }
       if (ev.target.closest('#setup-sprint-btn')) {
         if (setupMissingNote('gender')) return;
         prepareSetupPractice('gender');
-        document.getElementById('btn-bootstrap-intro')?.click();
+        void guardPlayWithPeerSync(() => {
+          document.getElementById('btn-bootstrap-intro')?.click();
+        });
       }
     });
 
@@ -8201,6 +8863,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
       }
       saveState();
+      if (skill === 'plurals') {
+        wort2Sync?.noteClear?.(ids, 'pluralRecognize');
+        wort2Sync?.noteClear?.(ids, 'pluralProduce');
+      } else {
+        wort2Sync?.noteClear?.(ids, skill === 'all' ? 'all' : skill);
+      }
       updateHeaderAndLegend();
       if (elBankModal && !elBankModal.classList.contains('hidden')) renderWordBank();
     }
@@ -8301,6 +8969,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           appState.streak = 0;
           bankOpenId = null;
           saveState();
+          wort2Sync?.noteReset?.();
           updateHeaderAndLegend();
           renderWordBank();
           if (activeScreen === 'game') {
@@ -8345,14 +9014,108 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
 
       // Clear any stuck overlay that might have been left without `.hidden`.
-      ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast'].forEach((id) => {
+      ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal'].forEach((id) => {
         document.getElementById(id)?.classList.add('hidden');
       });
+      syncOverlayDepth = 0;
 
       loadState();
       loadLastSessionReport();
+
+      document.getElementById('sync-seed-cloud')?.addEventListener('click', () => {
+        resolveSyncSeedChoice('cloud');
+      });
+      document.getElementById('sync-seed-device')?.addEventListener('click', () => {
+        resolveSyncSeedChoice('device');
+      });
+      document.getElementById('sync-seed-max')?.addEventListener('click', () => {
+        resolveSyncSeedChoice('max');
+      });
+
+      wort2Sync = createWort2Sync({
+        getAppState: () => appState,
+        persistAppState: () => saveState(),
+        applyRemoteProgress: applySyncProgressToApp,
+        vocabById: VOCAB_BY_ID,
+        onStatus: (info) => renderSyncStatus(info),
+        onSeedConflict: (info) => chooseSyncSeedConflict(info),
+      });
+      const clientInput = document.getElementById('sync-client-id');
+      if (clientInput) {
+        clientInput.value = wort2Sync.clientId() || '';
+        clientInput.addEventListener('change', () => {
+          wort2Sync.setClientId(clientInput.value.trim());
+          wort2Sync.init();
+          renderSyncStatus();
+        });
+      }
+      document.getElementById('btn-sync-sign-in')?.addEventListener('click', async () => {
+        try {
+          if (clientInput?.value.trim()) wort2Sync.setClientId(clientInput.value.trim());
+          await wort2Sync.signIn();
+          if (wort2Sync && syncStatusInfo.signedIn) {
+            await runBlockingSync(async () => wort2Sync.syncIfPossible());
+            await wort2Sync.checkPeerRecency();
+            updateHeaderAndLegend();
+          }
+        } catch (err) {
+          renderSyncStatus({ lastError: String(err?.message || err) });
+        }
+      });
+      document.getElementById('btn-sync-sign-out')?.addEventListener('click', () => {
+        wort2Sync.signOut();
+      });
+      document.getElementById('btn-sync-now')?.addEventListener('click', async () => {
+        try {
+          if (clientInput?.value.trim()) wort2Sync.setClientId(clientInput.value.trim());
+          await runBlockingSync(async () => wort2Sync.syncNow());
+          await wort2Sync.checkPeerRecency();
+          updateHeaderAndLegend();
+        } catch (err) {
+          renderSyncStatus({ lastError: String(err?.message || err) });
+        }
+      });
+      document.getElementById('btn-sync-session')?.addEventListener('click', async () => {
+        try {
+          await runBlockingSync(async () => wort2Sync.syncNow());
+          await wort2Sync.checkPeerRecency();
+          updateHeaderAndLegend();
+        } catch (err) {
+          renderSyncStatus({ lastError: String(err?.message || err) });
+        }
+      });
+
+      refreshLocalBackupShareLabel();
+      document.getElementById('btn-local-backup-share')?.addEventListener('click', () => {
+        void shareOrDownloadLocalBackup().catch((err) => {
+          renderSyncStatus({ lastError: String(err?.message || err) });
+        });
+      });
+      document.getElementById('btn-local-backup-restore')?.addEventListener('click', () => {
+        setWortBrandMenuOpen(false);
+        const input = document.getElementById('local-backup-file');
+        if (!input) return;
+        input.value = '';
+        input.click();
+      });
+      document.getElementById('local-backup-file')?.addEventListener('change', (ev) => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        void restoreLocalBackupFromFile(file).finally(() => {
+          ev.target.value = '';
+        });
+      });
+
+      wort2Sync.init();
       showScreen('intro');
       refreshIntroSessionCard();
+      // Start-of-session pull when already signed in (token still live in this tab).
+      void (async () => {
+        if (!syncStatusInfo.signedIn) return;
+        await runBlockingSync(async () => wort2Sync.syncIfPossible());
+        await wort2Sync.checkPeerRecency();
+        updateHeaderAndLegend();
+      })();
     }
 
     if (document.readyState === 'loading') {
