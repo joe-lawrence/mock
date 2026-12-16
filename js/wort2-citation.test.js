@@ -78,4 +78,44 @@ describe('wort2-citation', () => {
     assert.equal(flags.caseGov, false);
     assert.equal(formatDictionaryCitation(prep, flags), 'mit');
   });
+
+  it('two-way prep after Check: Präp. + Dat./Akk.', () => {
+    const tw = {
+      pos: 'prep',
+      domain: 'twoway',
+      word: 'in',
+      trait: 'Zwei',
+      meaning: 'in / into',
+    };
+    const card = buildDictionaryCard(tw, { full: true, revealAnswer: true });
+    assert.equal(card.citation, 'in, Präp. + Dat./Akk.');
+    assert.equal(card.showTraitPill, false);
+  });
+
+  it('two-way Learning while sorting: bare lemma', () => {
+    const tw = {
+      pos: 'prep',
+      domain: 'twoway',
+      word: 'in',
+      trait: 'Zwei',
+      meaning: 'in / into',
+    };
+    const flags = dictionaryRevealFlags(tw, { full: true, revealAnswer: false });
+    assert.equal(flags.caseGov, false);
+    assert.equal(formatDictionaryCitation(tw, flags), 'in');
+  });
+
+  it('contraction after Check: expansion + case', () => {
+    const im = {
+      pos: 'contraction',
+      domain: 'twoway',
+      word: 'im',
+      trait: 'Loc',
+      contracts: { prep: 'in', article: 'dem' },
+      meaning: 'in the',
+    };
+    const card = buildDictionaryCard(im, { full: true, revealAnswer: true });
+    assert.equal(card.citation, 'im (= in + dem), Präp.; + Dat.');
+    assert.equal(card.showTraitPill, false);
+  });
 });

@@ -6,13 +6,20 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-planned-packs1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-twoway3';
+    import {
+      TWOWAY_TRAITS,
+      eligibleTwowayContextNouns,
+      buildTwowaySortables,
+      twowayEligibilityNote,
+      isTwowayPhraseTarget,
+    } from './wort2-twoway.js?v=twoway1';
     import {
       getExampleSentence,
       buildDictionaryReadings,
       resolvePluralForLemma,
-    } from './wort2-dict.js?v=wort2-lexicon7';
-    import { buildDictionaryCard } from './wort2-citation.js?v=cite5';
+    } from './wort2-dict.js?v=wort2-lexicon8';
+    import { buildDictionaryCard } from './wort2-citation.js?v=cite6';
     import {
       primaryMeaningGloss,
       getMeaningAcceptSet,
@@ -68,7 +75,7 @@ import {
       groupContiguousRuns,
       SPOTLIGHT_WEIGHT_COVERAGE,
     } from './wort2-srs.js?v=srs4';
-    import { createWort2Sync } from './wort2-sync.js?v=sync7';
+    import { createWort2Sync } from './wort2-sync.js?v=sync8';
     import { createSessionRosette } from './wort2-session-rosette.js?v=rosette4';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
@@ -77,7 +84,7 @@ const __wortBootLine = document.getElementById('intro-build-line');
 if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading…';
 
     // Immediately clear stuck overlays (Safari can leave `hidden`+`flex` visible).
-    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal'].forEach((id) => {
+    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal', 'pool-exhausted-panel'].forEach((id) => {
       document.getElementById(id)?.classList.add('hidden');
     });
 
@@ -141,6 +148,28 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         cardMissBg: 'wm-miss-Dat border-2',
         badgeInvertedBg: 'wm-badge-inv wm-badge-inv-Dat'
       },
+      'Loc': {
+        badgeBg: 'wm-badge wm-badge-Dat',
+        headerBg: 'wm-header-Dat border',
+        colTint: 'wm-col-Dat',
+        titleText: 'wm-title-Dat',
+        subLabel: 'Location · Wo?',
+        cardRevealBg: 'wm-card-Dat border-2',
+        cardInvertedBg: 'wm-inv-Dat border-2',
+        cardMissBg: 'wm-miss-Dat border-2',
+        badgeInvertedBg: 'wm-badge-inv wm-badge-inv-Dat'
+      },
+      'Dest': {
+        badgeBg: 'wm-badge wm-badge-Akk',
+        headerBg: 'wm-header-Akk border',
+        colTint: 'wm-col-Akk',
+        titleText: 'wm-title-Akk',
+        subLabel: 'Destination · Wohin?',
+        cardRevealBg: 'wm-card-Akk border-2',
+        cardInvertedBg: 'wm-inv-Akk border-2',
+        cardMissBg: 'wm-miss-Akk border-2',
+        badgeInvertedBg: 'wm-badge-inv wm-badge-inv-Akk'
+      },
       '+en': {
         badgeBg: 'wm-badge wm-badge-pl-en',
         headerBg: 'wm-header-pl-en border',
@@ -201,12 +230,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     const DOMAIN_CONFIG = {
       nouns: { label: 'Gender', traits: ['der', 'die', 'das'] },
       case: { label: 'Case', traits: ['Akk', 'Dat'] },
-      plurals: { label: 'Plurals', traits: ['+en', '+e', '+er', '+s', '—'] }
+      plurals: { label: 'Plurals', traits: ['+en', '+e', '+er', '+s', '—'] },
+      twoway: { label: 'Two-way', traits: TWOWAY_TRAITS },
     };
+    const PACK_DOMAINS = ['nouns', 'case', 'plurals', 'twoway'];
 
     /** Domains that speak the category label once (anchors / Learning), not on every word. */
     function isCategoryLabelDomain(domain) {
-      return domain === 'case' || domain === 'plurals';
+      return domain === 'case' || domain === 'plurals' || domain === 'twoway';
     }
 
     // =========================================================================
@@ -698,11 +729,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     const SORT_MODES = new Set(['focus', 'sequential', 'unfinished']);
 
     let appState = {
-      domain: 'nouns',          // 'nouns' | 'case' | 'plurals'
+      domain: 'nouns',          // 'nouns' | 'case' | 'plurals' | 'twoway'
       selectedPacks: {
         nouns: [1],
         case: [1],
-        plurals: [1]
+        plurals: [1],
+        twoway: [],
       },
       packCatalog: 'planned-v1',
       sortMode: 'sequential',   // 'focus' | 'sequential' | 'unfinished' — Sort + Meaning policy
@@ -735,6 +767,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Answer mode: learning anchors have been moved to the top of each column. */
     let answerLayoutActive = false;
     let nextRoundTransitioning = false;
+    /** When true, sort deals from the full selected-pack pool (bypass Learning working-set cap). */
+    let dealRelaxed = false;
     let bankFilter = 'all';       // tier / status filter
     let bankTraitFilter = 'all';  // grammatical trait
     let bankPackFilter = 'all';   // pack id or 'all'
@@ -797,6 +831,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function resetSessionStats() {
       sessionStats = createEmptySessionStats();
       sessionRetiredIds = new Set();
+      dealRelaxed = false;
+      hidePoolExhaustedPanel();
     }
 
     function isRetiredFromSession(wordId) {
@@ -1044,11 +1080,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       sessionStats = null;
       meaningState = null;
       sprintState = null;
+      dealRelaxed = false;
+      hidePoolExhaustedPanel();
       showScreen('intro');
       refreshIntroSessionCard();
       if (showReport && report) openSessionReport(report);
-      // End-of-session backup pull/push when signed in.
-      if (wort2Sync && syncStatusInfo.signedIn) {
+      // End-of-session backup only when something is actually pending (avoid
+      // forcing another blocking sync right after a mid-game sync with a clean queue).
+      const pending = wort2Sync?.pendingCount?.() ?? syncStatusInfo.pending ?? 0;
+      if (wort2Sync && syncStatusInfo.signedIn && pending > 0) {
         void runBlockingSync(async () => wort2Sync.syncIfPossible()).then(() => {
           renderSyncStatus();
           updateHeaderAndLegend?.();
@@ -1099,10 +1139,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       // Old pack ids point at different contents after the planned catalog.
       if (savedPackCatalog !== 'planned-v1') {
-        appState.selectedPacks = { nouns: [1], case: [1], plurals: [1] };
+        appState.selectedPacks = { nouns: [1], case: [1], plurals: [1], twoway: [] };
         delete appState.setupPackKeys;
       }
       appState.packCatalog = 'planned-v1';
+      if (!appState.selectedPacks.twoway) appState.selectedPacks.twoway = [];
 
       // Keep My Pack membership valid against current vocab.
       appState.userPackIds = [
@@ -1110,7 +1151,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           (appState.userPackIds || []).filter((id) => VOCAB_BY_ID.has(id)),
         ),
       ];
-      ['nouns', 'case', 'plurals'].forEach((dom) => {
+      PACK_DOMAINS.forEach((dom) => {
         const validIds = new Set((LEVEL_DEFINITIONS[dom] || []).map((l) => l.id));
         const raw = (appState.selectedPacks[dom] || []).filter(
           (id) => id === USER_PACK_ID || id === 'user' || validIds.has(Number(id)),
@@ -1176,7 +1217,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         appState.sortMode = 'sequential';
       }
 
-      ['nouns', 'case', 'plurals'].forEach((dom) => {
+      PACK_DOMAINS.forEach((dom) => {
         const validIds = new Set((LEVEL_DEFINITIONS[dom] || []).map((l) => l.id));
         const raw = (appState.selectedPacks[dom] || []).filter(
           (id) => id === USER_PACK_ID || id === 'user' || validIds.has(Number(id)),
@@ -1356,7 +1397,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       appState.meaningLastMissRound = {};
       appState.lastSeenAt = {};
       appState.meaningLastSeenAt = {};
-      appState.selectedPacks = { nouns: [], case: [], plurals: [] };
+      appState.selectedPacks = { nouns: [], case: [], plurals: [], twoway: [] };
       appState.userPackIds = [];
       appState.seenCombinations = [];
       appState.setupPackKeys = [];
@@ -1622,6 +1663,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       ['Scenes', 'Scenes'],
       ['Gender patterns', 'Gender patterns'],
       ['Prepositions', 'Prepositions'],
+      ['Two-way', 'Two-way'],
       ['Case verbs', 'Case verbs'],
       ['Compound roots', 'Compound roots'],
       ['Gender', 'Gender sets'],
@@ -1632,6 +1674,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       { id: 'meaning', title: 'Meaning' },
       { id: 'gender', title: 'Gender' },
       { id: 'case', title: 'Case' },
+      { id: 'twoway', title: 'Two-way' },
       { id: 'plurals', title: 'Plurals' },
     ];
     const SETUP_ORDERS = [
@@ -1656,7 +1699,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function setupKeysFromSelectedPacks() {
       const keys = [];
       let user = false;
-      for (const domain of ['nouns', 'case', 'plurals']) {
+      for (const domain of PACK_DOMAINS) {
         for (const id of appState.selectedPacks?.[domain] || []) {
           if (id === USER_PACK_ID || id === 'user') user = true;
           else if (Number.isFinite(Number(id))) keys.push(`${domain}:${Number(id)}`);
@@ -1668,12 +1711,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function syncSelectedPacksFromSetup() {
       const keys = new Set(appState.setupPackKeys || []);
-      const next = { nouns: [], case: [], plurals: [] };
+      const next = { nouns: [], case: [], plurals: [], twoway: [] };
       for (const key of keys) {
         if (key === 'user') {
           next.nouns.push(USER_PACK_ID);
           next.case.push(USER_PACK_ID);
           next.plurals.push(USER_PACK_ID);
+          next.twoway.push(USER_PACK_ID);
           continue;
         }
         const sep = String(key).indexOf(':');
@@ -1686,6 +1730,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         nouns: normalizeSelectedPackList(next.nouns),
         case: normalizeSelectedPackList(next.case),
         plurals: normalizeSelectedPackList(next.plurals),
+        twoway: normalizeSelectedPackList(next.twoway),
       };
     }
 
@@ -1698,7 +1743,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             ? 'case'
             : group === 'Plurals'
               ? 'plurals'
-              : 'nouns';
+              : group === 'Two-way'
+                ? 'twoway'
+                : 'nouns';
         for (const lvl of LEVEL_DEFINITIONS[domain] || []) {
           if (lvl.group !== group) continue;
           packs.push({
@@ -1728,8 +1775,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       const valid = new Set(setupPackCatalog().map((p) => p.key));
       appState.setupPackKeys = appState.setupPackKeys.filter((key) => valid.has(key));
-      if (!['meaning', 'gender', 'case', 'plurals'].includes(setupPractice)) setupPractice = 'meaning';
-      if (appState.setupPractice && ['meaning', 'gender', 'case', 'plurals'].includes(appState.setupPractice)) {
+      if (!['meaning', 'gender', 'case', 'twoway', 'plurals'].includes(setupPractice)) setupPractice = 'meaning';
+      if (appState.setupPractice && ['meaning', 'gender', 'case', 'twoway', 'plurals'].includes(appState.setupPractice)) {
         setupPractice = appState.setupPractice;
       }
       syncSelectedPacksFromSetup();
@@ -1774,9 +1821,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return setupUniqueWords([...nouns, ...pluralItems]);
     }
 
+    function twowayContextNounsFromSelection() {
+      return eligibleTwowayContextNouns(
+        setupSelectedWords(),
+        (id) => appState.scores?.[id] ?? 0,
+        (id) => appState.meaningScores?.[id] ?? 0,
+      );
+    }
+
     function setupEligibleWords(practiceId, words = setupSelectedWords()) {
       if (practiceId === 'meaning') return setupUniqueWords(words);
       if (practiceId === 'case') return words.filter((w) => w.domain === 'case');
+      if (practiceId === 'twoway') {
+        return words.filter((w) => w.domain === 'twoway' && isTwowayPhraseTarget(w));
+      }
       if (practiceId === 'plurals') return setupPluralCandidates(words);
       return setupUniqueWords(
         words.filter(
@@ -1791,6 +1849,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function setupMissingNote(practiceId) {
       if (!setupSelectedKeys().size) return 'Choose at least one pack';
+      if (practiceId === 'twoway') {
+        const targets = setupEligibleWords('twoway');
+        const contexts = twowayContextNounsFromSelection();
+        return twowayEligibilityNote(contexts.length, targets.length);
+      }
       if (setupEligibleWords(practiceId).length) return '';
       if (practiceId === 'case') return 'No case words in this selection';
       if (practiceId === 'plurals') return 'No plural nouns in this selection';
@@ -1983,7 +2046,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function getMeaningSetupPool() {
       const seen = new Set();
       const out = [];
-      for (const domain of ['nouns', 'case', 'plurals']) {
+      for (const domain of PACK_DOMAINS) {
         const packSet = getSelectedPackSet(domain);
         if (!packSet.size) continue;
         for (const w of getActiveWorkingPool(domain, { forMeaning: true })) {
@@ -2004,6 +2067,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function needsBootstrapSprint(domain) {
+      // Two-way uses phrase rounds; no Akk/Dat-style cold-bootstrap sprint.
+      if (domain === 'twoway') return false;
       const pool = getActiveWorkingPool(domain);
       const traits = DOMAIN_CONFIG[domain].traits;
       const learnedOrMasteredCount = pool.filter(w => (appState.scores[w.id] ?? 0) >= 3).length;
@@ -2817,6 +2882,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Sort deal pool: Learned+ always in; Learning capped to working set (Focus may bypass for misses). */
     function getSortDealPool(domain) {
       const pool = getActiveWorkingPool(domain);
+      if (dealRelaxed) return pool;
       const workingSetIds = selectLearningWorkingSetIds(
         pool,
         (id) => appState.scores[id] ?? 0,
@@ -2830,6 +2896,46 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         hasRecentMiss: (id) =>
           !!(appState.lastMissAt?.[id] || typeof appState.lastMissRound?.[id] === 'number'),
       });
+    }
+
+    function poolLooksSolid(domain = appState.domain) {
+      const pool = getActiveWorkingPool(domain);
+      if (!pool.length) return false;
+      const learned = pool.filter((w) => (appState.scores[w.id] ?? 0) >= 3).length;
+      return learned / pool.length >= GRADUATION_RATIO;
+    }
+
+    function hidePoolExhaustedPanel() {
+      const panel = document.getElementById('pool-exhausted-panel');
+      if (!panel) return;
+      panel.classList.add('hidden');
+      panel.setAttribute('hidden', '');
+    }
+
+    function showPoolExhaustedPanel({ canReview = true } = {}) {
+      const panel = document.getElementById('pool-exhausted-panel');
+      const title = document.getElementById('pool-exhausted-title');
+      const copy = document.getElementById('pool-exhausted-copy');
+      const keepBtn = document.getElementById('btn-pool-keep-reviewing');
+      if (!panel) return;
+
+      const solid = poolLooksSolid();
+      if (title) {
+        title.textContent = solid ? 'Pack looks solid' : 'No more words to deal';
+      }
+      if (copy) {
+        copy.textContent = canReview
+          ? solid
+            ? 'Most of this selection is Learned+. Keep reviewing, or head back to setup.'
+            : 'This selection can’t build another round right now. You can keep reviewing from the full pool, or return to setup.'
+          : 'Nothing left to deal from this selection. Return to setup to change packs or practice.';
+      }
+      if (keepBtn) {
+        keepBtn.classList.toggle('hidden', !canReview);
+        keepBtn.disabled = !canReview;
+      }
+      panel.classList.remove('hidden');
+      panel.removeAttribute('hidden');
     }
 
     function getMeaningDealPool(domain) {
@@ -2880,7 +2986,91 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return related.slice(0, 2);
     }
 
+    function generateTwowayRound() {
+      const packSet = getSelectedPackSet('twoway');
+      const onlyPack = packSet.size === 1 ? [...packSet][0] : null;
+      const packLabel =
+        onlyPack == null
+          ? `${packSet.size} Packs`
+          : onlyPack === USER_PACK_ID
+            ? 'My Pack'
+            : (LEVEL_DEFINITIONS.twoway || []).find((l) => l.id === onlyPack)?.title || `Pack ${onlyPack}`;
+
+      const targets = getSortDealPool('twoway').filter(isTwowayPhraseTarget);
+      const nouns = twowayContextNounsFromSelection();
+      const built = buildTwowaySortables(targets, nouns, MAX_ROUND_SORTABLES);
+      if (built.length < 2) return null;
+
+      const decorated = built.map((w) => ({
+        ...w,
+        displayTier: getTier(appState.scores[w.id] ?? 0),
+        assignedSide: null,
+        isCorrect: null,
+        movedFromSide: null,
+      }));
+
+      let leftTrait = 'Loc';
+      let rightTrait = 'Dest';
+      if (Math.random() < 0.5) {
+        leftTrait = 'Dest';
+        rightTrait = 'Loc';
+      }
+
+      const locItems = decorated.filter((w) => w.trait === 'Loc');
+      const destItems = decorated.filter((w) => w.trait === 'Dest');
+      const leftPool = leftTrait === 'Loc' ? locItems : destItems;
+      const rightPool = rightTrait === 'Loc' ? locItems : destItems;
+      // Prefer teaching anchors only when enough phrases remain to sort.
+      let leftAnchor = null;
+      let rightAnchor = null;
+      let items = decorated;
+      if (decorated.length >= 4 && leftPool.length && rightPool.length) {
+        leftAnchor = leftPool[0];
+        rightAnchor = rightPool.find((w) => w.id !== leftAnchor.id) || rightPool[0];
+        const anchorIds = new Set([leftAnchor.id, rightAnchor.id]);
+        const rest = decorated.filter((w) => !anchorIds.has(w.id));
+        if (rest.length >= 2) items = rest;
+        else {
+          leftAnchor = null;
+          rightAnchor = null;
+          items = decorated;
+        }
+      }
+      items = shuffleArray(items);
+
+      const allIds = [leftAnchor?.id, rightAnchor?.id, ...items.map((w) => w.id)]
+        .filter(Boolean)
+        .sort();
+      const comboKey = `${allIds.join('|')}::${items.map((w) => w.word).sort().join(';')}`;
+
+      const seenSet = new Set(appState.seenCombinations);
+      const isUnique = !seenSet.has(comboKey);
+      if (isUnique) {
+        appState.seenCombinations.push(comboKey);
+        if (appState.seenCombinations.length > 400) appState.seenCombinations.shift();
+        saveState();
+      }
+
+      const statusEl = document.getElementById('combo-pool-status');
+      if (statusEl) {
+        statusEl.textContent = isUnique ? `${packLabel} · Unique` : `${packLabel} · Recycled`;
+      }
+
+      return {
+        leftTrait,
+        rightTrait,
+        leftAnchor,
+        rightAnchor,
+        items: items.length ? items : shuffleArray(decorated),
+        comboKey,
+        practiceFocusId: null,
+      };
+    }
+
     function generateRound() {
+      if (appState.domain === 'twoway') {
+        return generateTwowayRound();
+      }
       const packSet = getSelectedPackSet(appState.domain);
       const onlyPack = packSet.size === 1 ? [...packSet][0] : null;
       const packLabel =
@@ -2898,6 +3088,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const relatedIds = pendingPractice?.relatedIds || [];
 
       let domainItems = getSortDealPool(appState.domain);
+      // Full selected-pack pool (not working-set capped) — used to backfill column anchors
+      // when the deal pool omits an entire trait (common early in Case with many Learning words).
+      const fullDomainPool = getActiveWorkingPool(appState.domain);
       // Practice may target a gated compound — still include it for this round.
       if (focusWord && !domainItems.some(w => w.id === focusWord.id)) {
         domainItems = [...domainItems, focusWord];
@@ -2913,28 +3106,37 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       /** Fixed round size — Learned → Mastered → introduced Learning (scarcity only). */
       const totalNeeded = MAX_ROUND_SORTABLES;
 
-      const getExactBucket = (tier, trait) =>
-        domainItems.filter(w => w.trait === trait && getTier(appState.scores[w.id] ?? 0) === tier);
+      const getExactBucket = (tier, trait, pool = domainItems) =>
+        pool.filter(w => w.trait === trait && getTier(appState.scores[w.id] ?? 0) === tier);
 
       /** Learning words not yet taught as anchor/sprint — preferred for column anchors. */
-      const getUnintroducedLearning = (trait) =>
-        getExactBucket('learning', trait).filter(w => !isIntroduced(w.id));
+      const getUnintroducedLearning = (trait, pool = domainItems) =>
+        getExactBucket('learning', trait, pool).filter(w => !isIntroduced(w.id));
 
       /** Learning words already taught — only these may appear as Learning sortables. */
       const getIntroducedLearning = (trait) =>
         getExactBucket('learning', trait).filter(w => isIntroduced(w.id));
 
-      /** Anchor pool: prefer unintroduced Learning, then any Learning, then Learned. Never require cold sortables. */
+      /**
+       * Anchor pool: prefer unintroduced Learning, then any Learning, then Learned.
+       * Fall back to the full pack pool so a column isn't empty when the Learning
+       * working-set cap left that trait out of domainItems.
+       */
       const getAnchorPool = (trait) => {
-        const fresh = getUnintroducedLearning(trait);
-        if (fresh.length > 0) return fresh;
-        const learning = getExactBucket('learning', trait);
-        if (learning.length > 0) return learning;
-        const learned = getExactBucket('learned', trait);
-        if (learned.length > 0) return learned;
-        const mastered = getExactBucket('mastered', trait);
-        if (mastered.length > 0) return mastered;
-        return domainItems.filter(w => w.trait === trait);
+        const fromPool = (pool) => {
+          const fresh = getUnintroducedLearning(trait, pool);
+          if (fresh.length > 0) return fresh;
+          const learning = getExactBucket('learning', trait, pool);
+          if (learning.length > 0) return learning;
+          const learned = getExactBucket('learned', trait, pool);
+          if (learned.length > 0) return learned;
+          const mastered = getExactBucket('mastered', trait, pool);
+          if (mastered.length > 0) return mastered;
+          return pool.filter((w) => w.trait === trait);
+        };
+        const deal = fromPool(domainItems);
+        if (deal.length > 0) return deal;
+        return fromPool(fullDomainPool);
       };
 
       /**
@@ -3074,6 +3276,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
         const rightAnchor = pickForSortMode(getAnchorPool(rightTrait), usedIds, { forAnchor: true });
         if (rightAnchor) usedIds.add(rightAnchor.id);
+
+        // Don't ship a round with a blank column when that case still exists in the packs.
+        const traitAvailable = (trait) =>
+          domainItems.some((w) => w.trait === trait) || fullDomainPool.some((w) => w.trait === trait);
+        if (
+          (traitAvailable(leftTrait) && !leftAnchor) ||
+          (traitAvailable(rightTrait) && !rightAnchor)
+        ) {
+          continue;
+        }
 
         // Focus was reserved — allow it into sortables now.
         if (focusWord) usedIds.delete(focusWord.id);
@@ -3324,8 +3536,18 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       cardEl.style.color = 'var(--ink)';
 
       document.getElementById('sprint-counter').textContent = `${sprintState.index + 1} / ${sprintState.queue.length}`;
-      document.getElementById('sprint-level-tag').textContent =
-        (LEVEL_DEFINITIONS[appState.domain] || []).find((l) => l.id === wordObj.level)?.title || `Pack ${wordObj.level}`;
+      // Case / two-way pack titles encode the answer (e.g. "Dative verbs", "OFUDGE").
+      // Keep a neutral domain label so the sprint choice stays a real question.
+      const sprintTagEl = document.getElementById('sprint-level-tag');
+      if (sprintTagEl) {
+        if (appState.domain === 'case' || appState.domain === 'twoway') {
+          sprintTagEl.textContent = DOMAIN_CONFIG[appState.domain]?.label || 'Case';
+        } else {
+          sprintTagEl.textContent =
+            (LEVEL_DEFINITIONS[appState.domain] || []).find((l) => l.id === wordObj.level)?.title ||
+            `Pack ${wordObj.level}`;
+        }
+      }
       const sprintWordEl = document.getElementById('sprint-word');
       if (sprintWordEl) {
         // Reset prior marquee wrapper so a fresh measure runs on this lemma.
@@ -6609,6 +6831,18 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       stopSpeech();
       hideTranslationPopup();
       currentRound = generateRound();
+      if (!currentRound) {
+        console.warn('[wort2] generateRound returned no round');
+        // Stay on the game screen with a graceful choice instead of dumping to setup.
+        if (elPrimaryBtn) {
+          elPrimaryBtn.classList.add('hidden');
+          elPrimaryBtn.disabled = true;
+        }
+        showPoolExhaustedPanel({ canReview: !dealRelaxed });
+        updateHeaderAndLegend();
+        return;
+      }
+      hidePoolExhaustedPanel();
       renderBoard();
       // Column headers reveal trait + gloss immediately — teach before any sortable use.
       if (currentRound?.leftAnchor) markIntroduced(currentRound.leftAnchor.id);
@@ -7410,6 +7644,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         for (const w of eligible) mix[w.trait] += 1;
         meta = `<span class="mix">der ${mix.der} · die ${mix.die} · das ${mix.das}</span>`;
       }
+      if (!note && setupPractice === 'twoway') {
+        const ctx = twowayContextNounsFromSelection().length;
+        meta = `<span class="mix">${eligible.length} preps · ${ctx} Learned nouns</span>`;
+      }
       const current = SETUP_PRACTICES.find((p) => p.id === setupPractice) || SETUP_PRACTICES[0];
       const packWord = selected.size === 1 ? 'pack' : 'packs';
       const gamesOff = !selected.size;
@@ -7447,6 +7685,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       ensureSetupPackKeys();
       if (practice === 'gender') appState.domain = 'nouns';
       else if (practice === 'case') appState.domain = 'case';
+      else if (practice === 'twoway') appState.domain = 'twoway';
       else if (practice === 'plurals') appState.domain = 'plurals';
       else {
         const words = setupEligibleWords('meaning');
@@ -7504,7 +7743,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         startLabel.textContent = needsSprint ? 'Sprint → Sort' : 'Start Game';
       }
 
-      ['nouns', 'case', 'plurals'].forEach(dom => {
+      PACK_DOMAINS.forEach(dom => {
         const btn = document.getElementById(`domain-${dom}`);
         if (!btn) return;
         btn.className = `domain-btn py-2.5 px-2 rounded-xl border text-center transition${
@@ -8191,6 +8430,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       leavePlayToIntro({ showReport: true });
     });
 
+    document.getElementById('btn-pool-back-setup')?.addEventListener('click', () => {
+      leavePlayToIntro({ showReport: true });
+    });
+
+    document.getElementById('btn-pool-keep-reviewing')?.addEventListener('click', () => {
+      dealRelaxed = true;
+      hidePoolExhaustedPanel();
+      startNewRound();
+    });
+
     document.getElementById('btn-sprint-exit')?.addEventListener('click', () => {
       sprintState = null;
       leavePlayToIntro({ showReport: true });
@@ -8220,7 +8469,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       handleSprintChoice(null);
     });
 
-    ['nouns', 'case', 'plurals'].forEach(dom => {
+    PACK_DOMAINS.forEach(dom => {
       document.getElementById(`domain-${dom}`)?.addEventListener('click', () => {
         if (appState.domain === dom) return;
         appState.domain = dom;
@@ -9047,7 +9296,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
               appState.introduced[item.id] = true;
             }
           });
-          appState.selectedPacks = { nouns: [1], case: [1], plurals: [1] };
+          appState.selectedPacks = { nouns: [1], case: [1], plurals: [1], twoway: [] };
           appState.setupPackKeys = ['nouns:1', 'case:1', 'plurals:1'];
           appState.seenCombinations = [];
           appState.streak = 0;
@@ -9098,9 +9347,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       });
 
       // Clear any stuck overlay that might have been left without `.hidden`.
-      ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal'].forEach((id) => {
-        document.getElementById(id)?.classList.add('hidden');
-      });
+    ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal', 'pool-exhausted-panel'].forEach((id) => {
+      document.getElementById(id)?.classList.add('hidden');
+    });
       syncOverlayDepth = 0;
 
       loadState();

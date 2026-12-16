@@ -11,8 +11,9 @@
 
 /** @param {string|null|undefined} trait */
 export function caseLong(trait) {
-  if (trait === 'Akk') return 'Akk.';
-  if (trait === 'Dat') return 'Dat.';
+  if (trait === 'Akk' || trait === 'Dest') return 'Akk.';
+  if (trait === 'Dat' || trait === 'Loc') return 'Dat.';
+  if (trait === 'Zwei') return 'Dat./Akk.';
   return null;
 }
 
@@ -60,8 +61,9 @@ export function dictionaryRevealFlags(wordObj, { full = false, revealAnswer = fa
   }
   // Learning while still sorting — hide whatever that mode is testing.
   // Nouns: bare lemma only (gender is the answer; partial "Zeitung; -en" is odd).
+  // Case / two-way: bare lemma (case / Wo·Wohin is the answer).
   const domain = wordObj?.domain;
-  if (domain === 'nouns' || domain === 'case') {
+  if (domain === 'nouns' || domain === 'case' || domain === 'twoway') {
     return { article: false, plural: false, caseGov: false };
   }
   if (domain === 'plurals') {
@@ -97,6 +99,19 @@ export function formatDictionaryCitation(wordObj, flags = {}) {
   if (pos === 'prep') {
     const cas = caseGov ? caseLong(wordObj.trait) : null;
     if (cas) return `${lemma}, Präp. + ${cas}`;
+    return lemma;
+  }
+
+  if (pos === 'contraction') {
+    const exp = wordObj.contracts;
+    const expansion =
+      exp?.prep && exp?.article ? `${exp.prep} + ${exp.article}` : null;
+    if (caseGov && expansion) {
+      const cas = caseLong(wordObj.trait);
+      const gov = cas ? `; + ${cas}` : '';
+      return `${lemma} (= ${expansion}), Präp.${gov}`;
+    }
+    if (expansion) return `${lemma} (= ${expansion})`;
     return lemma;
   }
 
@@ -197,6 +212,30 @@ export function formatDictionaryBullets(wordObj, flags = {}) {
         bullets.push(`Präp. + Dat.: Preposition requiring the dative.`);
       } else if (cas === 'Akk.') {
         bullets.push(`Präp. + Akk.: Preposition requiring the accusative.`);
+      } else if (cas === 'Dat./Akk.') {
+        bullets.push(
+          `Präp. + Dat./Akk.: Two-way preposition (Wo? dative · Wohin? accusative).`,
+        );
+      }
+    }
+    return bullets;
+  }
+
+  if (pos === 'contraction') {
+    const exp = wordObj.contracts;
+    const expansion =
+      exp?.prep && exp?.article ? `${exp.prep} + ${exp.article}` : null;
+    bullets.push(
+      expansion
+        ? `${lemma}: Contraction of ${expansion}.`
+        : `${lemma}: Preposition + article contraction.`,
+    );
+    if (caseGov) {
+      const cas = caseLong(wordObj.trait);
+      if (cas === 'Dat.') {
+        bullets.push(`+ Dat.: Used in location / static (Wo?) contexts.`);
+      } else if (cas === 'Akk.') {
+        bullets.push(`+ Akk.: Used in destination / motion (Wohin?) contexts.`);
       }
     }
     return bullets;
@@ -300,10 +339,15 @@ export function buildDictionaryCard(
     }
     if (
       (view.pos === 'prep' ||
+        view.pos === 'contraction' ||
         view.pos === 'verb' ||
         view.pos === 'verb+prep') &&
       flags.caseGov
     ) {
+      showTraitPill = false;
+    }
+    // Sort-lane labels Loc/Dest/Zwei are not dictionary gender/case pills.
+    if (view.domain === 'twoway' && ['Loc', 'Dest', 'Zwei'].includes(view.trait)) {
       showTraitPill = false;
     }
     if (view.domain === 'plurals' && flags.plural) {

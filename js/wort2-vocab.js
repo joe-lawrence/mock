@@ -299,6 +299,24 @@ export const VOCAB_CORE = [
   { id: 'vocab.case.machen', domain: 'case', pos: 'verb', word: 'machen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 6 },
   { id: 'vocab.case.besuchen', domain: 'case', pos: 'verb', word: 'besuchen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
   { id: 'vocab.case.fragen', domain: 'case', pos: 'verb', word: 'fragen', trait: 'Akk', note: 'Transitive verb → Accusative', initialScore: 3 },
+
+  // --- TWOWAY: Wechselpräpositionen + common contractions (Location vs Destination) ---
+  { id: 'vocab.twoway.in', domain: 'twoway', pos: 'prep', word: 'in', trait: 'Zwei', twowayRole: 'both', meaning: 'in / into', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Das Buch liegt in dem Schrank.', en: 'The book is in the cupboard.' }, { de: 'Ich gehe in das Büro.', en: 'I am going into the office.' }] },
+  { id: 'vocab.twoway.an', domain: 'twoway', pos: 'prep', word: 'an', trait: 'Zwei', twowayRole: 'both', meaning: 'at / onto (vertical)', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Das Bild hängt an der Wand.', en: 'The picture is hanging on the wall.' }, { de: 'Ich hänge das Bild an die Wand.', en: 'I hang the picture on the wall.' }] },
+  { id: 'vocab.twoway.auf', domain: 'twoway', pos: 'prep', word: 'auf', trait: 'Zwei', twowayRole: 'both', meaning: 'on / onto (horizontal)', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Der Teller steht auf dem Tisch.', en: 'The plate is on the table.' }, { de: 'Ich lege das Buch auf den Tisch.', en: 'I put the book on the table.' }] },
+  { id: 'vocab.twoway.unter', domain: 'twoway', pos: 'prep', word: 'unter', trait: 'Zwei', twowayRole: 'both', meaning: 'under / underneath', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Die Katze sitzt unter dem Tisch.', en: 'The cat is sitting under the table.' }, { de: 'Die Katze kriecht unter den Tisch.', en: 'The cat crawls under the table.' }] },
+  { id: 'vocab.twoway.ueber', domain: 'twoway', pos: 'prep', word: 'über', trait: 'Zwei', twowayRole: 'both', meaning: 'over / above / across', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Die Lampe hängt über dem Tisch.', en: 'The lamp hangs above the table.' }, { de: 'Wir gehen über die Brücke.', en: 'We are walking across the bridge.' }] },
+  { id: 'vocab.twoway.vor', domain: 'twoway', pos: 'prep', word: 'vor', trait: 'Zwei', twowayRole: 'both', meaning: 'in front of / before', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Das Auto steht vor dem Haus.', en: 'The car is in front of the house.' }, { de: 'Ich stelle das Fahrrad vor das Haus.', en: 'I put the bike in front of the house.' }] },
+  { id: 'vocab.twoway.hinter', domain: 'twoway', pos: 'prep', word: 'hinter', trait: 'Zwei', twowayRole: 'both', meaning: 'behind', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Der Garten liegt hinter dem Haus.', en: 'The garden is behind the house.' }, { de: 'Wir gehen hinter das Haus.', en: 'We are going behind the house.' }] },
+  { id: 'vocab.twoway.neben', domain: 'twoway', pos: 'prep', word: 'neben', trait: 'Zwei', twowayRole: 'both', meaning: 'next to / beside', note: 'Two-way: Wo? dative · Wohin? accusative', initialScore: 0, examples: [{ de: 'Das Sofa steht neben dem Fenster.', en: 'The sofa is next to the window.' }, { de: 'Ich stelle den Stuhl neben das Sofa.', en: 'I put the chair next to the sofa.' }] },
+  { id: 'vocab.twoway.zwischen', domain: 'twoway', pos: 'prep', word: 'zwischen', trait: 'Zwei', twowayRole: 'both', twowaySort: false, meaning: 'between', note: 'Two-way; deferred from single-NP sort rounds', initialScore: 0, examples: [{ de: 'Der Tisch steht zwischen den Stühlen.', en: 'The table stands between the chairs.' }, { de: 'Ich setze mich zwischen die Freunde.', en: 'I sit down between the friends.' }] },
+  { id: 'vocab.twoway.im', domain: 'twoway', pos: 'contraction', word: 'im', trait: 'Loc', twowayRole: 'loc', contracts: { prep: 'in', article: 'dem' }, meaning: 'in the (masc/neut · location)', note: 'in + dem', initialScore: 0, examples: [{ de: 'Ich bin im Park.', en: 'I am in the park.' }] },
+  { id: 'vocab.twoway.ins', domain: 'twoway', pos: 'contraction', word: 'ins', trait: 'Dest', twowayRole: 'dest', contracts: { prep: 'in', article: 'das' }, meaning: 'into the (neut · destination)', note: 'in + das', initialScore: 0, examples: [{ de: 'Wir gehen ins Haus.', en: 'We are going into the house.' }] },
+  { id: 'vocab.twoway.am', domain: 'twoway', pos: 'contraction', word: 'am', trait: 'Loc', twowayRole: 'loc', contracts: { prep: 'an', article: 'dem' }, meaning: 'at the (masc/neut · location)', note: 'an + dem', initialScore: 0, examples: [{ de: 'Wir treffen uns am Bahnhof.', en: 'We are meeting at the station.' }] },
+  { id: 'vocab.twoway.ans', domain: 'twoway', pos: 'contraction', word: 'ans', trait: 'Dest', twowayRole: 'dest', contracts: { prep: 'an', article: 'das' }, meaning: 'onto the (neut · destination)', note: 'an + das', initialScore: 0, examples: [{ de: 'Sie geht ans Fenster.', en: 'She goes to the window.' }] },
+  { id: 'vocab.twoway.zum', domain: 'twoway', pos: 'contraction', word: 'zum', trait: 'Dat', twowayRole: 'none', twowaySort: false, contracts: { prep: 'zu', article: 'dem' }, meaning: 'to the (masc/neut)', note: 'zu + dem — pack entry; not in Wo/Wohin rounds', initialScore: 0, examples: [{ de: 'Ich gehe zum Arzt.', en: 'I am going to the doctor.' }] },
+  { id: 'vocab.twoway.zur', domain: 'twoway', pos: 'contraction', word: 'zur', trait: 'Dat', twowayRole: 'none', twowaySort: false, contracts: { prep: 'zu', article: 'der' }, meaning: 'to the (fem)', note: 'zu + der — pack entry; not in Wo/Wohin rounds', initialScore: 0, examples: [{ de: 'Wir fahren zur Schule.', en: 'We are going to school.' }] },
+  { id: 'vocab.twoway.vom', domain: 'twoway', pos: 'contraction', word: 'vom', trait: 'Dat', twowayRole: 'none', twowaySort: false, contracts: { prep: 'von', article: 'dem' }, meaning: 'from the (masc/neut)', note: 'von + dem — pack entry; not in Wo/Wohin rounds', initialScore: 0, examples: [{ de: 'Das Geschenk ist vom Freund.', en: 'The gift is from the friend.' }] },
 ];
 
 export const SCENE_NOUN_ENTRIES = [
@@ -796,7 +814,8 @@ export function buildWort2Vocab() {
   const LEVEL_DEFINITIONS = {
     nouns: [],
     case: [],
-    plurals: []
+    plurals: [],
+    twoway: [],
   };
 
   // Case packs: I = OFUDGE + Blue Danube + core one-case verbs;
@@ -1131,13 +1150,14 @@ export function buildWort2Vocab() {
     const lex = getLexiconEntry(w.word);
     dictSeeds.push({
       lemma: w.word,
-      pos: w.pos || lex?.pos || (w.domain === 'case' ? null : 'noun'),
+      pos: w.pos || lex?.pos || (w.domain === 'case' || w.domain === 'twoway' ? null : 'noun'),
       article: ['der', 'die', 'das'].includes(w.trait)
         ? w.trait
         : lex?.article || null,
       glossEn: lex?.gloss?.en || w.meaning || '',
       note: w.note || lex?.note || '',
       vocabId: w.id,
+      examples: Array.isArray(w.examples) ? w.examples : undefined,
       compound: w.compound
         ? {
             prefix: w.compound.prefix,

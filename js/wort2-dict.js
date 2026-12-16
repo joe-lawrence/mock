@@ -201,6 +201,7 @@ function genderSuffix(gender) {
  * @property {string} [note]
  * @property {string} [vocabId] WortMatch curriculum id
  * @property {{ prefix?: string, rootWord?: string, rootId?: string } | null} [compound]
+ * @property {Array<{ de: string, en?: string }>} [examples] authored when lexicon has none
  */
 
 /**
@@ -222,7 +223,11 @@ export function buildDictEntry(seed) {
   const id = `${lemmaSlug(lemma)}_${genderSuffix(gender)}`;
 
   const examples = [];
-  const exSource = form?.examples?.length ? form.examples : lex?.examples;
+  const exSource = form?.examples?.length
+    ? form.examples
+    : lex?.examples?.length
+      ? lex.examples
+      : seed.examples;
   if (exSource?.length) {
     for (const ex of exSource) {
       if (ex?.de) examples.push({ de: ex.de, en: ex.en || '' });
@@ -485,7 +490,7 @@ function freezeExamples(examples) {
   );
 }
 
-/** Example sentence helper — prefers dict entry, falls back to lexicon. */
+/** Example sentence helper — prefers dict entry, falls back to lexicon / vocab. */
 export function getExampleSentence(wordObj, dictionary = null) {
   if (!wordObj) return null;
   const lemma = wordObj.word || wordObj.lemma;
@@ -498,6 +503,7 @@ export function getExampleSentence(wordObj, dictionary = null) {
   const ex =
     surface?.form?.examples?.[0] ||
     surface?.entry?.examples?.[0] ||
-    getLexiconEntry(lemma)?.examples?.[0];
-  return ex ? { de: ex.de, en: ex.en } : null;
+    getLexiconEntry(lemma)?.examples?.[0] ||
+    wordObj.examples?.[0];
+  return ex ? { de: ex.de, en: ex.en || '' } : null;
 }

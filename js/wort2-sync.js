@@ -132,6 +132,9 @@ export function createWort2Sync({
     if (!isSafeKey(wordId) || !SKILLS.includes(skill)) return;
     const v = Math.max(0, Math.min(8, Number(value) || 0));
     try {
+      // Skip no-op notes so Check Answers / exit don't re-dirty a clean queue.
+      const existing = engine.getState()?.progress?.scores?.[wordId]?.[skill];
+      if (existing && !existing.cleared && Number(existing.value) === v) return;
       engine.recordScore(wordId, skill, v);
       emit();
     } catch (err) {

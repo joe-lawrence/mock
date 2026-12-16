@@ -210,7 +210,8 @@
     #word-bank-modal.hidden,
     #pack-skyline-modal.hidden,
     #sync-seed-modal.hidden,
-    #confirm-toast.hidden {
+    #confirm-toast.hidden,
+    #pool-exhausted-panel.hidden {
       display: none !important;
       pointer-events: none !important;
     }
@@ -220,8 +221,51 @@
     #word-bank-modal:not(.hidden),
     #pack-skyline-modal:not(.hidden),
     #sync-seed-modal:not(.hidden),
-    #confirm-toast:not(.hidden) {
+    #confirm-toast:not(.hidden),
+    #pool-exhausted-panel:not(.hidden) {
       display: flex !important;
+    }
+    #pool-exhausted-panel {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: color-mix(in srgb, var(--bg, #f4f6f8) 72%, transparent);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+    #pool-exhausted-card {
+      width: min(100%, 320px);
+      border-radius: 1.25rem;
+      padding: 1.15rem 1.1rem 1rem;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      box-shadow: 0 12px 40px rgba(18, 21, 26, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      text-align: center;
+    }
+    #pool-exhausted-card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    #pool-exhausted-card p {
+      margin: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    #pool-exhausted-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      margin-top: 0.25rem;
     }
 
     /* Top-left voice / download status (also mirrored under WortMatch on intro). */
@@ -2526,11 +2570,12 @@
     .setup-practice.meaning { background: linear-gradient(155deg, #a86b24, #2b1c0e); }
     .setup-practice.gender { background: linear-gradient(155deg, #275cd1, #142244); }
     .setup-practice.case { background: linear-gradient(155deg, #0e7468, #102a29); }
+    .setup-practice.twoway { background: linear-gradient(155deg, #3d5a80, #1b2838); }
     .setup-practice.plurals { background: linear-gradient(155deg, #a6436d, #2d1523); }
     .setup-practice-summary { margin: 0; font-size: 13px; font-weight: 650; }
     .setup-rail {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 3px;
       padding: 3px;
       border-radius: 14px;
@@ -3175,7 +3220,7 @@
   <!-- ===================================================================== -->
   <!-- SCREEN 2: DISTRACTION-FREE TWO-COLUMN SORTING GAME (iPhone SE tuned)  -->
   <!-- ===================================================================== -->
-  <section id="game-screen" class="wm-screen justify-between px-3 py-2.5 overflow-hidden">
+  <section id="game-screen" class="wm-screen justify-between px-3 py-2.5 overflow-hidden relative">
 
     <header class="shrink-0 space-y-1.5">
       <div class="flex items-center justify-between gap-2">
@@ -3241,6 +3286,17 @@
         <span id="btn-primary-label">Check Answers</span>
       </button>
     </footer>
+
+    <div id="pool-exhausted-panel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pool-exhausted-title" aria-describedby="pool-exhausted-copy" hidden>
+      <div id="pool-exhausted-card">
+        <h3 id="pool-exhausted-title">No more words to deal</h3>
+        <p id="pool-exhausted-copy">This selection can’t build another round right now.</p>
+        <div id="pool-exhausted-actions">
+          <button type="button" id="btn-pool-keep-reviewing" class="w-full py-3 px-4 wm-btn-primary text-sm">Keep reviewing</button>
+          <button type="button" id="btn-pool-back-setup" class="w-full py-2.5 px-4 wm-chip text-sm">Back to setup</button>
+        </div>
+      </div>
+    </div>
 
   </section>
 
@@ -3497,7 +3553,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261216-session-rosette4').catch((err) => {
+    import('./js/wort2-app.js?v=20261216-twoway-ex1').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
