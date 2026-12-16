@@ -2602,6 +2602,149 @@
     .score-bars span { width: 6px; border-radius: 3px 3px 1px 1px; display: block; }
     .bank-pack-row .score-glyph { color: var(--ink); }
 
+    /* Session report aggregate rosette (demo.html-inspired converge / explode) */
+    .session-rosette {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: stretch;
+      gap: 0.65rem;
+      width: 100%;
+      padding: 0.15rem 0 0.25rem;
+    }
+    .session-rosette-stage {
+      position: relative;
+      flex: 2 1 0;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      aspect-ratio: 1;
+      border-radius: 1.25rem;
+      background:
+        radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--signal) 10%, transparent), transparent 58%),
+        var(--surface-2);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: manipulation;
+      color: var(--ink);
+    }
+    .session-rosette-stage.is-bars {
+      background: var(--surface-2);
+    }
+    .session-rosette-svg,
+    .session-rosette-particles {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .session-rosette-svg { z-index: 2; overflow: visible; }
+    .session-rosette-particles { z-index: 3; }
+    .session-rosette-svg.is-hidden { opacity: 0; pointer-events: none; }
+    .session-petal-orbit { will-change: transform; }
+    .session-petal-shape {
+      transform-box: fill-box;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+    .session-stem-core {
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    .session-bar-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      box-sizing: border-box;
+      padding: 0.85rem 0.6rem 0.7rem;
+    }
+    .session-bar-stage.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .session-bar-tracks {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 12px;
+      height: 108px;
+    }
+    .session-bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 28px;
+    }
+    .session-bar-track {
+      width: 18px;
+      height: 88px;
+      display: flex;
+      align-items: flex-end;
+    }
+    .session-bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 6px 6px 2px 2px;
+      transform-origin: bottom center;
+      will-change: transform, opacity;
+    }
+    .session-bar-baseline {
+      width: min(88%, 168px);
+      height: 2px;
+      border-radius: 999px;
+      background: var(--line-strong);
+      transform-origin: center center;
+    }
+    .session-rosette-legend {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.28rem;
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: none;
+    }
+    .session-rosette-legend-item {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 650;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+    .session-rosette-legend-item.is-muted { color: var(--muted); }
+    .session-rosette-swatch {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      flex-shrink: 0;
+      align-self: center;
+    }
+    .session-rosette-legend-label {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .session-rosette-legend-val {
+      color: var(--muted);
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.66rem;
+      font-weight: 600;
+      margin-left: auto;
+    }
+
     .domain-btn.is-on {
       background: var(--ink) !important;
       border-color: var(--ink) !important;
@@ -3179,7 +3322,35 @@
         </div>
         <button id="btn-close-session-report" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold" style="background:var(--surface-2);color:var(--ink)" aria-label="Close">✕</button>
       </div>
-      <div id="session-report-body" class="wm-selectable p-4 overflow-y-auto thin-scroll space-y-3 text-sm"></div>
+      <div class="wm-selectable p-4 overflow-y-auto thin-scroll space-y-3 text-sm">
+        <div id="session-rosette" class="session-rosette" hidden>
+          <button type="button" id="session-rosette-stage" class="session-rosette-stage" aria-label="Session skill scores. Tap to morph between petals and bars.">
+            <canvas id="session-rosette-particles" class="session-rosette-particles" aria-hidden="true"></canvas>
+            <svg id="session-rosette-svg" class="session-rosette-svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <defs>
+                <filter id="session-stem-glow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="2.2" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <g id="session-rosette-root" transform="translate(100, 100)">
+                <circle id="session-rosette-stem-ring" class="session-stem-core" cx="0" cy="0" r="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0" />
+                <g id="session-rosette-petals"></g>
+                <circle id="session-rosette-stem" class="session-stem-core" cx="0" cy="0" r="5" fill="currentColor" filter="url(#session-stem-glow)" />
+              </g>
+            </svg>
+            <div id="session-rosette-bars" class="session-bar-stage" aria-hidden="true">
+              <div id="session-rosette-bar-tracks" class="session-bar-tracks"></div>
+              <div id="session-rosette-bar-baseline" class="session-bar-baseline"></div>
+            </div>
+          </button>
+          <div id="session-rosette-legend" class="session-rosette-legend" aria-label="Skill legend"></div>
+        </div>
+        <div id="session-report-body" class="space-y-3"></div>
+      </div>
       <div class="px-4 py-3 border-t space-y-2" style="border-color:var(--line)">
         <p id="sync-session-status" class="sync-status-line justify-center text-[11px]" style="color:var(--muted)"><span class="sync-status-text">Backup: —</span></p>
         <button id="btn-sync-session" type="button" class="w-full py-2.5 px-4 wm-chip text-sm">Sync backup now</button>
@@ -3326,7 +3497,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261215-drive-ns1').catch((err) => {
+    import('./js/wort2-app.js?v=20261216-session-rosette4').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

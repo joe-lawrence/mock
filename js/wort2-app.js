@@ -69,6 +69,7 @@ import {
       SPOTLIGHT_WEIGHT_COVERAGE,
     } from './wort2-srs.js?v=srs4';
     import { createWort2Sync } from './wort2-sync.js?v=sync7';
+    import { createSessionRosette } from './wort2-session-rosette.js?v=rosette4';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
@@ -761,6 +762,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Per play-session stats (reset when starting game/sprint from setup). */
     let sessionStats = null;
     let lastSessionReport = null;
+    let sessionRosette = null;
 
     function createEmptySessionStats() {
       return {
@@ -773,9 +775,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         introducedIds: new Set(),
         graduatedIds: new Set(),
         demotedIds: new Set(),
+        practicedIds: new Set(),
         peakStreak: 0,
         mistakes: []
       };
+    }
+
+    function noteSessionPracticed(wordId) {
+      if (!wordId) return;
+      ensureSessionStats().practicedIds.add(wordId);
     }
 
     /** Word ids temporarily removed from this play session's deal queues. */
@@ -820,6 +828,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function snapshotSessionReport() {
       if (!sessionStats || sessionStats.rounds < 1) return null;
       const s = sessionStats;
+      const practicedIds = [...(s.practicedIds || [])];
+      // Include miss / milestone ids so older in-session paths still contribute.
+      for (const m of s.mistakes || []) if (m?.id) practicedIds.push(m.id);
+      for (const id of s.introducedIds || []) practicedIds.push(id);
+      for (const id of s.graduatedIds || []) practicedIds.push(id);
+      for (const id of s.demotedIds || []) practicedIds.push(id);
+      const packWordIds = [...new Set(setupSelectedWords().map((w) => w.id))];
       return {
         mode: s.mode || 'sort',
         startedAt: s.startedAt,
@@ -831,11 +846,27 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         introduced: s.introducedIds.size,
         graduated: s.graduatedIds.size,
         demoted: s.demotedIds.size,
+        practicedIds: [...new Set(practicedIds)],
+        packWordIds,
         peakStreak: s.peakStreak,
         bestAllTime: appState.bestStreak,
         endStreak: appState.streak,
         mistakes: s.mistakes.slice(0, 12)
       };
+    }
+
+    /** Current skill averages across every word in the session packs (not only practiced). */
+    function sessionAggregateScoreState(report) {
+      const ids = report?.packWordIds?.length
+        ? report.packWordIds
+        : setupSelectedWords().map((w) => w.id);
+      const words = setupUniqueWords(
+        [...new Set(ids)].map((id) => VOCAB_BY_ID.get(id)).filter(Boolean),
+      );
+      if (!words.length) {
+        return { scores: [0, 0, 0, 0, 0], gray: [false, false, false, false, true] };
+      }
+      return averageDisplayScore(words);
     }
 
     function persistLastSessionReport(report) {
@@ -925,16 +956,65 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       `;
     }
 
+    function destroySessionRosette() {
+      if (sessionRosette) {
+        sessionRosette.destroy();
+        sessionRosette = null;
+      }
+      document.getElementById('session-rosette')?.setAttribute('hidden', '');
+    }
+
+    function mountSessionRosette(report) {
+      const root = document.getElementById('session-rosette');
+      const stageEl = document.getElementById('session-rosette-stage');
+      const svgEl = document.getElementById('session-rosette-svg');
+      const petalsLayer = document.getElementById('session-rosette-petals');
+      const stemDot = document.getElementById('session-rosette-stem');
+      const stemRing = document.getElementById('session-rosette-stem-ring');
+      const particleCanvas = document.getElementById('session-rosette-particles');
+      const barsEl = document.getElementById('session-rosette-bars');
+      const barTracksEl = document.getElementById('session-rosette-bar-tracks');
+      const barBaselineEl = document.getElementById('session-rosette-bar-baseline');
+      const legendEl = document.getElementById('session-rosette-legend');
+      if (!root || !stageEl || !svgEl || !petalsLayer || !stemDot || !barsEl || !barTracksEl || !legendEl) {
+        return;
+      }
+
+      destroySessionRosette();
+      root.removeAttribute('hidden');
+      const agg = sessionAggregateScoreState(report);
+      sessionRosette = createSessionRosette({
+        stageEl,
+        svgEl,
+        petalsLayer,
+        stemDot,
+        stemRing,
+        particleCanvas,
+        barsEl,
+        barTracksEl,
+        barBaselineEl,
+        legendEl,
+        scores: agg.scores,
+        gray: agg.gray,
+      });
+      // Defer so layout has size before converge offscreen radius is measured.
+      requestAnimationFrame(() => {
+        sessionRosette?.start(agg.scores, agg.gray);
+      });
+    }
+
     function openSessionReport(report) {
       if (!report) return;
       persistLastSessionReport(report);
       renderSessionReportBody(report);
       const modal = document.getElementById('session-report-modal');
       if (modal) modal.classList.remove('hidden');
+      mountSessionRosette(report);
       refreshIntroSessionCard();
     }
 
     function closeSessionReport() {
+      destroySessionRosette();
       const modal = document.getElementById('session-report-modal');
       if (modal) modal.classList.add('hidden');
     }
@@ -4057,6 +4137,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       sess.mode = 'meaning';
       const prev = typeof prevScore === 'number' ? prevScore : 0;
       const next = typeof nextScore === 'number' ? nextScore : prev;
+      noteSessionPracticed(wordObj?.id);
 
       if (correct) sess.sortsCorrect += 1;
       else {
@@ -7143,6 +7224,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         item.isCorrect = item.assignedSide === expectedSide;
 
         const prevScore = appState.scores[item.id] ?? 0;
+        noteSessionPracticed(item.id);
         appState.lastSeenAt[item.id] = nowTs;
         if (item.isCorrect) {
           correctCount++;
@@ -7175,6 +7257,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       // Promote column anchors (+1 toward Learned) whenever you successfully match words to them
       if (currentRound.leftAnchor && leftCorrectCount > 0) {
+        noteSessionPracticed(currentRound.leftAnchor.id);
         const aPrev = appState.scores[currentRound.leftAnchor.id] ?? 0;
         if (aPrev < 3) {
           const next = Math.min(3, aPrev + 1);
@@ -7183,6 +7266,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
       }
       if (currentRound.rightAnchor && rightCorrectCount > 0) {
+        noteSessionPracticed(currentRound.rightAnchor.id);
         const aPrev = appState.scores[currentRound.rightAnchor.id] ?? 0;
         if (aPrev < 3) {
           const next = Math.min(3, aPrev + 1);
