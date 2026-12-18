@@ -2570,12 +2570,11 @@
     .setup-practice.meaning { background: linear-gradient(155deg, #a86b24, #2b1c0e); }
     .setup-practice.gender { background: linear-gradient(155deg, #275cd1, #142244); }
     .setup-practice.case { background: linear-gradient(155deg, #0e7468, #102a29); }
-    .setup-practice.twoway { background: linear-gradient(155deg, #3d5a80, #1b2838); }
     .setup-practice.plurals { background: linear-gradient(155deg, #a6436d, #2d1523); }
     .setup-practice-summary { margin: 0; font-size: 13px; font-weight: 650; }
     .setup-rail {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 3px;
       padding: 3px;
       border-radius: 14px;
@@ -3553,7 +3552,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261216-twoway-ex1').catch((err) => {
+    import('./js/wort2-app.js?v=20261218-case-merge2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

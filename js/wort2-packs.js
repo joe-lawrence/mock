@@ -5,7 +5,6 @@ import {
   PLANNED_CASE_PACKS,
   PLANNED_NOUN_PACKS,
   PLANNED_PLURAL_PACKS,
-  PLANNED_TWOWAY_PACKS,
 } from './wort2-pack-catalog.js';
 
 function addPackId(word, packId) {
@@ -31,7 +30,7 @@ function finishMembership(word) {
 /**
  * Replace single-pack levels with the planned overlapping catalog.
  * @param {object[]} vocab
- * @param {{ nouns: object[], case: object[], plurals: object[], twoway?: object[] }} levels
+ * @param {{ nouns: object[], case: object[], plurals: object[] }} levels
  */
 export function applyPlannedPacks(vocab, levels) {
   const nouns = vocab.filter((w) => w.domain === 'nouns');
@@ -130,29 +129,6 @@ export function applyPlannedPacks(vocab, levels) {
   });
 
   levels.plurals = PLANNED_PLURAL_PACKS.map((p) => ({
-    id: p.id,
-    title: p.title,
-    group: p.group,
-  }));
-
-  for (const w of vocab) {
-    if (w.domain !== 'twoway') continue;
-    w.packIds = [];
-  }
-  for (const pack of PLANNED_TWOWAY_PACKS) {
-    for (const item of pack.words) {
-      const row = vocab.find((w) => w.domain === 'twoway' && w.word === item[0]);
-      if (!row) {
-        missing.push(`${pack.title}: ${item[0]}`);
-        continue;
-      }
-      addPackId(row, pack.id);
-    }
-  }
-  for (const w of vocab) {
-    if (w.domain === 'twoway') finishMembership(w);
-  }
-  levels.twoway = PLANNED_TWOWAY_PACKS.map((p) => ({
     id: p.id,
     title: p.title,
     group: p.group,
