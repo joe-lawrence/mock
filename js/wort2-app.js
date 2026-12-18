@@ -12,6 +12,7 @@ import {
       buildDictionaryReadings,
       resolvePluralForLemma,
     } from './wort2-dict.js?v=wort2-lexicon8';
+    import { DICTIONARY_IMAGES } from './wort2-dict-images.js?v=1';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite6';
     import {
       primaryMeaningGloss,
@@ -69,7 +70,7 @@ import {
       SPOTLIGHT_WEIGHT_COVERAGE,
     } from './wort2-srs.js?v=srs4';
     import { createWort2Sync } from './wort2-sync.js?v=sync8';
-    import { createSessionRosette } from './wort2-session-rosette.js?v=rosette4';
+    import { createSessionRosette } from './wort2-session-rosette.js?v=rosette5';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
@@ -5678,33 +5679,42 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const img = document.getElementById('trans-dict-image');
       if (!img) return;
       const names = dictionaryImageCandidates(wordObj, reading);
+      const match = names.find((name) => DICTIONARY_IMAGES.has(name));
       const gen = ++dictImageLoadGen;
       const hide = () => {
+        img.onload = null;
+        img.onerror = null;
         img.classList.add('hidden');
+        img.classList.remove('is-loading');
         img.removeAttribute('src');
         img.alt = '';
       };
-      const tryAt = (i) => {
-        if (gen !== dictImageLoadGen) return;
-        if (i >= names.length) {
-          hide();
-          return;
-        }
-        img.alt = String(reading?.gloss || wordObj?.word || names[i]);
-        img.onload = () => {
-          if (gen !== dictImageLoadGen) return;
-          img.classList.remove('hidden');
-        };
-        img.onerror = () => tryAt(i + 1);
-        img.classList.add('hidden');
-        img.src = `images/dictionary/${names[i]}.webp`;
-        if (img.complete && img.naturalWidth) img.classList.remove('hidden');
-      };
-      if (!names.length) {
+      if (!match) {
         hide();
         return;
       }
-      tryAt(0);
+      const nextSrc = `images/dictionary/${match}.webp`;
+      const alt = String(reading?.gloss || wordObj?.word || match);
+      img.alt = alt;
+      // Reserve the 168×168 slot immediately so the card doesn't resize when it loads.
+      img.classList.remove('hidden');
+      if (img.getAttribute('src') === nextSrc && img.complete && img.naturalWidth) {
+        img.onload = null;
+        img.onerror = null;
+        img.classList.remove('is-loading');
+        return;
+      }
+      img.classList.add('is-loading');
+      img.onload = () => {
+        if (gen !== dictImageLoadGen) return;
+        img.classList.remove('is-loading');
+      };
+      img.onerror = () => {
+        if (gen !== dictImageLoadGen) return;
+        hide();
+      };
+      img.src = nextSrc;
+      if (img.complete && img.naturalWidth) img.classList.remove('is-loading');
     }
 
     function applyDictSensePage() {

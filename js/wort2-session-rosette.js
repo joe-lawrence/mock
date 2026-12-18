@@ -312,7 +312,6 @@ export function createSessionRosette(opts) {
     cancelAll();
     const gen = animGeneration;
     buildStageElements();
-    showPetalsLayer();
     renderLegend();
     phase = 'converging';
 
@@ -322,14 +321,14 @@ export function createSessionRosette(opts) {
     const orbits = [...petalsLayer.querySelectorAll('.session-petal-orbit')];
 
     if (stemDot) {
-      stemDot.style.opacity = '0.35';
+      stemDot.style.opacity = '0.2';
       trackAnim(
         stemDot.animate(
           [
             { transform: 'scale(0.4)', opacity: 0.2 },
             { transform: 'scale(1)', opacity: 1 },
           ],
-          { duration: inDur * 0.7, easing: 'ease-out', fill: 'forwards' },
+          { duration: inDur * 0.7, easing: 'ease-out', fill: 'both' },
         ),
       );
     }
@@ -353,7 +352,7 @@ export function createSessionRosette(opts) {
             duration: inDur,
             delay,
             easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            fill: 'forwards',
+            fill: 'both',
           },
         ),
       );
@@ -374,7 +373,7 @@ export function createSessionRosette(opts) {
               duration: inDur,
               delay,
               easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-              fill: 'forwards',
+              fill: 'both',
             },
           ),
         );
@@ -411,6 +410,8 @@ export function createSessionRosette(opts) {
         }
       };
     });
+
+    showPetalsLayer();
   }
 
   function playVortexToWave() {
@@ -561,37 +562,55 @@ export function createSessionRosette(opts) {
     const stagger = rm ? 12 : TEMPO.stagger;
     const fills = [...(barTracksEl?.querySelectorAll('.session-bar-fill') || [])];
 
+    const retractAnims = [];
+
     fills.forEach((fill, i) => {
       const score = scores[i];
       const curRatio = Math.max(0.06, score / 8);
       const curOpacity = gray[i] ? 0.45 : 0.38 + (score / 8) * 0.62;
       const revDelay = (fills.length - 1 - i) * (stagger * 0.85);
-      trackAnim(
-        fill.animate(buildPlantRetractKeyframes(curRatio, curOpacity), {
-          duration: Math.round(barDur * 0.85),
-          delay: revDelay,
-          easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-          fill: 'forwards',
-        }),
+      retractAnims.push(
+        trackAnim(
+          fill.animate(buildPlantRetractKeyframes(curRatio, curOpacity), {
+            duration: Math.round(barDur * 0.85),
+            delay: revDelay,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'both',
+          }),
+        ),
       );
     });
 
     if (barBaselineEl) {
-      trackAnim(
-        barBaselineEl.animate(
-          [
-            { transform: 'scaleX(1)', opacity: 1 },
-            { transform: 'scaleX(0.3)', opacity: 0 },
-          ],
-          { duration: barDur * 0.65, delay: 120, easing: 'ease-in', fill: 'forwards' },
+      retractAnims.push(
+        trackAnim(
+          barBaselineEl.animate(
+            [
+              { transform: 'scaleX(1)', opacity: 1 },
+              { transform: 'scaleX(0.3)', opacity: 0 },
+            ],
+            { duration: barDur * 0.65, delay: 120, easing: 'ease-in', fill: 'both' },
+          ),
         ),
       );
     }
 
-    later(() => {
-      if (gen !== animGeneration) return;
+    if (!retractAnims.length) {
       playConvergePetals();
-    }, Math.round(barDur * 0.72));
+      return;
+    }
+
+    let retracted = 0;
+    const onRetractDone = () => {
+      if (gen !== animGeneration || destroyed) return;
+      retracted += 1;
+      if (retracted === retractAnims.length) {
+        playConvergePetals();
+      }
+    };
+    retractAnims.forEach((anim) => {
+      anim.onfinish = onRetractDone;
+    });
   }
 
   function onStageClick(ev) {

@@ -986,6 +986,9 @@
     .wm-dict-image.hidden {
       display: none !important;
     }
+    .wm-dict-image.is-loading {
+      visibility: hidden;
+    }
     html[data-theme="dark"] .wm-dict-image {
       filter: brightness(0.92);
     }
@@ -3552,7 +3555,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261218-case-merge2').catch((err) => {
+    import('./js/wort2-app.js?v=20261218-rosette5').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
