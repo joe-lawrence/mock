@@ -5,10 +5,10 @@
 
 const SKILLS = [
   { label: 'Sort', color: '#2f6fed' },
-  { label: 'Meaning', color: '#c47a22' },
-  { label: 'Plural see', color: '#a6436d' },
-  { label: 'Plural say', color: '#0e7468' },
-  { label: 'Picture', color: '#6b7280' },
+  { label: 'Meaning · Read', color: '#c47a22' },
+  { label: 'Meaning · Type', color: '#b45309' },
+  { label: 'Plural · Read', color: '#a6436d' },
+  { label: 'Plural · Type', color: '#0e7468' },
 ];
 
 const TEMPO = { inDur: 920, outDur: 620, stagger: 56, barDur: 680 };

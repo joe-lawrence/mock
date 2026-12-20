@@ -21,6 +21,7 @@ const ENGINE_LABEL = 'wort2:main';
 const SKILL_TO_APP_MAP = {
   sort: 'scores',
   meaning: 'meaningScores',
+  meaningType: 'meaningTypeScores',
   pluralRecognize: 'pluralRecognizeScores',
   pluralProduce: 'pluralProduceScores',
   picture: 'pictureScores',
@@ -229,6 +230,9 @@ export function createWort2Sync({
     for (const [wordId, value] of Object.entries(app.meaningScores || {})) {
       note(wordId, 'meaning', value, 0);
     }
+    for (const [wordId, value] of Object.entries(app.meaningTypeScores || {})) {
+      note(wordId, 'meaningType', value, 0);
+    }
     for (const [wordId, value] of Object.entries(app.pluralRecognizeScores || {})) {
       note(wordId, 'pluralRecognize', value, 0);
     }
@@ -294,6 +298,7 @@ export function createWort2Sync({
   function progressToDenseMaps(progress) {
     const scores = {};
     const meaningScores = {};
+    const meaningTypeScores = {};
     const pluralRecognizeScores = {};
     const pluralProduceScores = {};
     const pictureScores = {};
@@ -311,11 +316,13 @@ export function createWort2Sync({
             ? scores
             : mapName === 'meaningScores'
               ? meaningScores
-              : mapName === 'pluralRecognizeScores'
-                ? pluralRecognizeScores
-                : mapName === 'pluralProduceScores'
-                  ? pluralProduceScores
-                  : pictureScores;
+              : mapName === 'meaningTypeScores'
+                ? meaningTypeScores
+                : mapName === 'pluralRecognizeScores'
+                  ? pluralRecognizeScores
+                  : mapName === 'pluralProduceScores'
+                    ? pluralProduceScores
+                    : pictureScores;
         target[wordId] = entry.value;
       }
     }
@@ -337,6 +344,7 @@ export function createWort2Sync({
     return {
       scores,
       meaningScores,
+      meaningTypeScores,
       pluralRecognizeScores,
       pluralProduceScores,
       pictureScores,

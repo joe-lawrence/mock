@@ -69,10 +69,24 @@ describe('wort2-meaning', () => {
     assert.equal(pluralizeEnglishWord('child'), 'children');
     assert.equal(pluralizeEnglishWord('fish'), 'fish');
     assert.equal(pluralizeEnglishWord('health'), null);
+    assert.equal(pluralizeEnglishWord('clothing'), null);
+    assert.equal(pluralizeEnglishWord('pants'), 'pants');
+    assert.equal(pluralizeEnglishWord('woods'), 'woods');
+    assert.equal(pluralizeEnglishWord('works'), 'works');
+    assert.equal(pluralizeEnglishWord('clothes'), 'clothes');
+    assert.equal(pluralizeEnglishWord('parents'), 'parents');
+    assert.equal(pluralizeEnglishWord('siblings'), 'siblings');
+    assert.equal(pluralizeEnglishWord('bus'), 'buses');
     assert.equal(pluralizeEnglishGloss('apartment / flat'), 'apartments / flats');
     assert.equal(pluralizeEnglishGloss('special offer'), 'special offers');
     assert.equal(pluralizeEnglishGloss('work / job'), 'jobs');
     assert.equal(pluralizeEnglishGloss('traffic light'), 'traffic lights');
+    assert.equal(pluralizeEnglishGloss('pants / trousers'), 'pants / trousers');
+    assert.equal(pluralizeEnglishGloss('clothing / clothes'), 'clothes');
+    assert.equal(pluralizeEnglishGloss('forest / woods'), 'forests / woods');
+    assert.equal(pluralizeEnglishGloss('works / factory'), 'works / factories');
+    assert.equal(pluralizeEnglishGloss('bouquet of flowers'), 'bouquets of flowers');
+    assert.equal(pluralizeEnglishGloss('dishes / tableware'), 'dishes');
     assert.equal(
       pluralizeEnglishGloss('experience (knowledge/skill)'),
       'experiences (knowledge/skill)',

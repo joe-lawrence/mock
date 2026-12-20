@@ -5,7 +5,7 @@
 import {
   getLexiconEntry,
   sistersForLemma,
-} from './wort2-lexicon.js';
+} from './wort2-lexicon.js?v=wort2-lexicon9';
 
 /** Normalize for answer compare: NFKC, lower, ß↔ss, strip punct, collapse space. */
 export function normalizeMeaningAnswer(raw) {
@@ -127,6 +127,28 @@ export const EN_IRREGULAR_PLURALS = Object.freeze({
   honesty: null,
   friendliness: null,
   work: null,
+  clothing: null,
+  tableware: null,
+  // Already-plural English glosses stay the same form (pants, not pantses).
+  pants: 'pants',
+  trousers: 'trousers',
+  clothes: 'clothes',
+  woods: 'woods',
+  works: 'works',
+  glasses: 'glasses',
+  stairs: 'stairs',
+  tongs: 'tongs',
+  scissors: 'scissors',
+  goods: 'goods',
+  vegetables: 'vegetables',
+  dishes: 'dishes',
+  jeans: 'jeans',
+  shorts: 'shorts',
+  flowers: 'flowers',
+  parents: 'parents',
+  siblings: 'siblings',
+  studies: 'studies',
+  heating: null,
 });
 
 /** f→ves only for common irregulars; else roofs/chiefs keep +s. */
@@ -182,10 +204,12 @@ export function pluralizeEnglishPhrase(phrase) {
   if (!core) return null;
   const tokens = core.split(/\s+/).filter(Boolean);
   if (!tokens.length) return null;
-  const last = tokens[tokens.length - 1];
-  const pl = pluralizeEnglishWord(last);
+  // "bouquet of flowers" / "slip of paper": pluralize the head, not the of-complement.
+  const ofIdx = tokens.findIndex((t) => t.toLowerCase() === 'of');
+  const idx = ofIdx > 0 ? ofIdx - 1 : tokens.length - 1;
+  const pl = pluralizeEnglishWord(tokens[idx]);
   if (pl == null) return null;
-  tokens[tokens.length - 1] = pl;
+  tokens[idx] = pl;
   return `${tokens.join(' ')}${paren}`;
 }
 

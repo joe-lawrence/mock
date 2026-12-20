@@ -1326,6 +1326,27 @@
       pointer-events: none;
       z-index: 2;
     }
+    .wm-skyline-master-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(28px + (148px * 0.8));
+      border-top: 1px dashed color-mix(in srgb, var(--ok) 55%, transparent);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .wm-skyline-master-label {
+      position: sticky;
+      left: auto;
+      float: right;
+      display: inline-block;
+      background: var(--surface);
+      color: var(--ok);
+      font-size: 9px;
+      font-weight: 650;
+      padding: 0 4px;
+      transform: translateY(-50%);
+    }
     .wm-skyline-grad-label {
       position: sticky;
       left: 0;
@@ -2644,6 +2665,38 @@
       color: inherit;
       cursor: pointer;
     }
+    .score-glyph.is-static { cursor: inherit; }
+    .meaning-score-readout {
+      flex-shrink: 0;
+      margin-top: 0.28rem;
+      max-width: 7.4rem;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+      text-align: right;
+    }
+    .dict-score-breakdown {
+      margin: 0.65rem 0 0;
+      padding: 0.45rem 0 0;
+      border-top: 1px solid var(--line);
+      list-style: none;
+      text-align: left;
+      font-size: 12px;
+    }
+    .dict-score-breakdown li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.12rem 0;
+      color: var(--muted);
+    }
+    .dict-score-breakdown li span:last-child { color: var(--ink); font-weight: 650; }
+    .setup-active-cap {
+      margin: 0.15rem 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
     .score-glyph svg { width: 42px; height: 42px; display: block; }
     .score-bars { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
     .score-bars span { width: 6px; border-radius: 3px 3px 1px 1px; display: block; }
@@ -3139,7 +3192,7 @@
       <div id="meaning-card" class="wm-surface wm-selectable w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
         <div class="wm-dict-header">
           <h2 id="meaning-prompt" class="min-w-0 flex-1 text-left">Zeitung</h2>
-          <span id="meaning-score-pill" class="bank-tier-pill wm-dict-score-pill" aria-hidden="true">0</span>
+          <span id="meaning-score-pill" class="meaning-score-readout" aria-hidden="true"></span>
         </div>
         <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
           <button type="button" id="btn-meaning-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-karaoke" aria-label="Replay pronunciation"></button>
@@ -3252,13 +3305,6 @@
         </div>
       </div>
       <p id="game-status-line" class="text-[10px] font-medium px-0.5 truncate" style="color:var(--muted)"></p>
-
-      <div class="flex items-center gap-2 px-0.5">
-        <div class="wm-progress-track flex-1 h-1.5 rounded-full overflow-hidden">
-          <div id="game-progress-bar" class="wm-progress-fill h-full rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <span id="game-progress-label" class="wm-mono text-[10px] font-semibold shrink-0" style="color:var(--muted)">0/0 (0%)</span>
-      </div>
     </header>
 
     <div id="unsorted-section" class="shrink-0 space-y-1 mt-2 mb-1.5">
@@ -3341,6 +3387,7 @@
       <hr id="trans-hr-example" class="hidden my-2.5 border-0 border-t" style="border-color:var(--line)">
       <p id="trans-example" class="text-sm leading-snug hidden" style="color:var(--ink)" role="button" tabindex="0" aria-label="Play German example"></p>
       <p id="trans-example-en" class="text-[13px] leading-snug mt-1 hidden" style="color:var(--muted)"></p>
+      <div id="trans-score-breakdown" class="hidden"></div>
       <hr id="trans-hr-builds" class="hidden my-2.5 border-0 border-t" style="border-color:var(--line)">
       <p id="trans-compound" class="text-sm wm-mono hidden" style="color:var(--ink)"></p>
     </div>
@@ -3555,7 +3602,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261218-rosette5').catch((err) => {
+    import('./js/wort2-app.js?v=20261220-readtype3').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

@@ -12,6 +12,7 @@ export const MAX_ALIAS_LEN = 64;
 export const SKILLS = Object.freeze([
   'sort',
   'meaning',
+  'meaningType',
   'pluralRecognize',
   'pluralProduce',
   'picture',

@@ -3171,9 +3171,10 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Kleidung",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "clothing / clothes" }),
+    gloss: Object.freeze({ en: "clothing / clothes", enPlural: false }),
     examples: Object.freeze([Object.freeze({ de: "Die Kleidung ist neu.", en: "The clothing is new." })]),
-    plural: Object.freeze({ form: "Kleidungen", stem: "Kleidung", ending: "en" }),
+    // Rare/collective Kleidungen — not a beginner plural drill.
+    plural: 'skip',
     sisterClusterIds: Object.freeze([])
   }),
   Object.freeze({
