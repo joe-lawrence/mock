@@ -996,7 +996,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Brille",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "glasses" }),
+    gloss: Object.freeze({ en: "eyeglasses / glasses", enPlural: "pairs of glasses / eyeglasses" }),
     examples: Object.freeze([Object.freeze({ de: "Wo ist die Brille?", en: "Where are the glasses?" })]),
     plural: Object.freeze({ form: "Brillen", stem: "Brille", ending: "n" }),
     sisterClusterIds: Object.freeze([])
@@ -2758,7 +2758,7 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Hose",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "pants / trousers" }),
+    gloss: Object.freeze({ en: "pants / trousers", enPlural: "pairs of pants / trousers" }),
     examples: Object.freeze([Object.freeze({ de: "Die Hose ist neu.", en: "The pants are new." })]),
     plural: Object.freeze({ form: "Hosen", stem: "Hose", ending: "n" }),
     sisterClusterIds: Object.freeze([])
@@ -6178,8 +6178,8 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Treppe",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "stairs" }),
-    examples: Object.freeze([Object.freeze({ de: "Die Treppe ist hier.", en: "The stairs is here." })]),
+    gloss: Object.freeze({ en: "stairs / staircase", enPlural: "staircases / stairs" }),
+    examples: Object.freeze([Object.freeze({ de: "Die Treppe ist hier.", en: "The stairs are here." })]),
     plural: Object.freeze({ form: "Treppen", stem: "Treppe", ending: "n" }),
     sisterClusterIds: Object.freeze([])
   }),
@@ -6851,8 +6851,8 @@ export const LEXICON_ENTRIES = Object.freeze([
     lemma: "Zange",
     pos: "noun",
     article: "die",
-    gloss: Object.freeze({ en: "tongs" }),
-    examples: Object.freeze([Object.freeze({ de: "Die Zange ist hier.", en: "The tongs is here." })]),
+    gloss: Object.freeze({ en: "tongs / pair of tongs", enPlural: "pairs of tongs" }),
+    examples: Object.freeze([Object.freeze({ de: "Die Zange ist hier.", en: "The tongs are here." })]),
     plural: Object.freeze({ form: "Zangen", stem: "Zange", ending: "n" }),
     sisterClusterIds: Object.freeze([])
   }),

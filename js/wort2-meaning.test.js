@@ -20,6 +20,7 @@ import {
   meaningInvertChance,
   pickMeaningDistractors,
   buildMeaningMcOptions,
+  meaningArticleTrapEligible,
   buildPluralGlossMcOptions,
   pluralizeEnglishWord,
   pluralizeEnglishGloss,
@@ -93,6 +94,29 @@ describe('wort2-meaning', () => {
     );
   });
 
+  it('pair nouns keep distinct singular and plural English glosses', async () => {
+    const { buildWort2Vocab } = await import('./wort2-vocab.js');
+    const { VOCAB_DATA } = buildWort2Vocab();
+    const row = (word) => VOCAB_DATA.find((w) => w.word === word && !w.rootOnly);
+    const cases = [
+      ['Brille', 'eyeglasses / glasses', 'pairs of glasses / eyeglasses'],
+      ['Hose', 'pants / trousers', 'pairs of pants / trousers'],
+      ['Treppe', 'stairs / staircase', 'staircases / stairs'],
+      ['Zange', 'tongs / pair of tongs', 'pairs of tongs'],
+    ];
+    for (const [word, singular, plural] of cases) {
+      const w = row(word);
+      assert.equal(w?.meaning, singular, word);
+      assert.equal(mcMeaningPluralGloss(w), plural, word);
+      const accept = getMeaningAcceptSet(w);
+      assert.ok(answersMatchAcceptSet(singular.split(' / ')[0], accept), word);
+      const pluralAccept = getPluralMeaningAcceptSet(w);
+      assert.ok(answersMatchAcceptSet(plural.split(' / ')[0], pluralAccept), word);
+    }
+    assert.ok(answersMatchAcceptSet('glasses', getMeaningAcceptSet(row('Brille'))));
+    assert.equal(pluralizeEnglishGloss('eyeglasses / glasses'), 'eyeglasses / glasses');
+  });
+
   it('plural→EN MC gloss and accept set', () => {
     const zeitung = {
       id: 'z',
@@ -145,6 +169,12 @@ describe('wort2-meaning', () => {
     assert.ok(answersMatchAcceptSet('Around / For', set));
   });
 
+  it('does not treat the verb particle to as a shared meaning', () => {
+    const bathe = getMeaningAcceptSet({ word: 'baden', meaning: 'to bathe / to swim', pos: 'verb' });
+    const wash = getMeaningAcceptSet({ word: 'waschen', meaning: 'to wash', pos: 'verb' });
+    assert.equal(glossSetsOverlap(bathe, wash), false);
+  });
+
   it('detects synonym gloss overlap', () => {
     const a = getMeaningAcceptSet({ meaning: 'bill / invoice' });
     const b = getMeaningAcceptSet({ meaning: 'invoice' });
@@ -193,6 +223,72 @@ describe('wort2-meaning', () => {
     assert.equal(opts.filter((o) => o.correct).length, 1);
     // Full A/B gloss — not just the primary segment.
     assert.ok(opts.some((o) => o.correct && o.label === 'bill / invoice'));
+  });
+
+  it('EN→DE verb choices stay verbs, without noun articles', () => {
+    const target = {
+      id: 'v1',
+      word: 'baden',
+      meaning: 'to bathe / to swim',
+      pos: 'verb',
+      level: 9,
+      domain: 'nouns',
+    };
+    const pool = [
+      target,
+      { id: 'v2', word: 'waschen', meaning: 'to wash', pos: 'verb', level: 9, domain: 'nouns' },
+      { id: 'v3', word: 'spülen', meaning: 'to rinse', pos: 'verb', level: 9, domain: 'nouns' },
+      { id: 'v4', word: 'schlafen', meaning: 'to sleep', pos: 'verb', level: 9, domain: 'nouns' },
+      { id: 'n1', word: 'Garten', meaning: 'garden', pos: 'noun', trait: 'der', level: 9, domain: 'nouns' },
+      { id: 'n2', word: 'Tür', meaning: 'door', pos: 'noun', trait: 'die', level: 9, domain: 'nouns' },
+      { id: 'a1', word: 'kühl', meaning: 'cool', pos: 'adj', level: 9, domain: 'nouns' },
+    ];
+    const picks = pickMeaningDistractors(target, pool, {
+      direction: 'en-de',
+      count: 3,
+    });
+    assert.equal(picks.length, 3);
+    assert.ok(picks.every((p) => p.pos === 'verb'));
+    const opts = buildMeaningMcOptions(target, picks, 'en-de');
+    assert.equal(opts.length, 4);
+    assert.ok(opts.every((o) => !/^(der|die|das)\s/i.test(o.label)));
+  });
+
+  it('offers a wrong-article noun twin only from Learned Type', () => {
+    const garden = {
+      id: 'n-garden',
+      word: 'Garten',
+      meaning: 'garden',
+      pos: 'noun',
+      trait: 'der',
+      level: 9,
+      domain: 'nouns',
+    };
+    assert.equal(meaningArticleTrapEligible(garden, 2), false);
+    assert.equal(meaningArticleTrapEligible(garden, 3), true);
+    assert.equal(meaningArticleTrapEligible({ word: 'baden', pos: 'verb' }, 5), false);
+
+    const distractors = [
+      { id: 'n2', word: 'Tür', meaning: 'door', pos: 'noun', trait: 'die' },
+      { id: 'n3', word: 'Haus', meaning: 'house', pos: 'noun', trait: 'das' },
+      { id: 'n4', word: 'Gast', meaning: 'guest', pos: 'noun', trait: 'der' },
+    ];
+    const plain = buildMeaningMcOptions(garden, distractors, 'en-de');
+    assert.equal(plain.length, 4);
+    assert.equal(plain.filter((o) => /garten$/i.test(o.label)).length, 1);
+    assert.ok(plain.some((o) => o.correct && o.label === 'der Garten'));
+
+    const trapped = buildMeaningMcOptions(garden, distractors.slice(0, 2), 'en-de', {
+      articleTrap: true,
+    });
+    assert.equal(trapped.length, 4);
+    assert.equal(trapped.filter((o) => o.correct).length, 1);
+    assert.ok(trapped.some((o) => o.correct && o.label === 'der Garten'));
+    const trap = trapped.find((o) => o.articleTrap);
+    assert.ok(trap);
+    assert.equal(trap.correct, false);
+    assert.match(trap.label, /^(die|das) Garten$/);
+    assert.equal(trapped.filter((o) => /garten$/i.test(o.label)).length, 2);
   });
 
   it('mcMeaningGloss keeps every slash sense in the option label', () => {

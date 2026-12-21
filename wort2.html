@@ -845,6 +845,11 @@
     .wm-meaning-mc button .wm-meaning-mc-label {
       min-width: 0;
     }
+    .wm-meaning-mc button .wm-mc-keyhint {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
     .wm-meaning-mc button:active {
       transform: scale(0.99);
     }
@@ -1008,6 +1013,31 @@
     }
     #meaning-card.is-preparing {
       visibility: hidden;
+    }
+    #meaning-card {
+      position: relative;
+      box-sizing: border-box;
+      /* DE→EN cue includes a karaoke row; keep EN→DE at the same footprint. */
+      min-height: 8.15rem;
+    }
+    #meaning-card.is-petal-zoom {
+      overflow: hidden;
+    }
+    .meaning-card-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      column-gap: 0.45rem;
+      min-width: 0;
+    }
+    .meaning-card-layout:has(#meaning-score-pill:not(.hidden)) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .meaning-card-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
     }
     #meaning-prompt {
       display: block;
@@ -2137,6 +2167,18 @@
     .wm-karaoke-row.hidden {
       display: none !important;
     }
+    /* EN→DE cues have no pronunciation line; keep the same slot so the
+       instruction (and answer-key citation) sit where DE→EN places them. */
+    #meaning-karaoke-row.hidden,
+    #meaning-answer-karaoke-row.hidden {
+      display: flex !important;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #meaning-karaoke-row,
+    #meaning-answer-karaoke-row {
+      min-height: 18px;
+    }
     .wm-karaoke-row:active {
       opacity: 0.85;
     }
@@ -2660,21 +2702,113 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      width: 42px;
-      height: 42px;
+      width: 50px;
+      height: 50px;
+      overflow: visible;
       color: inherit;
       cursor: pointer;
     }
     .score-glyph.is-static { cursor: inherit; }
-    .meaning-score-readout {
+    .meaning-score-glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
-      margin-top: 0.28rem;
-      max-width: 7.4rem;
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.25;
-      text-align: right;
+      align-self: start;
+      overflow: visible;
+      color: var(--ink);
+    }
+    .meaning-score-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.02rem;
+    }
+    .meaning-score-line {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.08rem;
+      color: var(--meaning-skill-color, var(--ink));
+      font-weight: 800;
+      line-height: 1;
+    }
+    .meaning-score-glyph svg,
+    .score-petals {
+      display: block;
+      overflow: visible;
+    }
+    .meaning-score-petals svg {
+      width: 52px;
+      height: 52px;
+      overflow: visible;
+    }
+    .meaning-petal-orbit {
+      will-change: transform;
+    }
+    .meaning-petal-shape {
+      transform-box: fill-box;
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+    .meaning-petal-stem,
+    .meaning-petal-stem-ring {
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+    .meaning-score-line.is-pending {
+      visibility: hidden;
+    }
+    .meaning-score-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 0.58rem;
+      height: 0.74rem;
+      color: inherit;
+    }
+    .meaning-score-arrow svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      fill: currentColor;
+    }
+    /* Centered arrow sits a hair below the digit; lift the up tip to the number top. */
+    .meaning-score-arrow.is-up {
+      transform: translateY(-0.045rem);
+    }
+    .meaning-score-mark {
+      min-width: 0.7rem;
+      text-align: center;
+      font-size: 0.98rem;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: inherit;
+    }
+    .score-petals ellipse.petal-glow-halo {
+      pointer-events: none;
+    }
+    .meaning-score-petals.is-glowing ellipse.petal-glow-halo {
+      animation: petalHaloPulse 0.72s ease-in-out both;
+    }
+    .meaning-score-petals.is-glowing ellipse.is-glow {
+      animation: petalSkillPulse 0.72s ease-in-out both;
+    }
+    @keyframes petalHaloPulse {
+      0%, 100% { opacity: 0.08; }
+      28% { opacity: 0.42; }
+      52% { opacity: 0.12; }
+      76% { opacity: 0.48; }
+    }
+    @keyframes petalSkillPulse {
+      0%, 100% { opacity: 1; }
+      28% { opacity: 0.45; }
+      52% { opacity: 1; }
+      76% { opacity: 0.5; }
+    }
+    .meaning-score-glyph.hidden {
+      display: none;
     }
     .dict-score-breakdown {
       margin: 0.65rem 0 0;
@@ -2697,7 +2831,7 @@
       color: var(--muted);
       font-size: 12px;
     }
-    .score-glyph svg { width: 42px; height: 42px; display: block; }
+    .score-glyph svg { width: 50px; height: 50px; display: block; overflow: visible; }
     .score-bars { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
     .score-bars span { width: 6px; border-radius: 3px 3px 1px 1px; display: block; }
     .bank-pack-row .score-glyph { color: var(--ink); }
@@ -3189,19 +3323,23 @@
     </header>
 
     <main class="flex-1 flex flex-col items-center justify-start pt-3 my-2 min-h-0 w-full overflow-y-auto thin-scroll">
-      <div id="meaning-card" class="wm-surface wm-selectable w-full max-w-[340px] rounded-3xl border-2 p-5 text-center space-y-2.5 transition-all shrink-0" style="border-color:var(--line-strong)">
-        <div class="wm-dict-header">
-          <h2 id="meaning-prompt" class="min-w-0 flex-1 text-left">Zeitung</h2>
-          <span id="meaning-score-pill" class="meaning-score-readout" aria-hidden="true"></span>
-        </div>
-        <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
-          <button type="button" id="btn-meaning-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-karaoke" aria-label="Replay pronunciation"></button>
-          <div class="wm-karaoke-stack">
-            <div id="meaning-karaoke" class="wm-dict-karaoke" lang="de" translate="no" aria-live="polite"></div>
-            <p id="meaning-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
+      <div id="meaning-card" class="wm-surface wm-selectable w-full max-w-[340px] rounded-3xl border-2 p-5 text-center transition-all shrink-0" style="border-color:var(--line-strong)">
+        <div class="meaning-card-layout">
+          <div class="meaning-card-main">
+            <div class="wm-dict-header">
+              <h2 id="meaning-prompt" class="min-w-0 flex-1 text-left">Zeitung</h2>
+            </div>
+            <div id="meaning-karaoke-row" class="wm-karaoke-row hidden">
+              <button type="button" id="btn-meaning-karaoke-replay" class="wm-karaoke-replay" data-karaoke-replay="meaning-karaoke" aria-label="Replay pronunciation"></button>
+              <div class="wm-karaoke-stack">
+                <div id="meaning-karaoke" class="wm-dict-karaoke" lang="de" translate="no" aria-live="polite"></div>
+                <p id="meaning-karaoke-phonetic" class="wm-karaoke-phonetic" lang="en" translate="no" aria-hidden="true"></p>
+              </div>
+            </div>
+            <p id="meaning-direction" class="wm-meaning-direction hidden">Give the English translation</p>
           </div>
+          <span id="meaning-score-pill" class="meaning-score-glyph hidden" aria-hidden="true"></span>
         </div>
-        <p id="meaning-direction" class="wm-meaning-direction hidden">Give the English translation</p>
       </div>
       <!-- Type field sits under the cue so the iOS keyboard doesn’t cover/push a bottom footer input. -->
       <div id="meaning-type-actions" class="hidden space-y-2 w-full max-w-[340px] mt-3 shrink-0">
@@ -3602,7 +3740,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261220-readtype4').catch((err) => {
+    import('./js/wort2-app.js?v=20261221-petalzoom4').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

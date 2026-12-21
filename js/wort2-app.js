@@ -6,12 +6,12 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-plural1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=wort2-plural2';
     import {
       getExampleSentence,
       buildDictionaryReadings,
       resolvePluralForLemma,
-    } from './wort2-dict.js?v=wort2-lexicon9';
+    } from './wort2-dict.js?v=wort2-lexicon10';
     import { DICTIONARY_IMAGES } from './wort2-dict-images.js?v=1';
     import { buildDictionaryCard } from './wort2-citation.js?v=cite6';
     import {
@@ -29,10 +29,12 @@ import {
       meaningInvertChance,
       pickMeaningDistractors,
       buildMeaningMcOptions,
+      meaningArticleTrapEligible,
       buildPluralGlossMcOptions,
       mcMeaningPluralGloss,
       canOfferEnglishPluralGloss,
-    } from './wort2-meaning.js?v=meaning11';
+    } from './wort2-meaning.js?v=meaning15';
+
     import {
       canOfferPluralMeaningCard,
       buildPluralMeaningMcOptions,
@@ -50,7 +52,7 @@ import {
       annotateBeatsWithPhonetics,
       phoneticHintForBeats,
     } from './wort2-german-phonetics.js?v=20261205-phon1';
-    import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261205-ov1';
+    import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261221-ov2';
     import {
       MAX_SCORE as SRS_MAX_SCORE,
       GRADUATION_RATIO as SRS_GRADUATION_RATIO,
@@ -1573,28 +1575,387 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
      */
     const ICON_GEAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-gear-fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872zM8 10.93a2.929 2.929 0 1 1 0-5.86 2.929 2.929 0 0 1 0 5.858z"/></svg>`;
 
-    /** Compact score for the skill on the current Meaning card. Petals stay off the quiz card. */
-    function fillMeaningScorePill(el, wordObj) {
+    const MEANING_GLYPH_SIZE = 36;
+    let meaningGlyphFrame = 0;
+    let meaningScoreAnim = null;
+    let meaningScoreReveal = null;
+    let meaningPetalAnims = [];
+    let meaningConvergeWordId = null;
+    let meaningConvergePending = false;
+
+    function meaningSkillGlyphIndex(skill) {
+      if (skill === 'meaningType') return 2;
+      if (skill === 'pluralRecognize') return 3;
+      if (skill === 'pluralProduce') return 4;
+      return 1;
+    }
+
+    function meaningRevealSkill(wordObj) {
+      if (meaningScoreAnim?.wordId === wordObj?.id) return meaningScoreAnim.skill;
+      if (typeSprintState) return 'meaningType';
+      return skillForMeaningCard();
+    }
+
+    function cancelMeaningGlyphAnim() {
+      if (meaningGlyphFrame) clearTimeout(meaningGlyphFrame);
+      meaningGlyphFrame = 0;
+      meaningPetalAnims.forEach((anim) => {
+        try { anim.cancel(); } catch (_) {}
+      });
+      meaningPetalAnims = [];
+      meaningConvergeWordId = null;
+      meaningConvergePending = false;
+      document.getElementById('meaning-card')?.classList.remove('is-petal-zoom');
+    }
+
+    /** Question mode stays quiet: no score text and no petals until reveal. */
+    function hideMeaningScoreGlyph() {
+      cancelMeaningGlyphAnim();
+      meaningScoreAnim = null;
+      meaningScoreReveal = null;
+      const el = document.getElementById('meaning-score-pill');
+      if (!el) return;
+      el.className = 'meaning-score-glyph hidden';
+      el.innerHTML = '';
+      el.setAttribute('aria-hidden', 'true');
+      el.removeAttribute('aria-label');
+      el.removeAttribute('title');
+    }
+
+    function meaningSkillColor(skill) {
+      return SCORE_SKILLS[meaningSkillGlyphIndex(skill)]?.color || 'var(--ink)';
+    }
+
+    function meaningScoreArrowHtml(up) {
+      // Filled chevron that reaches the SVG box, so it matches the score digit height.
+      const d = up
+        ? 'M6 0.8 L10.6 6.15 H7.45 V15.2 H4.55 V6.15 H1.4 Z'
+        : 'M6 15.2 L10.6 9.85 H7.45 V0.8 H4.55 V9.85 H1.4 Z';
+      return (
+        `<span class="meaning-score-arrow${up ? ' is-up' : ' is-down'}" aria-hidden="true">` +
+        `<svg viewBox="0 0 12 16" focusable="false"><path d="${d}"/></svg>` +
+        `</span>`
+      );
+    }
+
+    function meaningScoreLineHtml(reveal, { pending = false } = {}) {
+      if (!reveal) return '';
+      const color = meaningSkillColor(reveal.skill);
+      return `<span class="meaning-score-line${pending ? ' is-pending' : ''}" style="color:${color}"><span class="meaning-score-mark is-score">${reveal.score}</span>${meaningScoreArrowHtml(!!reveal.up)}</span>`;
+    }
+
+    function meaningScorePetalsHtml(scores, size, gray = []) {
+      const sliced = glyphSlice(scores, gray);
+      const cx = size / 2;
+      const cy = size / 2;
+      const n = GLYPH_SKILL_COUNT;
+      const parts = sliced.scores.map((score, i) => {
+        const closed = !!sliced.gray[i];
+        const shown = Math.min(8, Math.max(0, score));
+        const len = closed ? size * 0.16 : 5 + (shown / 8) * (size * 0.38);
+        const rot = (360 * i) / n;
+        const rx = Math.max(2.2, len * 0.28).toFixed(1);
+        const ry = (len * 0.48).toFixed(1);
+        const petalCy = (-(len * 0.55)).toFixed(1);
+        const shape = closed
+          ? `<ellipse class="meaning-petal-shape" cx="0" cy="${petalCy}" rx="${rx}" ry="${ry}" fill="none" stroke="color-mix(in srgb, var(--muted) 70%, transparent)" stroke-width="1.2" stroke-dasharray="2 1.6" />`
+          : `<ellipse class="meaning-petal-shape" cx="0" cy="${petalCy}" rx="${rx}" ry="${ry}" fill="${SCORE_SKILLS[i].color}" opacity="${(0.35 + (shown / 8) * 0.65).toFixed(2)}" />`;
+        return `<g class="meaning-petal-orbit" data-base-rot="${rot}" style="transform:rotate(${rot}deg)">${shape}</g>`;
+      });
+      const pad = 8;
+      const box = size + pad * 2;
+      return `<svg class="score-petals" width="${box}" height="${box}" viewBox="${-pad} ${-pad} ${box} ${box}" aria-hidden="true"><defs><filter id="meaning-stem-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="0.9" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g transform="translate(${cx} ${cy})"><circle class="meaning-petal-stem-ring" cx="0" cy="0" r="3.1" fill="none" stroke="currentColor" stroke-width="1.1" opacity="0" />${parts.join('')}<circle class="meaning-petal-stem" cx="0" cy="0" r="2.6" fill="currentColor" filter="url(#meaning-stem-glow)" /></g></svg>`;
+    }
+
+    function meaningPetalTravelPx(rotDeg) {
+      const card = document.getElementById('meaning-card')?.getBoundingClientRect();
+      const petals = document.querySelector('#meaning-score-pill .meaning-score-petals')?.getBoundingClientRect();
+      if (!card || !petals) return 28;
+      const cx = petals.left + petals.width / 2;
+      const cy = petals.top + petals.height / 2;
+      const pad = 14;
+      const rad = (rotDeg * Math.PI) / 180;
+      // Local -Y after CSS rotate(rot): outward along this petal.
+      const dx = Math.sin(rad);
+      const dy = -Math.cos(rad);
+      let travel = 120;
+      if (dx > 0.01) travel = Math.min(travel, (card.right - pad - cx) / dx);
+      if (dx < -0.01) travel = Math.min(travel, (cx - card.left - pad) / -dx);
+      if (dy > 0.01) travel = Math.min(travel, (card.bottom - pad - cy) / dy);
+      if (dy < -0.01) travel = Math.min(travel, (cy - card.top - pad) / -dy);
+      return Math.max(10, travel);
+    }
+
+    function meaningScoreChangeFinalized() {
+      if (typeSprintState) return true;
+      const card = meaningState?.card;
+      if (!card) return true;
+      return !card.awaitingOverride && !card.awaitingRate;
+    }
+
+    function pulseMeaningSkillFlower(wordObj) {
+      if (!wordObj || !meaningScoreChangeFinalized()) {
+        paintMeaningScoreGlyph(wordObj, { settled: true });
+        return;
+      }
+      const skill = meaningScoreReveal?.skill || meaningRevealSkill(wordObj);
+      const glowIndex = meaningSkillGlyphIndex(skill);
+      const glowMs = 720;
+      paintMeaningScoreGlyph(wordObj, { settled: true, glowIndex, glowMs });
+      if (meaningGlyphFrame) clearTimeout(meaningGlyphFrame);
+      meaningGlyphFrame = setTimeout(() => {
+        meaningGlyphFrame = 0;
+        if (meaningScoreReveal?.wordId !== wordObj.id) return;
+        paintMeaningScoreGlyph(wordObj, { settled: true });
+      }, glowMs);
+    }
+
+    function settleMeaningScoreGlyph(wordObj) {
+      meaningConvergeWordId = null;
+      meaningConvergePending = false;
+      document.getElementById('meaning-card')?.classList.remove('is-petal-zoom');
+      pulseMeaningSkillFlower(wordObj);
+    }
+
+    function playMeaningPetalConverge(wordObj) {
+      const pill = document.getElementById('meaning-score-pill');
+      const card = document.getElementById('meaning-card');
+      if (!pill || !wordObj) return;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) {
+        settleMeaningScoreGlyph(wordObj);
+        return;
+      }
+      card?.classList.add('is-petal-zoom');
+      const orbits = [...pill.querySelectorAll('.meaning-petal-orbit')];
+      const inDur = 920;
+      const stagger = 56;
+      let completed = 0;
+      orbits.forEach((orbit, i) => {
+        const baseRot = Number(orbit.dataset.baseRot) || 0;
+        const startRot = baseRot - (260 + i * 16);
+        const shape = orbit.querySelector('.meaning-petal-shape');
+        const travel = meaningPetalTravelPx(baseRot);
+        const delay = i * stagger;
+        const opacity = Number(shape?.getAttribute('opacity') || 1);
+        const orbitAnim = orbit.animate(
+          [
+            { transform: `rotate(${startRot}deg)` },
+            { transform: `rotate(${baseRot + 6}deg)`, offset: 0.86 },
+            { transform: `rotate(${baseRot}deg)` },
+          ],
+          { duration: inDur, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' },
+        );
+        meaningPetalAnims.push(orbitAnim);
+        if (shape) {
+          const shapeAnim = shape.animate(
+            [
+              { transform: `translateY(${-travel}px) rotate(-180deg) scale(0.32)`, opacity: 0 },
+              {
+                transform: `translateY(${(-travel * 0.23).toFixed(1)}px) rotate(-25deg) scale(0.88)`,
+                opacity,
+                offset: 0.72,
+              },
+              { transform: 'translateY(0px) rotate(0deg) scale(1)', opacity },
+            ],
+            { duration: inDur, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' },
+          );
+          meaningPetalAnims.push(shapeAnim);
+        }
+        orbitAnim.onfinish = () => {
+          completed += 1;
+          if (completed !== orbits.length) return;
+          if (meaningConvergeWordId !== wordObj.id) return;
+          if (meaningConvergePending && meaningScoreReveal) {
+            meaningScoreReveal.score = getSkillScore(wordObj.id, meaningScoreReveal.skill);
+          }
+          playMeaningCenterFlare(wordObj);
+        };
+      });
+      if (!orbits.length) playMeaningCenterFlare(wordObj);
+    }
+
+    function playMeaningCenterFlare(wordObj) {
+      const pill = document.getElementById('meaning-score-pill');
+      const line = pill?.querySelector('.meaning-score-line');
+      if (line && meaningScoreReveal) {
+        const mark = line.querySelector('.meaning-score-mark');
+        if (mark) mark.textContent = String(meaningScoreReveal.score);
+        line.classList.remove('is-pending');
+      }
+      const stem = pill?.querySelector('.meaning-petal-stem');
+      const ring = pill?.querySelector('.meaning-petal-stem-ring');
+      if (stem) {
+        meaningPetalAnims.push(
+          stem.animate(
+            [
+              { transform: 'scale(1)' },
+              { transform: 'scale(1.35)' },
+              { transform: 'scale(1)' },
+            ],
+            { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+          ),
+        );
+      }
+      if (ring) {
+        meaningPetalAnims.push(
+          ring.animate(
+            [
+              { transform: 'scale(0.85)', opacity: 0.5 },
+              { transform: 'scale(2.8)', opacity: 0 },
+            ],
+            { duration: 440, easing: 'ease-out', fill: 'forwards' },
+          ),
+        );
+      }
+      if (meaningGlyphFrame) clearTimeout(meaningGlyphFrame);
+      meaningGlyphFrame = setTimeout(() => {
+        meaningGlyphFrame = 0;
+        if (meaningConvergeWordId !== wordObj.id) return;
+        settleMeaningScoreGlyph(wordObj);
+      }, 440);
+    }
+
+    function paintMeaningScoreGlyph(wordObj, { settled = false, pending = false, glowIndex = -1, glowMs = 0 } = {}) {
+      const el = document.getElementById('meaning-score-pill');
       if (!el || !wordObj) return;
-      const skill = skillForMeaningCard();
-      const score = getSkillScore(wordObj.id, skill);
-      const tier = getTier(score);
-      const label = TIER_LABEL[tier];
-      const skillLabel =
-        skill === 'pluralRecognize'
-          ? 'Plural Read'
-          : skill === 'pluralProduce'
-            ? 'Plural Type'
-            : skill === 'meaningType'
-              ? 'Type'
-              : 'Read';
-      const text = `${skillLabel} · ${score}/${MAX_SCORE} · ${label}`;
-      el.className = 'meaning-score-readout';
-      el.title = text;
-      el.setAttribute('aria-label', text);
+      const state = displayScoreState(wordObj);
+      const label = scoreGlyphLabel(state);
+      const skill = meaningRevealSkill(wordObj);
+      if (!meaningScoreReveal || meaningScoreReveal.wordId !== wordObj.id) {
+        meaningScoreReveal = {
+          wordId: wordObj.id,
+          skill,
+          score: getSkillScore(wordObj.id, skill),
+          phase: 'score',
+          arrow: true,
+          up: meaningScoreReveal?.up ?? true,
+        };
+      }
+      el.className = 'meaning-score-glyph';
+      el.title = label;
+      el.setAttribute('aria-label', `${label}. Score ${meaningScoreReveal.score}`);
       el.removeAttribute('aria-hidden');
-      el.textContent = text;
-      el.classList.remove('hidden');
+      el.style.setProperty('--meaning-skill-color', meaningSkillColor(meaningScoreReveal.skill));
+      el.innerHTML =
+        `<span class="meaning-score-stack">` +
+        `<span class="meaning-score-petals${glowIndex >= 0 ? ' is-glowing' : ''}"></span>` +
+        `${meaningScoreLineHtml(meaningScoreReveal, { pending })}` +
+        `</span>`;
+      const petals = el.querySelector('.meaning-score-petals');
+      if (petals) {
+        petals.innerHTML = settled
+          ? scorePetalsHtml(state.scores, MEANING_GLYPH_SIZE, state.gray, { pad: 8, glowIndex, glowMs })
+          : meaningScorePetalsHtml(state.scores, MEANING_GLYPH_SIZE, state.gray);
+      }
+    }
+
+    function startMeaningPetalConverge(wordObj) {
+      if (!wordObj) return;
+      cancelMeaningGlyphAnim();
+      meaningConvergeWordId = wordObj.id;
+      paintMeaningScoreGlyph(wordObj, { pending: true });
+      document.querySelectorAll('#meaning-score-pill .meaning-petal-shape').forEach((shape) => {
+        shape.style.opacity = '0';
+      });
+      requestAnimationFrame(() => {
+        if (meaningConvergeWordId !== wordObj.id) return;
+        // Same-turn score commits land before the spin starts.
+        if (meaningScoreAnim?.wordId === wordObj.id) {
+          meaningScoreReveal = {
+            ...(meaningScoreReveal || {}),
+            wordId: wordObj.id,
+            skill: meaningScoreAnim.skill,
+            score: Number(meaningScoreAnim.to) || 0,
+            phase: 'score',
+            arrow: true,
+            up:
+              Number(meaningScoreAnim.to) > Number(meaningScoreAnim.from) ||
+              (Number(meaningScoreAnim.to) === Number(meaningScoreAnim.from) && !!meaningScoreAnim.correct),
+          };
+          meaningScoreAnim = null;
+        }
+        paintMeaningScoreGlyph(wordObj, { pending: true });
+        document.querySelectorAll('#meaning-score-pill .meaning-petal-shape').forEach((shape) => {
+          shape.style.opacity = '0';
+        });
+        playMeaningPetalConverge(wordObj);
+      });
+    }
+
+    function meaningFlowerAlreadyShown(wordObj) {
+      const pill = document.getElementById('meaning-score-pill');
+      return !!(
+        wordObj &&
+        pill &&
+        !pill.classList.contains('hidden') &&
+        meaningScoreReveal?.wordId === wordObj.id
+      );
+    }
+
+    function showMeaningScoreGlyph(wordObj) {
+      if (!wordObj) return;
+      const anim = meaningScoreAnim?.wordId === wordObj.id ? meaningScoreAnim : null;
+      if (meaningConvergeWordId === wordObj.id) {
+        if (anim) playMeaningScoreGlyph(wordObj, anim);
+        else meaningConvergePending = true;
+        return;
+      }
+      if (meaningFlowerAlreadyShown(wordObj) && !anim) {
+        paintMeaningScoreGlyph(wordObj, { settled: true });
+        return;
+      }
+      if (!anim) {
+        const skill = meaningRevealSkill(wordObj);
+        meaningScoreReveal = {
+          wordId: wordObj.id,
+          skill,
+          score: getSkillScore(wordObj.id, skill),
+          phase: 'score',
+          arrow: true,
+          up: meaningScoreReveal?.wordId === wordObj.id ? meaningScoreReveal.up : true,
+        };
+        startMeaningPetalConverge(wordObj);
+        return;
+      }
+      playMeaningScoreGlyph(wordObj, anim);
+    }
+
+    function playMeaningScoreGlyph(wordObj, anim) {
+      const from = Number(anim.from) || 0;
+      const to = Number(anim.to) || 0;
+      meaningScoreReveal = {
+        wordId: wordObj.id,
+        skill: anim.skill,
+        score: to,
+        phase: 'score',
+        arrow: true,
+        up: to > from || (to === from && !!anim.correct),
+      };
+      meaningScoreAnim = null;
+      if (meaningConvergeWordId === wordObj.id) {
+        meaningConvergePending = true;
+        return;
+      }
+      if (meaningFlowerAlreadyShown(wordObj)) {
+        pulseMeaningSkillFlower(wordObj);
+        return;
+      }
+      startMeaningPetalConverge(wordObj);
+    }
+
+    function noteMeaningScoreChange(wordObj, skill, prev, next, correct) {
+      if (!wordObj) return;
+      meaningScoreAnim = {
+        wordId: wordObj.id,
+        skill,
+        from: prev,
+        to: next,
+        correct: !!correct,
+      };
+      const cardEl = document.getElementById('meaning-card');
+      const revealed = cardEl?.dataset.answerRevealed === '1' || !!typeSprintState;
+      if (revealed) playMeaningScoreGlyph(wordObj, meaningScoreAnim);
     }
 
     function isCompoundUnlocked(wordObj) {
@@ -1751,6 +2112,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     ];
     /** Five practiced skills at 72°. Picture stays stored and unpracticed. */
     const GLYPH_SKILL_COUNT = 5;
+    /** Extra viewBox room so score-8 tips and the reveal pulse stay unclipped. */
+    const SCORE_PETAL_PAD = 4;
 
     function setupKeysFromSelectedPacks() {
       const keys = [];
@@ -2122,15 +2485,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       };
     }
 
-    function scorePetalsHtml(scores, size, gray = []) {
+    function scorePetalsHtml(scores, size, gray = [], opts = {}) {
       const sliced = glyphSlice(scores, gray);
       const cx = size / 2;
       const cy = size / 2;
       const n = GLYPH_SKILL_COUNT;
+      const activeIndex = Number.isInteger(opts.activeIndex) ? opts.activeIndex : -1;
       const parts = sliced.scores.map((score, i) => {
         const closed = !!sliced.gray[i];
-        const shown = Math.min(8, Math.max(0, score));
-        const len = closed ? size * 0.16 : 5 + (shown / 8) * (size * 0.38);
+        const live = i === activeIndex && Number.isFinite(opts.activeScore) ? opts.activeScore : score;
+        const shown = Math.min(8, Math.max(0, live));
+        // Pulse may draw the practiced petal a little past its resting length.
+        const lenScore = i === activeIndex ? Math.min(9.2, Math.max(0, live)) : shown;
+        const len = closed ? size * 0.16 : 5 + (lenScore / 8) * (size * 0.38);
         const [x, y] = polarPoint(cx, cy, len * 0.55, i, n);
         const rot = (360 * i) / n;
         const rx = Math.max(2.2, len * 0.28).toFixed(1);
@@ -2140,9 +2507,26 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         }
         const fill = SCORE_SKILLS[i].color;
         const opacity = 0.35 + (shown / 8) * 0.65;
-        return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${fill}" opacity="${opacity.toFixed(2)}" />`;
+        const glow = i === opts.glowIndex;
+        const petal = `<ellipse class="${glow ? 'is-glow' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${fill}" opacity="${opacity.toFixed(2)}" />`;
+        if (!glow) return petal;
+        const glowMs = Math.max(480, Number(opts.glowMs) || 720);
+        const dur = `${(glowMs / 1000).toFixed(2)}s`;
+        const haloRx = (Number(rx) * 1.7).toFixed(1);
+        const haloRy = (Number(ry) * 1.45).toFixed(1);
+        // Draw a real halo behind the practiced petal. CSS filters on SVG ellipses often never show.
+        return (
+          `<ellipse class="petal-glow-halo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${haloRx}" ry="${haloRy}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${fill}" opacity="0.12">` +
+          `<animate attributeName="opacity" values="0.08;0.42;0.12;0.48;0.08" dur="${dur}" repeatCount="1" />` +
+          `</ellipse>` +
+          `<ellipse class="is-glow" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${fill}" opacity="${opacity.toFixed(2)}">` +
+          `<animate attributeName="opacity" values="${opacity.toFixed(2)};1;${opacity.toFixed(2)};1;${opacity.toFixed(2)}" dur="${dur}" repeatCount="1" />` +
+          `</ellipse>`
+        );
       });
-      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${parts.join('')}<circle cx="${cx}" cy="${cy}" r="2.6" fill="currentColor" /></svg>`;
+      const pad = Number.isFinite(opts.pad) ? opts.pad : SCORE_PETAL_PAD;
+      const box = size + pad * 2;
+      return `<svg class="score-petals" width="${box}" height="${box}" viewBox="${-pad} ${-pad} ${box} ${box}" aria-hidden="true">${parts.join('')}<circle cx="${cx}" cy="${cy}" r="2.6" fill="currentColor" /></svg>`;
     }
 
     function scoreBarsHtml(scores, gray = []) {
@@ -4003,16 +4387,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         directionEl.textContent = 'Select the German translation';
         directionEl.classList.remove('hidden');
       }
-      const pill = document.getElementById('meaning-score-pill');
-      if (pill) {
-        const score = appState.meaningTypeScores?.[wordObj.id] ?? 0;
-        const text = `Type · ${score}/${MAX_SCORE} · ${TIER_LABEL[getTier(score)]}`;
-        pill.className = 'meaning-score-readout';
-        pill.textContent = text;
-        pill.title = text;
-        pill.setAttribute('aria-label', text);
-        pill.classList.remove('hidden');
-      }
+      hideMeaningScoreGlyph();
+      const cardForReveal = document.getElementById('meaning-card');
+      if (cardForReveal) cardForReveal.dataset.answerRevealed = '0';
       document.getElementById('meaning-karaoke-row')?.classList.add('hidden');
       document.getElementById('meaning-type-actions')?.classList.add('hidden');
       document.getElementById('meaning-rate-actions')?.classList.add('hidden');
@@ -4041,6 +4418,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       mcEl.querySelector('[data-type-sprint-skip]')?.addEventListener('click', () => {
         answerTypeCalibration(false);
       });
+      applyMcKeyHints(mcEl);
       kbChoiceIndex = 0;
       syncKbChoiceFocus(mcEl);
     }
@@ -4054,11 +4432,26 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         appState.meaningTypeSprintDone = {};
       }
       appState.meaningTypeSprintDone[wordObj.id] = true;
+      const prevType = appState.meaningTypeScores[wordObj.id] ?? 0;
       if (correct) {
-        const prev = appState.meaningTypeScores[wordObj.id] ?? 0;
-        appState.meaningTypeScores[wordObj.id] = Math.max(prev, 3);
+        appState.meaningTypeScores[wordObj.id] = Math.max(prevType, 3);
         syncNoteCurrentScore(wordObj.id, 'meaningType');
       }
+      const nextType = appState.meaningTypeScores[wordObj.id] ?? 0;
+      const typeCardEl = document.getElementById('meaning-card');
+      if (typeCardEl) {
+        typeCardEl.dataset.answerRevealed = '1';
+        typeCardEl.classList.add('has-answer-revealed');
+      }
+      meaningScoreReveal = {
+        wordId: wordObj.id,
+        skill: 'meaningType',
+        score: nextType,
+        phase: 'score',
+        arrow: true,
+        up: !!correct,
+      };
+      noteMeaningScoreChange(wordObj, 'meaningType', prevType, nextType, correct);
       wort2Sync?.noteTypeSprintDone?.();
       saveState();
       const feedback = document.getElementById('meaning-direction');
@@ -4073,7 +4466,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         typeSprintState.index += 1;
         typeSprintState.locked = false;
         renderTypeCalibrationCard();
-      }, correct ? 650 : 1100);
+      }, correct ? 1200 : 1400);
     }
 
     function startMeaningSession() {
@@ -4215,12 +4608,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const domainPool = VOCAB_DATA.filter(
         (w) => w.domain === domain && !w.rootOnly && wordPackIds(w).length
       );
+      const typeScore = getSkillScore(wordObj.id, 'meaningType');
+      const articleTrap =
+        direction === 'en-de' && meaningArticleTrapEligible(wordObj, typeScore);
       const distractors = pickMeaningDistractors(wordObj, domainPool, {
         direction,
         preferPackIds: packSet,
-        count: 3
+        count: articleTrap ? 2 : 3
       });
-      return buildMeaningMcOptions(wordObj, distractors, direction);
+      return buildMeaningMcOptions(wordObj, distractors, direction, { articleTrap });
     }
 
     /** Fill pluralForm/stem/ending from lexicon if the vocab row omitted them. */
@@ -4401,14 +4797,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       };
     }
 
-    /** die + plural form with umlaut highlight (cue / answer key). */
-    function formatMeaningPluralHtml(wordObj) {
+    /** die + plural form. Question cues stay plain; answer keys may mark mutated umlauts. */
+    function formatMeaningPluralHtml(wordObj, { highlightUmlaut = false } = {}) {
       const form = String(wordObj?.pluralForm || '').trim();
       if (!form) return '';
-      const nounHtml = genderColoredNounHtml(
-        wordObj,
-        highlightUmlautMutations(wordObj?.word, form),
-      );
+      const inner = highlightUmlaut
+        ? highlightUmlautMutations(wordObj?.word, form)
+        : escapeBankHtml(form);
+      const nounHtml = genderColoredNounHtml(wordObj, inner);
       return `<span class="wm-gender-article-text">die</span>\u00a0${nounHtml}`;
     }
 
@@ -4452,9 +4848,60 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       mcEl.querySelector('[data-meaning-dontknow]')?.addEventListener('click', () => {
         handleMeaningDontKnow();
       });
+      applyMcKeyHints(mcEl);
       // Seed keyboard focus on the first option.
       kbChoiceIndex = 0;
       syncKbChoiceFocus(mcEl);
+    }
+
+    const DESKTOP_KEYBOARD_USED_KEY = 'wortmatch_desktop_keyboard_used';
+    let desktopKeyboardUsed = false;
+    try {
+      desktopKeyboardUsed = localStorage.getItem(DESKTOP_KEYBOARD_USED_KEY) === '1';
+    } catch (_) {}
+
+    function desktopMcKeyHintsOn() {
+      return desktopKeyboardUsed;
+    }
+
+    /** Prefix visible Meaning MC buttons with "1 - " … after the first keyboard use. */
+    function applyMcKeyHints(container = document.getElementById('meaning-mc-actions')) {
+      if (!container) return;
+      const on = desktopMcKeyHintsOn();
+      [...container.querySelectorAll('button')].forEach((btn, i) => {
+        const first = btn.firstElementChild;
+        let hint = first?.classList?.contains('wm-mc-keyhint') ? first : null;
+        if (!on) {
+          hint?.remove();
+          return;
+        }
+        if (!hint) {
+          hint = document.createElement('span');
+          hint.className = 'wm-mc-keyhint';
+          btn.insertBefore(hint, btn.firstChild);
+        }
+        hint.textContent = `${i + 1} - `;
+      });
+    }
+
+    function noteDesktopKeyboardUsed() {
+      if (desktopKeyboardUsed) return;
+      desktopKeyboardUsed = true;
+      try {
+        localStorage.setItem(DESKTOP_KEYBOARD_USED_KEY, '1');
+      } catch (_) {}
+      applyMcKeyHints();
+    }
+
+    function meaningMcAnswerButtons() {
+      const mcEl = document.getElementById('meaning-mc-actions');
+      if (!mcEl || mcEl.classList.contains('hidden')) return [];
+      if (activeScreen !== 'meaning') return [];
+      if (typeSprintState?.locked || meaningState?.locked) return [];
+      if (meaningState?.card?.awaitingNext || meaningState?.card?.awaitingOverride) return [];
+      return [...mcEl.querySelectorAll('button')].filter(
+        (btn) => !btn.disabled && !btn.classList.contains('hidden'),
+      );
     }
 
     /** Keyboard focus index within the active choice button list (−1 = none). */
@@ -4586,7 +5033,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       document.getElementById('meaning-counter').textContent =
         `${(meaningState.served || 0) + 1}`;
-      fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
+      hideMeaningScoreGlyph();
 
       const promptEl = document.getElementById('meaning-prompt');
       const isPluralProduce = card.mode === 'plural';
@@ -4617,7 +5064,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           card.direction === 'en-de' && !isPluralProduce && !isPluralGloss ? 'en' : 'de';
         let inner;
         if (isPluralGloss) {
-          inner = formatMeaningPluralHtml(wordObj) || escapeBankHtml(card.prompt);
+          inner = formatMeaningPluralHtml(wordObj, { highlightUmlaut: false }) || escapeBankHtml(card.prompt);
         } else if (card.direction === 'de-en' || isPluralProduce) {
           inner = formatMeaningGermanHtml(wordObj);
         } else {
@@ -4746,11 +5193,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       sess.peakStreak = Math.max(sess.peakStreak, appState.streak);
     }
 
-    /** Refresh top-right Meaning pill after a score change (answer/reveal). */
+    /** Refresh the reveal glyph after a score change. */
     function refreshMeaningScorePill(wordObj) {
-      if (!wordObj || !meaningState?.card) return;
-      if (meaningState.card.wordObj?.id !== wordObj.id) return;
-      fillMeaningScorePill(document.getElementById('meaning-score-pill'), wordObj);
+      if (!wordObj) return;
+      showMeaningScoreGlyph(wordObj);
     }
 
     function recordMeaningExposure(wordObj, correct) {
@@ -4781,7 +5227,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       saveState();
       syncNoteCurrentScore(wordObj.id, skill);
       updateHeaderAndLegend();
-      refreshMeaningScorePill(wordObj);
+      noteMeaningScoreChange(wordObj, skill, prev, next, correct);
     }
 
     function setMeaningScoreAbsolute(wordObj, nextScore, { correct, play } = {}) {
@@ -4798,7 +5244,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       saveState();
       syncNoteCurrentScore(wordObj.id, skill);
       updateHeaderAndLegend();
-      refreshMeaningScorePill(wordObj);
+      noteMeaningScoreChange(wordObj, skill, prev, next, !!correct);
     }
 
     /** Build answer-key line HTML: flag (+ plural SVG) + answer text. */
@@ -4806,7 +5252,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!card) return '';
       if (card.mode === 'plural') {
         const pluralHtml =
-          formatMeaningPluralHtml(card.wordObj) || escapeBankHtml(card.pluralAnswer || '');
+          formatMeaningPluralHtml(card.wordObj, { highlightUmlaut: true }) || escapeBankHtml(card.pluralAnswer || '');
         const icon = `<span class="wm-meaning-plural-icon" aria-hidden="true">${MEANING_PLURAL_SVG}</span>`;
         return `${icon}${flaggedCueHtml('de', pluralHtml)}`;
       }
@@ -4855,6 +5301,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       // Cue shrank — remeasure marquee after the size transition.
       scheduleWordScroll(cardEl || document.getElementById('meaning-prompt'));
+      const revealSkill = skillForMeaningCard(card);
+      meaningScoreReveal = {
+        wordId: card.wordObj.id,
+        skill: revealSkill,
+        score: getSkillScore(card.wordObj.id, revealSkill),
+        phase: 'score',
+        arrow: true,
+        up: !!correct,
+      };
+      showMeaningScoreGlyph(card.wordObj);
 
       // Wrong: one-line “Your answer: … ✗”. Correct: no strip — green answer key + corner ✓.
       const strip = document.getElementById('meaning-user-strip');
@@ -5038,12 +5494,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         markMeaningBootstrapped(card.wordObj.id);
         setMeaningScoreAbsolute(card.wordObj, 0, { correct: false, play: null });
         if (waitForNext) showMeaningNextQuestion();
-        else advanceMeaningCard(450);
+        else advanceMeaningCard(900);
         return;
       }
       applyMeaningScoreDelta(card.wordObj, false, { silent: true });
       if (waitForNext) showMeaningNextQuestion();
-      else advanceMeaningCard(500);
+      else advanceMeaningCard(900);
     }
 
     /** Pass this answer: optionally remember as alias, then score correct. */
@@ -5106,7 +5562,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       markMeaningBootstrapped(card.wordObj.id);
       // No SFX on self-rate — quiet calibration.
       setMeaningScoreAbsolute(card.wordObj, next, { correct: true, play: null });
-      advanceMeaningCard(500);
+      const cardEl = document.getElementById('meaning-card');
+      if (cardEl) cardEl.dataset.answerRevealed = '1';
+      if (meaningScoreReveal) meaningScoreReveal.up = next > 0;
+      showMeaningScoreGlyph(card.wordObj);
+      advanceMeaningCard(1200);
     }
 
     function handleMeaningNextQuestion() {
@@ -8976,6 +9436,29 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function isOverlayOpen(el) {
       return !!(el && !el.classList.contains('hidden'));
     }
+
+    // Desktop Meaning MC: first keypress reveals 1–n hints; those digits answer immediately.
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+      if (isEditableKeyTarget(e.target)) return;
+      noteDesktopKeyboardUsed();
+      if (!/^[1-9]$/.test(e.key)) return;
+      if (
+        isOverlayOpen(elConfirmToast) ||
+        isOverlayOpen(elTransPopover) ||
+        isOverlayOpen(elBankModal) ||
+        isOverlayOpen(document.getElementById('session-report-modal')) ||
+        isOverlayOpen(document.getElementById('pack-skyline-modal'))
+      ) {
+        return;
+      }
+      const buttons = meaningMcAnswerButtons();
+      const idx = Number(e.key) - 1;
+      if (idx < 0 || idx >= buttons.length) return;
+      e.preventDefault();
+      buttons[idx].click();
+    });
 
     /** Enter / Escape / arrows / Backspace / ? / P — game + Meaning/Sprint + TTS replay. */
     document.addEventListener('keydown', (e) => {

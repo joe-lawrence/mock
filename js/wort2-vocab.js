@@ -19,7 +19,7 @@ import {
   getLexiconEntry,
   getLexiconHomographs,
   resolveLexiconSurface,
-} from './wort2-lexicon.js?v=wort2-lexicon9';
+} from './wort2-lexicon.js?v=wort2-lexicon10';
 import { PLANNED_VOCAB_ADDITIONS } from './wort2-pack-catalog.js';
 import { applyPlannedPacks } from './wort2-packs.js';
 

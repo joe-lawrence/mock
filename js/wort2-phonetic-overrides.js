@@ -13,4 +13,6 @@ export const PHONETIC_OVERRIDES = {
   büro: "bue-ROH",
   cafe: "kah-FAY",
   café: "kah-FAY",
+  wc: "vay-TSAY",
+  wcs: "vay-TSAYS",
 };

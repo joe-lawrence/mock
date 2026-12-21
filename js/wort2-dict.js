@@ -10,7 +10,7 @@
  */
 
 import { LEXICON, productivePluralSpec } from '../engine/nouns/index.js';
-import { getLexiconEntry, resolveLexiconSurface } from './wort2-lexicon.js?v=wort2-lexicon9';
+import { getLexiconEntry, resolveLexiconSurface } from './wort2-lexicon.js?v=wort2-lexicon10';
 
 /** Map lexicon plural.ending → sort trait (n merges into +en). */
 export function pluralEndingTrait(ending) {

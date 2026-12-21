@@ -5,7 +5,7 @@
 import {
   getLexiconEntry,
   sistersForLemma,
-} from './wort2-lexicon.js?v=wort2-lexicon9';
+} from './wort2-lexicon.js?v=wort2-lexicon10';
 
 /** Normalize for answer compare: NFKC, lower, ß↔ss, strip punct, collapse space. */
 export function normalizeMeaningAnswer(raw) {
@@ -136,6 +136,7 @@ export const EN_IRREGULAR_PLURALS = Object.freeze({
   woods: 'woods',
   works: 'works',
   glasses: 'glasses',
+  eyeglasses: 'eyeglasses',
   stairs: 'stairs',
   tongs: 'tongs',
   scissors: 'scissors',
@@ -477,17 +478,19 @@ export function scoreTypedGermanAnswer(userRaw, wordObj) {
 }
 
 /** True if two gloss accept-sets share a content token (synonym-ish). */
+const GLOSS_OVERLAP_STOPWORDS = new Set(['to', 'a', 'an', 'the']);
+
 export function glossSetsOverlap(aSet, bSet) {
   if (!aSet?.size || !bSet?.size) return false;
   const tokensA = new Set();
   for (const s of aSet) {
     for (const t of s.split(' ')) {
-      if (t.length >= 2) tokensA.add(t);
+      if (t.length >= 2 && !GLOSS_OVERLAP_STOPWORDS.has(t)) tokensA.add(t);
     }
   }
   for (const s of bSet) {
     for (const t of s.split(' ')) {
-      if (t.length >= 2 && tokensA.has(t)) return true;
+      if (t.length >= 2 && !GLOSS_OVERLAP_STOPWORDS.has(t) && tokensA.has(t)) return true;
     }
   }
   return false;
@@ -553,9 +556,17 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
     usedLabels.add(normalizeMeaningAnswer(targetLemmaLabel));
   }
 
+  const targetHasArticle = !!nounArticle(target);
+  const sameArticleShape = (w) => {
+    if (direction === 'en-de' && !!nounArticle(w) !== targetHasArticle) return false;
+    return true;
+  };
+  const samePosMatch = (w) => !(target.pos && w.pos && w.pos !== target.pos);
+
   const scored = [];
   for (const w of pool || []) {
     if (!w || w.id === target.id) continue;
+    if (!sameArticleShape(w)) continue;
     const candAccept = getMeaningAcceptSet(w);
     if (glossSetsOverlap(targetAccept, candAccept)) continue;
 
@@ -574,7 +585,7 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
       if (!n || usedLabels.has(n)) continue;
     }
 
-    const samePos = w.pos && target.pos && w.pos === target.pos ? 1 : 0;
+    const samePos = samePosMatch(w) ? 1 : 0;
     const packIdsOf = (row) =>
       Array.isArray(row?.packIds) && row.packIds.length ? row.packIds : row?.level != null ? [row.level] : [];
     const samePack =
@@ -596,51 +607,95 @@ export function pickMeaningDistractors(target, pool, opts = {}) {
   scored.sort((a, b) => b.score - a.score || Math.random() - 0.5);
 
   const picked = [];
-  for (const row of scored) {
-    if (picked.length >= count) break;
-    const n = normalizeMeaningAnswer(row.label);
-    if (usedLabels.has(n)) continue;
-    usedLabels.add(n);
-    picked.push(row.word);
-  }
+  const takeFrom = (rows, onlySamePos) => {
+    for (const row of rows) {
+      if (picked.length >= count) break;
+      if (onlySamePos && !samePosMatch(row.word)) continue;
+      const n = normalizeMeaningAnswer(row.label);
+      if (usedLabels.has(n)) continue;
+      usedLabels.add(n);
+      picked.push(row.word);
+    }
+  };
+  takeFrom(scored, true);
+  takeFrom(scored, false);
 
-  // Fill randomly if thin.
+  // Fill randomly if thin. Same POS first, then any other word with the same EN→DE shape.
   if (picked.length < count) {
     const rest = shuffleCopy(
       (pool || []).filter(
         (w) =>
           w &&
           w.id !== target.id &&
+          sameArticleShape(w) &&
           !picked.some((p) => p.id === w.id) &&
           !glossSetsOverlap(targetAccept, getMeaningAcceptSet(w)),
       ),
     );
-    for (const w of rest) {
-      if (picked.length >= count) break;
-      const label =
-        direction === 'de-en' ? mcMeaningGloss(w) : formatGermanLemmaWithArticle(w);
-      const n = normalizeMeaningAnswer(label);
-      if (!n || usedLabels.has(n)) continue;
-      usedLabels.add(n);
-      picked.push(w);
-    }
+    const fillFrom = (onlySamePos) => {
+      for (const w of rest) {
+        if (picked.length >= count) break;
+        if (picked.some((p) => p.id === w.id)) continue;
+        if (onlySamePos && !samePosMatch(w)) continue;
+        const label =
+          direction === 'de-en' ? mcMeaningGloss(w) : formatGermanLemmaWithArticle(w);
+        const n = normalizeMeaningAnswer(label);
+        if (!n || usedLabels.has(n)) continue;
+        usedLabels.add(n);
+        picked.push(w);
+      }
+    };
+    fillFrom(true);
+    fillFrom(false);
   }
 
   return picked.slice(0, count);
 }
 
+/** Learned Type and up: EN→DE noun MC may show the right noun with a wrong article. */
+export function meaningArticleTrapEligible(wordObj, typeScore) {
+  return (Number(typeScore) || 0) >= 3 && !!nounArticle(wordObj);
+}
+
+function withWrongArticleTrap(target, options) {
+  const art = nounArticle(target);
+  const lemma = String(target?.word || '').trim();
+  if (!art || !lemma) return options;
+
+  const used = new Set(options.map((o) => normalizeMeaningAnswer(o.label)));
+  const foil = shuffleCopy(['der', 'die', 'das'].filter((a) => a !== art))
+    .map((a) => `${a} ${lemma}`)
+    .find((label) => !used.has(normalizeMeaningAnswer(label)));
+  if (!foil) return options;
+
+  const next = options.filter((o) => o.correct);
+  const others = options.filter((o) => !o.correct);
+  // Keep four choices: correct, one wrong-article twin, and the other noun foils.
+  const keep = others.slice(0, Math.max(0, 3 - 1));
+  next.push(...keep);
+  next.push({
+    label: foil,
+    wordId: target.id,
+    correct: false,
+    articleTrap: true,
+  });
+  return next;
+}
+
 /**
  * Build 4 shuffled MC options.
  * @param {'de-en'|'en-de'} direction
- * @param {{ enPlural?: boolean }} [opts] enPlural: pluralize English labels (plural→EN).
- * @returns {{ label: string, wordId: string, correct: boolean }[]}
+ * @param {{ enPlural?: boolean, articleTrap?: boolean }} [opts]
+ *   enPlural: pluralize English labels (plural→EN).
+ *   articleTrap: EN→DE noun card includes the lemma with a wrong article.
+ * @returns {{ label: string, wordId: string, correct: boolean, articleTrap?: boolean }[]}
  */
 export function buildMeaningMcOptions(target, distractors, direction = 'de-en', opts = {}) {
   const enPlural = !!opts.enPlural && direction === 'de-en';
   const enLabel = (w) => (enPlural ? mcMeaningPluralGloss(w) : mcMeaningGloss(w));
   const correctLabel =
     direction === 'de-en' ? enLabel(target) : formatGermanLemmaWithArticle(target);
-  const options = [
+  let options = [
     { label: correctLabel, wordId: target.id, correct: true },
     ...distractors.map((w) => ({
       label: direction === 'de-en' ? enLabel(w) : formatGermanLemmaWithArticle(w),
@@ -648,6 +703,9 @@ export function buildMeaningMcOptions(target, distractors, direction = 'de-en', 
       correct: false,
     })),
   ].filter((o) => String(o.label || '').trim());
+  if (opts.articleTrap && direction === 'en-de') {
+    options = withWrongArticleTrap(target, options);
+  }
   return shuffleCopy(options);
 }
 
