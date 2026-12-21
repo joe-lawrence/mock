@@ -6,13 +6,13 @@
 import { createGoogleAuth } from './wort2-auth-google.js?v=auth1';
 import { createGoogleDrive } from './wort2-drive-google.js';
 import { createMockDrive } from './wort2-drive-mock.js';
-import { createSyncEngine } from './wort2-sync-engine.js?v=seed2';
+import { createSyncEngine } from './wort2-sync-engine.js?v=seed3';
 import {
   SKILLS,
   defaultSortScore as protoDefaultSort,
   isSafeKey,
   own,
-} from './wort2-sync-types.js';
+} from './wort2-sync-types.js?v=types2';
 
 const CLIENT_ID_KEY = 'wort2-drive-client-id';
 const LEGACY_IMPORT_KEY = 'wort2-sync-legacy-imported-v1';
@@ -200,6 +200,30 @@ export function createWort2Sync({
     } catch (_) {}
   }
 
+  function noteTypeSprintDone() {
+    const app = getAppState?.();
+    const done = app?.meaningTypeSprintDone;
+    if (!done || typeof done !== 'object') return;
+    const ids = Object.keys(done)
+      .filter((id) => done[id] && isSafeKey(id))
+      .sort();
+    if (!ids.length) return;
+    ensureEngine();
+    try {
+      const existing = engine.getState()?.progress?.prefs?.meaningTypeSprintDone?.value;
+      const merged = [...new Set([...(Array.isArray(existing) ? existing : []), ...ids])].sort();
+      if (
+        Array.isArray(existing) &&
+        existing.length === merged.length &&
+        existing.every((id, i) => id === merged[i])
+      ) {
+        return;
+      }
+      engine.recordPref('meaningTypeSprintDone', merged);
+      emit();
+    } catch (_) {}
+  }
+
   /**
    * Import non-default scores / aliases / My Pack from dense appState once.
    */
@@ -336,7 +360,14 @@ export function createWort2Sync({
     }
 
     const prefs = {};
-    for (const key of ['packSelection', 'practice', 'sortMode', 'soundEnabled', 'speechEnabled']) {
+    for (const key of [
+      'packSelection',
+      'practice',
+      'sortMode',
+      'soundEnabled',
+      'speechEnabled',
+      'meaningTypeSprintDone',
+    ]) {
       const entry = own(progress.prefs, key);
       if (entry && entry.value !== undefined) prefs[key] = entry.value;
     }
@@ -412,6 +443,7 @@ export function createWort2Sync({
       ensureEngine();
       if (!auth) throw new Error('Google auth not available');
       importLegacyIfNeeded();
+      noteTypeSprintDone();
       await auth.ensureTokenInteractive();
       let result = await engine.sync({ forceSnapshot });
       if (result.status === 'seed-conflict') {
@@ -509,6 +541,7 @@ export function createWort2Sync({
     notePackAdd,
     notePackRemove,
     notePref,
+    noteTypeSprintDone,
     pendingCount,
     refreshStatus: emit,
     getEngine: () => engine,

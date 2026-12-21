@@ -11,7 +11,7 @@ import {
   sanitizeSyncMeta,
   sanitizeIncludedSeq,
   sanitizePendingUpload,
-} from './wort2-sync-types.js';
+} from './wort2-sync-types.js?v=types2';
 import {
   upgradeFile,
   buildChangeFile,
@@ -32,7 +32,7 @@ import {
   recordPackRemove,
   recordPref,
   summarizeProgress,
-} from './wort2-sync-core.js';
+} from './wort2-sync-core.js?v=core2';
 
 function storageKey(label) {
   return `wort2-drive-sync-proto:${label}`;

@@ -33,6 +33,7 @@ export const DEFAULT_PREFS = Object.freeze({
   sortMode: 'sequential',
   soundEnabled: true,
   speechEnabled: true,
+  meaningTypeSprintDone: [],
 });
 
 export const PRACTICE_VALUES = Object.freeze([
@@ -175,10 +176,13 @@ function sanitizePrefValue(key, value) {
     return value;
   }
   if (Array.isArray(sample)) {
-    if (!Array.isArray(value) || value.length > 64) return undefined;
+    const limit = key === 'meaningTypeSprintDone' ? 5000 : 64;
+    if (!Array.isArray(value) || value.length > limit) return undefined;
     const out = [];
+    const seen = new Set();
     for (const item of value) {
-      if (typeof item !== 'string' || item.length > MAX_ID_LEN || !isSafeKey(item)) continue;
+      if (typeof item !== 'string' || item.length > MAX_ID_LEN || !isSafeKey(item) || seen.has(item)) continue;
+      seen.add(item);
       out.push(item);
     }
     return out;

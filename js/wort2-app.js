@@ -69,7 +69,7 @@ import {
       groupContiguousRuns,
       SPOTLIGHT_WEIGHT_COVERAGE,
     } from './wort2-srs.js?v=srs4';
-    import { createWort2Sync } from './wort2-sync.js?v=sync9';
+    import { createWort2Sync } from './wort2-sync.js?v=sync10';
     import { createSessionRosette } from './wort2-session-rosette.js?v=rosette6';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
@@ -691,6 +691,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (typeof prefs.sortMode === 'string') appState.sortMode = prefs.sortMode;
       if (typeof prefs.soundEnabled === 'boolean') appState.soundEnabled = prefs.soundEnabled;
       if (typeof prefs.speechEnabled === 'boolean') appState.speechEnabled = prefs.speechEnabled;
+      if (Array.isArray(prefs.meaningTypeSprintDone)) {
+        if (!appState.meaningTypeSprintDone || typeof appState.meaningTypeSprintDone !== 'object') {
+          appState.meaningTypeSprintDone = {};
+        }
+        for (const id of prefs.meaningTypeSprintDone) {
+          if (typeof id === 'string' && id) appState.meaningTypeSprintDone[id] = true;
+        }
+      }
       updateHeaderAndLegend?.();
     }
 
@@ -3941,7 +3949,13 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const done = appState.meaningTypeSprintDone || {};
       return (appState.meaningTypeSprintIds || [])
         .map((id) => VOCAB_BY_ID.get(id))
-        .filter((w) => w && !done[w.id] && (appState.meaningScores?.[w.id] ?? 0) >= 3);
+        .filter(
+          (w) =>
+            w &&
+            !done[w.id] &&
+            (appState.meaningScores?.[w.id] ?? 0) >= 3 &&
+            (appState.meaningTypeScores?.[w.id] ?? 0) < 3,
+        );
     }
 
     function finishTypeCalibrationSprint() {
@@ -4045,6 +4059,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         appState.meaningTypeScores[wordObj.id] = Math.max(prev, 3);
         syncNoteCurrentScore(wordObj.id, 'meaningType');
       }
+      wort2Sync?.noteTypeSprintDone?.();
       saveState();
       const feedback = document.getElementById('meaning-direction');
       if (feedback) {
