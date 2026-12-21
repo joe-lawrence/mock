@@ -33,7 +33,6 @@ export const DEFAULT_PREFS = Object.freeze({
   sortMode: 'sequential',
   soundEnabled: true,
   speechEnabled: true,
-  meaningTypeSprintDone: [],
 });
 
 export const PRACTICE_VALUES = Object.freeze([
@@ -176,7 +175,7 @@ function sanitizePrefValue(key, value) {
     return value;
   }
   if (Array.isArray(sample)) {
-    const limit = key === 'meaningTypeSprintDone' ? 5000 : 64;
+    const limit = 64;
     if (!Array.isArray(value) || value.length > limit) return undefined;
     const out = [];
     const seen = new Set();

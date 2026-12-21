@@ -200,30 +200,12 @@ function applyPackToProgress(progress, event) {
   }
 }
 
-function unionPrefIds(a, b) {
-  const out = [];
-  const seen = new Set();
-  for (const item of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
-    if (typeof item !== 'string' || seen.has(item)) continue;
-    seen.add(item);
-    out.push(item);
-  }
-  return out;
-}
-
 function applyPrefToProgress(progress, event) {
   const key = event.key;
   if (!PREF_KEYS.has(key) || sanitizeClock(event.clock) === null) return;
   const value = sanitizePrefValue(key, event.value);
   if (value === undefined) return;
   const existing = own(progress.prefs, key);
-  if (key === 'meaningTypeSprintDone') {
-    progress.prefs[key] = {
-      value: unionPrefIds(existing?.value, value),
-      ...provenance(event),
-    };
-    return;
-  }
   if (existing && compareClockThenDeviceThenSeq(existing, event) > 0) return;
   progress.prefs[key] = { value, ...provenance(event) };
 }
@@ -606,11 +588,6 @@ export function maxMergeProgress(localProgress, remoteProgress) {
   for (const key of PREF_KEYS) {
     const a = own(local.prefs, key);
     const b = own(remote.prefs, key);
-    if (key === 'meaningTypeSprintDone') {
-      const value = unionPrefIds(a?.value, b?.value);
-      if (value.length) out.prefs[key] = { value };
-      continue;
-    }
     const entry = a || b;
     if (!entry) continue;
     out.prefs[key] = { value: entry.value };

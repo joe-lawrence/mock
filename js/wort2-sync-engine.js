@@ -32,7 +32,7 @@ import {
   recordPackRemove,
   recordPref,
   summarizeProgress,
-} from './wort2-sync-core.js?v=core2';
+} from './wort2-sync-core.js?v=core3';
 
 function storageKey(label) {
   return `wort2-drive-sync-proto:${label}`;

@@ -2710,6 +2710,7 @@
     }
     .score-glyph.is-static { cursor: inherit; }
     .meaning-score-glyph {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -2717,6 +2718,16 @@
       align-self: start;
       overflow: visible;
       color: var(--ink);
+    }
+    .meaning-score-particles {
+      position: absolute;
+      left: 50%;
+      top: 26px;
+      width: 112px;
+      height: 112px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 2;
     }
     .meaning-score-stack {
       display: flex;
@@ -2794,6 +2805,32 @@
     }
     .meaning-score-petals.is-glowing ellipse.is-glow {
       animation: petalSkillPulse 0.72s ease-in-out both;
+    }
+    /* Miss: stem/ring pulse tinted red via currentColor. */
+    .meaning-score-glyph.is-miss-glow .score-petals {
+      color: var(--bad);
+    }
+    /* Soft red reflection on petals only — follows the expanding ring, then fades. */
+    .meaning-score-glyph.is-miss-glow ellipse.meaning-petal-shape:not([fill="none"]) {
+      animation: meaningMissPetalReflect 0.48s ease-out 0.06s both;
+    }
+    @keyframes meaningMissPetalReflect {
+      0% {
+        filter: none;
+      }
+      32% {
+        filter:
+          drop-shadow(0 0 0.6px color-mix(in srgb, var(--bad) 48%, transparent))
+          drop-shadow(0 0 2.4px color-mix(in srgb, var(--bad) 22%, transparent));
+      }
+      100% {
+        filter: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .meaning-score-glyph.is-miss-glow ellipse.meaning-petal-shape:not([fill="none"]) {
+        animation: none;
+      }
     }
     @keyframes petalHaloPulse {
       0%, 100% { opacity: 0.08; }
@@ -3740,7 +3777,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261221-petalzoom4').catch((err) => {
+    import('./js/wort2-app.js?v=20261221-allowok1').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
