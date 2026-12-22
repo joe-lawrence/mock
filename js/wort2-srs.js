@@ -177,12 +177,20 @@ export function missFreshness({
   return 0;
 }
 
+/** Oldest-first boost: never-seen words lead, then longest since last score. */
+export function oldestScoreWeight(lastSeenAt, now = Date.now()) {
+  if (!lastSeenAt || !Number.isFinite(lastSeenAt)) return 24;
+  const ageDays = Math.max(0, now - lastSeenAt) / (24 * 60 * 60 * 1000);
+  return 1 + Math.min(23, ageDays);
+}
+
 /**
- * Sort deal weight (focus / sequential / unfinished) × lastSeen wake-up.
+ * Sort deal weight. Live modes: low / srs / oldest.
+ * Legacy focus / sequential / unfinished remain for sims.
  */
 export function sortDealWeight(word, ctx) {
   const {
-    sortMode = 'sequential',
+    sortMode = 'srs',
     getScore,
     getLevelStats,
     isIntroduced,
@@ -199,7 +207,26 @@ export function sortDealWeight(word, ctx) {
   const score = getScore(word.id) ?? 0;
   let weight = underMasteredWeight(score);
 
-  if (sortMode === 'focus') {
+  if (sortMode === 'low') {
+    weight = Math.max(1, 9 - score);
+    if (forAnchor && isIntroduced && !isIntroduced(word.id) && score < 3) {
+      weight *= 10;
+    }
+    return Math.max(0.05, weight);
+  } else if (sortMode === 'oldest') {
+    weight = oldestScoreWeight(lastSeenAt?.[word.id], now);
+    if (forAnchor && isIntroduced && !isIntroduced(word.id) && score < 3) {
+      weight *= 10;
+    }
+    return Math.max(0.05, weight);
+  } else if (sortMode === 'srs') {
+    weight = underMasteredWeight(score);
+    weight *= lastSeenWakeMultiplier(score, lastSeenAt?.[word.id], now);
+    if (forAnchor && isIntroduced && !isIntroduced(word.id) && score < 3) {
+      weight *= 10;
+    }
+    return Math.max(0.05, weight);
+  } else if (sortMode === 'focus') {
     const missAt = lastMissAt?.[word.id] || 0;
     const missRound = lastMissRound?.[word.id];
     if (missAt || typeof missRound === 'number') {
@@ -240,7 +267,7 @@ export function sortDealWeight(word, ctx) {
  */
 export function meaningDealWeight(word, ctx) {
   const {
-    sortMode = 'sequential',
+    sortMode = 'srs',
     getScore,
     getLevelStats,
     roundsPlayed = 0,
@@ -254,6 +281,19 @@ export function meaningDealWeight(word, ctx) {
 
   const score = getScore(word.id) ?? 0;
   let weight = underMasteredWeight(score);
+
+  if (sortMode === 'low') {
+    weight = Math.max(1, 9 - score);
+    return Math.max(0.05, weight);
+  }
+  if (sortMode === 'oldest') {
+    return Math.max(0.05, oldestScoreWeight(lastSeenAt?.[word.id], now));
+  }
+  if (sortMode === 'srs') {
+    weight = underMasteredWeight(score);
+    weight *= lastSeenWakeMultiplier(score, lastSeenAt?.[word.id], now);
+    return Math.max(0.05, weight);
+  }
 
   if (sortMode === 'focus') {
     const missAt = lastMissAt?.[word.id] || 0;

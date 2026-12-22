@@ -289,6 +289,10 @@
     #voice-status.is-on {
       opacity: 0.92;
     }
+    body:not(.is-playing) #voice-status {
+      top: auto;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
     #intro-build-line,
     #game-status-line {
       min-height: 1em;
@@ -2873,7 +2877,24 @@
     .score-bars span { width: 6px; border-radius: 3px 3px 1px 1px; display: block; }
     .bank-pack-row .score-glyph { color: var(--ink); }
 
-    /* Session report aggregate rosette (demo.html-inspired converge / explode) */
+    /* Session report skill rosette (demo.html-inspired converge / explode) */
+    .session-rosette-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .session-rosette-wrap[hidden],
+    .session-rosette[hidden] {
+      display: none !important;
+    }
+    .session-rosette-caption {
+      margin: 0;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
     .session-rosette {
       display: flex;
       flex-direction: row;
@@ -3008,6 +3029,23 @@
       flex: 1 1 auto;
       min-width: 0;
     }
+    .session-skill-deltas {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+    .session-skill-delta {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--ink);
+    }
+    .session-skill-delta-val {
+      color: var(--muted);
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-variant-numeric: tabular-nums;
+    }
     .session-rosette-legend-val {
       color: var(--muted);
       font-family: var(--font-mono, ui-monospace, monospace);
@@ -3128,6 +3166,284 @@
       transition: none !important;
       filter: none !important;
     }
+
+    /* Tab shell: Practice / Progress / Words */
+    #app-chrome {
+      width: 100%;
+      max-width: 28rem;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+    .app-topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.75rem 0.5rem;
+      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .app-nav-pills {
+      justify-self: end;
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .app-nav-pill {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-display);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.28rem 0.58rem;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .app-nav-pill.is-active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    #view-practice,
+    #view-progress,
+    #view-words {
+      display: none;
+      width: 100%;
+      max-width: 28rem;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+    #view-practice.is-on,
+    #view-progress.is-on,
+    #view-words.is-on {
+      display: flex;
+    }
+    #page-home {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0.85rem 1rem 1.1rem;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    #page-home.is-on { display: flex; }
+    #intro-screen.is-setup-hidden { display: none !important; }
+    #view-practice #intro-screen.wm-screen {
+      max-width: none;
+      width: 100%;
+      flex: 1;
+      height: auto;
+    }
+    .setup-order-hint {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+    .bank-pack-row {
+      width: 100%;
+    }
+    body.is-playing #app-chrome,
+    body.is-playing #view-practice,
+    body.is-playing #view-progress,
+    body.is-playing #view-words {
+      display: none !important;
+    }
+    .home-intro h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+    }
+    .home-intro p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.82rem; }
+    .home-hero-stack { display: flex; flex-direction: column; gap: 0.65rem; }
+    .home-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 0.9rem 0.95rem;
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .home-hero.is-meaning { border-color: color-mix(in srgb, #a86b24 35%, var(--line)); }
+    .home-hero.is-sort { border-color: color-mix(in srgb, var(--signal) 35%, var(--line)); }
+    .home-hero-top { display: flex; justify-content: space-between; align-items: center; }
+    .home-hero-title { margin: 0; font-family: var(--font-display); font-size: 1.05rem; }
+    .home-hero-sub { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.78rem; }
+    .home-hero-badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+    .home-foot { margin: 0; text-align: center; color: var(--faint); font-size: 0.72rem; }
+    .setup-deck-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      padding: 3px;
+      margin: 8px 0;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .setup-deck-seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-display);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.42rem 0.3rem;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .setup-deck-seg button.is-on {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .smart-deck-list { display: flex; flex-direction: column; gap: 0.45rem; margin: 0 0 8px; }
+    .smart-deck-list.hidden, .setup-packs.hidden { display: none; }
+    .smart-deck-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 0.7rem 0.75rem;
+      cursor: pointer;
+    }
+    .smart-deck-card.is-selected {
+      border-color: var(--signal);
+      background: var(--signal-soft);
+    }
+    .smart-deck-left { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .smart-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--surface-2);
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .smart-icon svg { width: 16px; height: 16px; display: block; }
+    .smart-deck-title { display: block; font-weight: 700; font-size: 0.9rem; }
+    .smart-deck-sub { display: block; color: var(--muted); font-size: 0.72rem; }
+    .smart-deck-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .setup-rail.order button {
+      font-size: 10px;
+      line-height: 1.15;
+      padding: 7px 3px;
+    }
+    .bank-pack-row .word-copy {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.08rem;
+    }
+    .bank-pack-row .word-en {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    #view-progress,
+    #view-words {
+      overflow: hidden;
+    }
+    .progress-scroll,
+    .words-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0.75rem 0.9rem 1.1rem;
+    }
+    .progress-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0.8rem 0.85rem;
+      margin-bottom: 0.7rem;
+    }
+    .progress-card h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+    }
+    .progress-lanes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      padding: 3px;
+      margin-bottom: 0.65rem;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .progress-lanes button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 0.42rem 0.3rem;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .progress-lanes button.is-on {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .pack-flower-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.35rem 0;
+      border-top: 1px solid var(--line);
+      font-size: 0.8rem;
+    }
+    .pack-flower-row:first-child { border-top: 0; }
+    .progress-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+    .progress-stat-box {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 0.5rem 0.45rem;
+    }
+    .progress-stat-box span { display: block; }
+    .progress-stat-k { color: var(--muted); font-size: 0.68rem; }
+    .progress-stat-v { font-family: var(--font-display); font-weight: 700; }
+    #progress-skyline-canvas {
+      min-height: 11rem;
+    }
   </style>
 </head>
 <body class="wm-app h-[100dvh] w-screen overflow-hidden">
@@ -3143,11 +3459,8 @@
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- SCREEN 1: INTRO / SETUP — Schnapp hub style (E/F)                     -->
-  <!-- ===================================================================== -->
-  <section id="intro-screen" class="wm-screen is-active justify-between px-4 py-3 overflow-y-auto thin-scroll">
-    <div class="flex items-center justify-between pt-0.5 shrink-0">
+  <div id="app-chrome">
+    <header class="app-topbar">
       <div class="wm-brand-menu">
         <button
           type="button"
@@ -3160,7 +3473,7 @@
           <div class="wm-mark w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs">WM</div>
           <div>
             <h1 class="wm-display text-base font-semibold tracking-tight leading-none">WortMatch</h1>
-            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5" style="color:var(--muted)">German grammar sort</p>
+            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5 truncate" style="color:var(--muted);max-width:8.5rem">German grammar sort</p>
           </div>
         </button>
         <div id="wort-brand-menu-panel" class="wm-brand-menu-panel" role="menu" hidden>
@@ -3204,19 +3517,67 @@
           <p id="sync-menu-status" class="wm-menu-status"><span class="sync-status-text">Backup idle</span></p>
         </div>
       </div>
-    </div>
+      <nav class="app-nav-pills" role="tablist" aria-label="Main navigation">
+        <button type="button" class="app-nav-pill is-active" id="nav-practice" data-tab="practice">Practice</button>
+        <button type="button" class="app-nav-pill" id="nav-progress" data-tab="progress">Progress</button>
+        <button type="button" class="app-nav-pill" id="nav-words" data-tab="words">Words</button>
+      </nav>
+    </header>
+  </div>
 
+  <div id="view-practice" class="is-on">
+    <section id="page-home" class="is-on">
+      <div class="home-intro">
+        <h1>Practice</h1>
+        <p>Choose Meaning or Sort, then pick decks.</p>
+      </div>
+      <div id="intro-session-card" class="wm-surface rounded-2xl px-3.5 py-2.5 shrink-0 hidden">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="wm-section-label mb-0.5">Last session</p>
+            <p id="intro-session-summary" class="text-xs leading-snug" style="color:var(--ink)"></p>
+          </div>
+          <button id="btn-open-session-report" type="button" class="wm-chip px-2.5 py-1 text-[10px] shrink-0">Details</button>
+        </div>
+      </div>
+      <div class="home-hero-stack">
+        <button type="button" class="home-hero is-meaning" id="hero-meaning">
+          <div class="home-hero-top">
+            <span class="home-hero-badge" id="badge-meaning">Active 0 / 15</span>
+          </div>
+          <div>
+            <h2 class="home-hero-title">Meaning</h2>
+            <p class="home-hero-sub">Recall, typing, and plural production</p>
+          </div>
+        </button>
+        <button type="button" class="home-hero is-sort" id="hero-sort">
+          <div class="home-hero-top">
+            <span class="home-hero-badge" id="badge-sort">Active 0 / 15</span>
+          </div>
+          <div>
+            <h2 class="home-hero-title">Sort</h2>
+            <p class="home-hero-sub">Gender, case, and plural columns</p>
+          </div>
+        </button>
+      </div>
+      <p class="home-foot" id="home-tiers">0 Mastered · 0 Learned · 0 Learning</p>
+    </section>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: SETUP                                                       -->
+  <!-- ===================================================================== -->
+  <section id="intro-screen" class="wm-screen justify-between px-4 py-3 overflow-y-auto thin-scroll is-setup-hidden">
+    <div class="flex items-center justify-between gap-2 pt-0.5">
+      <button type="button" id="btn-setup-home" class="wm-btn-ghost px-2.5 py-1 text-xs">Practice</button>
+      <h2 class="wm-display text-base font-semibold tracking-tight" id="setup-page-title">Meaning</h2>
+    </div>
     <p id="sync-status-line" class="sync-status-line" aria-live="polite"><span class="sync-status-text">Backup: local only</span></p>
 
-    <div id="intro-session-card" class="wm-surface rounded-2xl px-3.5 py-2.5 my-1.5 shrink-0 hidden">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <p class="wm-section-label mb-0.5">Last session</p>
-          <p id="intro-session-summary" class="text-xs leading-snug" style="color:var(--ink)"></p>
-        </div>
-        <button id="btn-open-session-report" type="button" class="wm-chip px-2.5 py-1 text-[10px] shrink-0">Details</button>
-      </div>
+    <div class="setup-deck-seg" role="tablist" aria-label="Deck type">
+      <button type="button" id="deck-smart">Smart</button>
+      <button type="button" id="deck-packs" class="is-on">Packs</button>
     </div>
+    <div id="smart-deck-list" class="smart-deck-list hidden"></div>
 
     <div class="setup-packs">
       <div class="setup-packs-head">
@@ -3260,17 +3621,56 @@
       <p id="sort-mode-caption"></p>
     </div>
 
-    <div class="pt-1 flex items-center justify-end gap-2">
-      <button id="btn-open-bank-intro" type="button" class="wm-chip px-2.5 py-1.5 text-xs flex items-center gap-1.5">
-        <span>Words</span>
-        <span id="tier-summary-pill" class="wm-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--surface-2)">0/0/0</span>
-      </button>
+    <div class="hidden">
+      <button id="btn-open-bank-intro" type="button">Words</button>
+      <span id="tier-summary-pill">0/0/0</span>
     </div>
 
     <div class="pb-1">
       <p id="intro-pool-breakdown" class="text-center text-[10px]" style="color:var(--faint)">
         0 Mastered · 0 Learned · 0 New
       </p>
+    </div>
+  </section>
+  </div>
+
+  <section id="view-progress">
+    <div class="progress-scroll">
+      <div class="progress-lanes" id="progress-lanes">
+        <button type="button" data-lane="read" class="is-on">Meaning · Read</button>
+        <button type="button" data-lane="type">Meaning · Type</button>
+        <button type="button" data-lane="sort">Sort</button>
+      </div>
+      <p class="home-foot" id="progress-lead" style="text-align:left;margin-bottom:0.65rem">How far each pack has climbed on this skill: reserve, learning, learned, mastered. The line is the 75% Learned+ unlock.</p>
+      <article class="progress-card">
+        <h2>Pack Skyline</h2>
+        <div class="wm-skyline-scroll" id="progress-skyline-scroll">
+          <div class="wm-skyline-canvas" id="progress-skyline-canvas"></div>
+        </div>
+      </article>
+      <article class="progress-card">
+        <h2>Pack flowers</h2>
+        <div id="progress-pack-flowers"></div>
+      </article>
+      <article class="progress-card">
+        <h2>This selection</h2>
+        <div class="progress-stat-grid" id="progress-stats">
+          <div class="progress-stat-box"><span class="progress-stat-k">Mastered</span><span class="progress-stat-v">0</span></div>
+          <div class="progress-stat-box"><span class="progress-stat-k">Learned</span><span class="progress-stat-v">0</span></div>
+          <div class="progress-stat-box"><span class="progress-stat-k">Learning</span><span class="progress-stat-v">0</span></div>
+        </div>
+      </article>
+      <button type="button" class="setup-start" id="btn-progress-session" style="width:100%">View last session report</button>
+    </div>
+  </section>
+
+  <section id="view-words">
+    <div class="words-scroll">
+      <input id="words-tab-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search word or meaning…"
+        class="w-full rounded-xl border px-3 py-2 text-sm outline-none"
+        style="color:var(--ink);border-color:var(--line-strong);background:var(--surface)" />
+      <p id="words-tab-count" class="home-foot" style="text-align:left;margin:0.45rem 0">Tap a deck · tap a word for dictionary</p>
+      <div id="words-tab-list" class="wm-selectable space-y-1.5"></div>
     </div>
   </section>
 
@@ -3603,31 +4003,34 @@
         <button id="btn-close-session-report" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold" style="background:var(--surface-2);color:var(--ink)" aria-label="Close">✕</button>
       </div>
       <div class="wm-selectable p-4 overflow-y-auto thin-scroll space-y-3 text-sm">
-        <div id="session-rosette" class="session-rosette" hidden>
-          <button type="button" id="session-rosette-stage" class="session-rosette-stage" aria-label="Session skill scores. Tap to morph between petals and bars.">
-            <canvas id="session-rosette-particles" class="session-rosette-particles" aria-hidden="true"></canvas>
-            <svg id="session-rosette-svg" class="session-rosette-svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-              <defs>
-                <filter id="session-stem-glow" x="-60%" y="-60%" width="220%" height="220%">
-                  <feGaussianBlur stdDeviation="2.2" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-              <g id="session-rosette-root" transform="translate(100, 100)">
-                <circle id="session-rosette-stem-ring" class="session-stem-core" cx="0" cy="0" r="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0" />
-                <g id="session-rosette-petals"></g>
-                <circle id="session-rosette-stem" class="session-stem-core" cx="0" cy="0" r="5" fill="currentColor" filter="url(#session-stem-glow)" />
-              </g>
-            </svg>
-            <div id="session-rosette-bars" class="session-bar-stage" aria-hidden="true">
-              <div id="session-rosette-bar-tracks" class="session-bar-tracks"></div>
-              <div id="session-rosette-bar-baseline" class="session-bar-baseline"></div>
-            </div>
-          </button>
-          <div id="session-rosette-legend" class="session-rosette-legend" aria-label="Skill legend"></div>
+        <div id="session-rosette-wrap" class="session-rosette-wrap" hidden>
+          <p id="session-rosette-caption" class="session-rosette-caption">Points this session</p>
+          <div id="session-rosette" class="session-rosette" hidden>
+            <button type="button" id="session-rosette-stage" class="session-rosette-stage" aria-label="Session skill progress. Tap to show pack scores.">
+              <canvas id="session-rosette-particles" class="session-rosette-particles" aria-hidden="true"></canvas>
+              <svg id="session-rosette-svg" class="session-rosette-svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <defs>
+                  <filter id="session-stem-glow" x="-60%" y="-60%" width="220%" height="220%">
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                <g id="session-rosette-root" transform="translate(100, 100)">
+                  <circle id="session-rosette-stem-ring" class="session-stem-core" cx="0" cy="0" r="6" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0" />
+                  <g id="session-rosette-petals"></g>
+                  <circle id="session-rosette-stem" class="session-stem-core" cx="0" cy="0" r="5" fill="currentColor" filter="url(#session-stem-glow)" />
+                </g>
+              </svg>
+              <div id="session-rosette-bars" class="session-bar-stage" aria-hidden="true">
+                <div id="session-rosette-bar-tracks" class="session-bar-tracks"></div>
+                <div id="session-rosette-bar-baseline" class="session-bar-baseline"></div>
+              </div>
+            </button>
+            <div id="session-rosette-legend" class="session-rosette-legend" aria-label="Skill legend"></div>
+          </div>
         </div>
         <div id="session-report-body" class="space-y-3"></div>
       </div>
@@ -3761,7 +4164,7 @@
       setTimeout(function () {
         var s = document.documentElement.dataset.wortBoot;
         // Intentionally do NOT treat pack-gear2 as success — forces noticing stale cache.
-        if (s === 'setup-ui2' || s === 'setup-ui1' || s === 'scores-split1' || s === 'planned-packs1' || s === 'meaning-answer24' || s === 'meaning-answer23' || s === 'meaning-answer22' || s === 'meaning-answer21' || s === 'meaning-answer20' || s === 'meaning-answer19' || s === 'meaning-answer18' || s === 'meaning-answer17' || s === 'meaning-answer16' || s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
+        if (s === 'nav-shell1' || s === 'setup-ui2' || s === 'setup-ui1' || s === 'scores-split1' || s === 'planned-packs1' || s === 'meaning-answer24' || s === 'meaning-answer23' || s === 'meaning-answer22' || s === 'meaning-answer21' || s === 'meaning-answer20' || s === 'meaning-answer19' || s === 'meaning-answer18' || s === 'meaning-answer17' || s === 'meaning-answer16' || s === 'meaning-answer15' || s === 'meaning-answer14' || s === 'meaning-answer13' || s === 'meaning-answer12' || s === 'meaning-answer11' || s === 'meaning-answer10' || s === 'meaning-answer9' || s === 'meaning-answer8' || s === 'meaning-answer7' || s === 'meaning-answer6' || s === 'meaning-answer5' || s === 'meaning-answer4' || s === 'meaning-answer3' || s === 'meaning-answer2' || s === 'meaning-answer1' || s === 'plural-meaning9' || s === 'plural-meaning8' || s === 'plural-meaning7' || s === 'plural-meaning6' || s === 'plural-meaning5' || s === 'plural-meaning4' || s === 'plural-meaning3' || s === 'plural-meaning2' || s === 'plural-meaning1') return;
         if (s === 'loading') show('JS still loading…');
         else show('JS failed to load');
       }, 6000);
@@ -3777,7 +4180,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261221-allowok1').catch((err) => {
+    import('./js/wort2-app.js?v=20261222-nav10').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

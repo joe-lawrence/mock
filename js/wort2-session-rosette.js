@@ -1,6 +1,7 @@
 /**
  * Session-report skill rosette — Petals ↔ Wave Ripple morph from demo.html.
- * Load: petals converge. Click: explode petals → wave bars. Click: retract bars → converge petals.
+ * Dual mode: session flower, then aggregate flower. Click explodes petals and reconverges.
+ * Single mode: click still morphs petals ↔ wave bars.
  */
 
 const SKILLS = [
@@ -16,6 +17,31 @@ const ROSETTE_SIZE = 92;
 
 function reduceMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function normalizeMode(mode, fallbackScores, fallbackGray, fallbackLegend) {
+  return {
+    scores: (mode?.scores || fallbackScores || [0, 0, 0, 0, 0]).map((n) =>
+      Math.min(8, Math.max(0, Number(n) || 0)),
+    ),
+    gray: (mode?.gray || fallbackGray || [false, false, false, false, false]).map(Boolean),
+    legendDetails: mode
+      ? (Array.isArray(mode.legendDetails) ? mode.legendDetails.slice() : null)
+      : Array.isArray(fallbackLegend)
+        ? fallbackLegend.slice()
+        : null,
+    caption: mode?.caption || '',
+    ariaLabel: mode?.ariaLabel || '',
+  };
+}
+
+function normalizeModes(opts) {
+  if (Array.isArray(opts.modes) && opts.modes.length) {
+    return opts.modes.map((mode) =>
+      normalizeMode(mode, opts.scores, opts.gray, opts.legendDetails),
+    );
+  }
+  return [normalizeMode(null, opts.scores, opts.gray, opts.legendDetails)];
 }
 
 function getPetalMetrics(score, closed) {
@@ -73,8 +99,11 @@ export function createSessionRosette(opts) {
   } = opts;
 
   const particleCtx = particleCanvas?.getContext?.('2d') || null;
-  let scores = (opts.scores || [0, 0, 0, 0, 0]).map((n) => Math.min(8, Math.max(0, Number(n) || 0)));
-  let gray = (opts.gray || [false, false, false, false, false]).map(Boolean);
+  const modes = normalizeModes(opts);
+  let modeIndex = 0;
+  let scores = (modes[0].scores || [0, 0, 0, 0, 0]).map((n) => Math.min(8, Math.max(0, Number(n) || 0)));
+  let gray = (modes[0].gray || [false, false, false, false, false]).map(Boolean);
+  let legendDetails = Array.isArray(modes[0].legendDetails) ? modes[0].legendDetails.slice() : null;
   let phase = 'idle'; // converging | resting | morphing | bars-resting
   let animGeneration = 0;
   let activeAnimations = [];
@@ -116,7 +145,12 @@ export function createSessionRosette(opts) {
     legendEl.innerHTML = SKILLS.map((skill, i) => {
       const closed = !!gray[i];
       const val = scores[i];
-      const detail = closed ? 'n/a' : `${Number(val).toFixed(1).replace(/\.0$/, '')}/8`;
+      const custom = legendDetails?.[i];
+      const detail = closed
+        ? 'n/a'
+        : custom != null && custom !== ''
+          ? String(custom)
+          : `${Number(val).toFixed(1).replace(/\.0$/, '')}/8`;
       return `<span class="session-rosette-legend-item${closed ? ' is-muted' : ''}">
         <span class="session-rosette-swatch" style="background:${closed ? 'color-mix(in srgb, var(--muted) 55%, transparent)' : skill.color}"></span>
         <span class="session-rosette-legend-label">${skill.label}</span>
@@ -613,21 +647,140 @@ export function createSessionRosette(opts) {
     });
   }
 
+  function applyMode(index, { notify = true } = {}) {
+    const mode = modes[index] || modes[0];
+    modeIndex = modes[index] ? index : 0;
+    setScores(mode.scores, mode.gray, mode.legendDetails);
+    if (notify) opts.onModeChange?.(mode, modeIndex);
+  }
+
+  function playPetalExplode(onDone) {
+    cancelAll();
+    const gen = animGeneration;
+    phase = 'morphing';
+    showPetalsLayer();
+
+    const rm = reduceMotion();
+    const outDur = rm ? 240 : TEMPO.outDur;
+    const stagger = rm ? 12 : TEMPO.stagger;
+    const orbits = [...petalsLayer.querySelectorAll('.session-petal-orbit')];
+
+    orbits.forEach((orbit, i) => {
+      const baseRot = Number(orbit.dataset.baseRot) || 0;
+      const endRot = baseRot + (rm ? 40 : 185 + i * 12);
+      const shape = orbit.querySelector('.session-petal-shape');
+      const m = getPetalMetrics(scores[i], gray[i]);
+      const delay = i * (stagger * 0.45);
+
+      trackAnim(
+        orbit.animate(
+          [
+            { transform: `rotate(${baseRot}deg)` },
+            { transform: `rotate(${baseRot - 14}deg)`, offset: 0.14 },
+            { transform: `rotate(${endRot}deg)` },
+          ],
+          {
+            duration: outDur,
+            delay,
+            easing: 'cubic-bezier(0.32, 0, 0.67, 0)',
+            fill: 'forwards',
+          },
+        ),
+      );
+
+      if (shape) {
+        trackAnim(
+          shape.animate(
+            [
+              { transform: 'translateY(0px) rotate(0deg) scale(1)', opacity: m.opacity },
+              {
+                transform: 'translateY(6px) rotate(-18deg) scale(0.92)',
+                opacity: m.opacity,
+                offset: 0.14,
+              },
+              {
+                transform: 'translateY(-70px) rotate(110deg) scale(1.06)',
+                opacity: m.opacity * 0.85,
+                offset: 0.52,
+              },
+              { transform: 'translateY(-150px) rotate(240deg) scale(0.45)', opacity: 0 },
+            ],
+            {
+              duration: outDur,
+              delay,
+              easing: 'cubic-bezier(0.32, 0, 0.67, 0)',
+              fill: 'forwards',
+            },
+          ),
+        );
+      }
+    });
+
+    if (stemDot) {
+      trackAnim(
+        stemDot.animate(
+          [
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: 'scale(0.1)', opacity: 0 },
+          ],
+          { duration: outDur * 0.6, easing: 'ease-in', fill: 'forwards' },
+        ),
+      );
+    }
+
+    spawnRadialExplosionParticles();
+    later(() => {
+      if (gen !== animGeneration || destroyed) return;
+      onDone?.();
+    }, Math.round(outDur * 0.72));
+  }
+
+  function playFlowerModeSwitch() {
+    if (modes.length < 2) return;
+    if (phase === 'morphing') return;
+    const nextIndex = (modeIndex + 1) % modes.length;
+    playPetalExplode(() => {
+      applyMode(nextIndex);
+      playConvergePetals();
+    });
+  }
+
   function onStageClick(ev) {
     ev.preventDefault();
+    if (modes.length > 1) {
+      if (phase === 'resting' || phase === 'converging') playFlowerModeSwitch();
+      return;
+    }
     if (phase === 'resting' || phase === 'converging') playVortexToWave();
     else if (phase === 'bars-resting') playWaveToVortex();
   }
 
-  function setScores(nextScores, nextGray) {
+  function setScores(nextScores, nextGray, nextLegendDetails) {
     scores = (nextScores || scores).map((n) => Math.min(8, Math.max(0, Number(n) || 0)));
     gray = (nextGray || gray).map(Boolean);
+    if (nextLegendDetails !== undefined) {
+      legendDetails = Array.isArray(nextLegendDetails) ? nextLegendDetails.slice() : null;
+    }
     renderLegend();
   }
 
-  function start(nextScores, nextGray) {
+  function start(nextScores, nextGray, nextLegendDetails) {
     destroyed = false;
-    setScores(nextScores, nextGray);
+    if (nextScores || nextGray || nextLegendDetails !== undefined) {
+      modes[0] = normalizeMode(
+        {
+          scores: nextScores,
+          gray: nextGray,
+          legendDetails: nextLegendDetails,
+          caption: modes[0].caption,
+          ariaLabel: modes[0].ariaLabel,
+        },
+        modes[0].scores,
+        modes[0].gray,
+        modes[0].legendDetails,
+      );
+    }
+    applyMode(0);
     playConvergePetals();
   }
 

@@ -30,7 +30,7 @@ export const DEMO_WORDS = Object.freeze({
 export const DEFAULT_PREFS = Object.freeze({
   packSelection: ['nouns:1'],
   practice: 'meaning',
-  sortMode: 'sequential',
+  sortMode: 'srs',
   soundEnabled: true,
   speechEnabled: true,
 });
@@ -46,6 +46,9 @@ export const PRACTICE_VALUES = Object.freeze([
   'picture',
 ]);
 export const SORT_MODE_VALUES = Object.freeze([
+  'low',
+  'srs',
+  'oldest',
   'sequential',
   'random',
   'weakest',
