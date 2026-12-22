@@ -1,7 +1,7 @@
 /**
  * Session-report skill rosette — Petals ↔ Wave Ripple morph from demo.html.
- * Dual mode: session flower, then aggregate flower. Click explodes petals and reconverges.
- * Single mode: click still morphs petals ↔ wave bars.
+ * Load: aggregate petals converge. Click: explode petals → session-delta bars.
+ * Click: retract bars → converge aggregate petals.
  */
 
 const SKILLS = [
@@ -540,6 +540,13 @@ export function createSessionRosette(opts) {
     spawnRadialExplosionParticles();
 
     later(() => {
+      if (modes.length > 1) applyMode(1);
+      fills.forEach((fill, i) => {
+        const closed = !!gray[i];
+        fill.style.backgroundColor = closed
+          ? 'color-mix(in srgb, var(--muted) 55%, transparent)'
+          : SKILLS[i].color;
+      });
       showBarsLayer();
       if (barBaselineEl) {
         trackAnim(
@@ -630,6 +637,7 @@ export function createSessionRosette(opts) {
     }
 
     if (!retractAnims.length) {
+      if (modes.length > 1) applyMode(0);
       playConvergePetals();
       return;
     }
@@ -639,6 +647,7 @@ export function createSessionRosette(opts) {
       if (gen !== animGeneration || destroyed) return;
       retracted += 1;
       if (retracted === retractAnims.length) {
+        if (modes.length > 1) applyMode(0);
         playConvergePetals();
       }
     };
@@ -747,10 +756,6 @@ export function createSessionRosette(opts) {
 
   function onStageClick(ev) {
     ev.preventDefault();
-    if (modes.length > 1) {
-      if (phase === 'resting' || phase === 'converging') playFlowerModeSwitch();
-      return;
-    }
     if (phase === 'resting' || phase === 'converging') playVortexToWave();
     else if (phase === 'bars-resting') playWaveToVortex();
   }

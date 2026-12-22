@@ -73,7 +73,7 @@ import {
       oldestScoreWeight,
     } from './wort2-srs.js?v=srs5';
     import { createWort2Sync } from './wort2-sync.js?v=sync11';
-    import { createSessionRosette } from './wort2-session-rosette.js?v=rosette10';
+    import { createSessionRosette } from './wort2-session-rosette.js?v=rosette11';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
@@ -1129,10 +1129,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const caption = document.getElementById('session-rosette-caption');
       wrap?.removeAttribute('hidden');
       const applyModeChrome = (mode) => {
-        if (caption) caption.textContent = mode?.caption || 'Pack scores';
+        if (caption) caption.textContent = mode?.caption || 'Aggregate Pack Scores';
         stageEl.setAttribute(
           'aria-label',
-          mode?.ariaLabel || 'Session skill scores. Tap to switch views.',
+          mode?.ariaLabel || 'Aggregate pack scores. Tap to show session delta.',
         );
       };
       applyModeChrome(modes[0]);
@@ -1165,8 +1165,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         scores: agg.scores,
         gray: agg.gray,
         legendDetails: null,
-        caption: 'Pack scores',
-        ariaLabel: 'Pack skill scores. Tap to show this session.',
+        caption: 'Aggregate Pack Scores',
+        ariaLabel: 'Aggregate pack scores. Tap to show session delta.',
       };
       if (!Array.isArray(report?.skillProgress)) return [aggregate];
       const rows = SESSION_SKILL_KEYS.map((skill) =>
@@ -1190,10 +1190,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           const net = Number(row.net) || 0;
           return `${net > 0 ? '+' : ''}${net}`;
         }),
-        caption: 'Points this session',
-        ariaLabel: 'Session skill progress. Tap to show pack scores.',
+        caption: 'Session Delta',
+        ariaLabel: 'Session delta. Tap to show aggregate pack scores.',
       };
-      return [delta, aggregate];
+      return [aggregate, delta];
     }
 
     function openSessionReport(report) {

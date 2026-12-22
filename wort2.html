@@ -4004,9 +4004,9 @@
       </div>
       <div class="wm-selectable p-4 overflow-y-auto thin-scroll space-y-3 text-sm">
         <div id="session-rosette-wrap" class="session-rosette-wrap" hidden>
-          <p id="session-rosette-caption" class="session-rosette-caption">Points this session</p>
+          <p id="session-rosette-caption" class="session-rosette-caption">Aggregate Pack Scores</p>
           <div id="session-rosette" class="session-rosette" hidden>
-            <button type="button" id="session-rosette-stage" class="session-rosette-stage" aria-label="Session skill progress. Tap to show pack scores.">
+            <button type="button" id="session-rosette-stage" class="session-rosette-stage" aria-label="Aggregate pack scores. Tap to show session delta.">
               <canvas id="session-rosette-particles" class="session-rosette-particles" aria-hidden="true"></canvas>
               <svg id="session-rosette-svg" class="session-rosette-svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                 <defs>
@@ -4180,7 +4180,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261222-nav10').catch((err) => {
+    import('./js/wort2-app.js?v=20261222-nav11').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
