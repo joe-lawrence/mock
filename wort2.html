@@ -60,6 +60,25 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Sora:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
 
   <style>
+    /* SourceSans3-Marks.ttf is the static Bold face (weight 700) and includes ✓/✗.
+       Google Fonts subsets omit those glyphs. Declare the real weight and 800
+       separately — a weight range on a static file is ignored by some browsers. */
+    @font-face {
+      font-family: "Source Sans 3";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("./fonts/SourceSans3-Marks.ttf") format("truetype");
+      unicode-range: U+2713-2718;
+    }
+    @font-face {
+      font-family: "Source Sans 3";
+      font-style: normal;
+      font-weight: 800;
+      font-display: swap;
+      src: url("./fonts/SourceSans3-Marks.ttf") format("truetype");
+      unicode-range: U+2713-2718;
+    }
     :root {
       --ink: #1c2430;
       --muted: #5f6b7a;
@@ -1236,6 +1255,13 @@
     .wm-meaning-user-strip.is-arrive-mc {
       transition: opacity 0.2s ease, transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
+    .wm-meaning-user-strip.is-ok {
+      border-color: var(--ok);
+      background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    }
+    .wm-meaning-user-strip.is-ok .wm-meaning-user-mark {
+      color: var(--ok);
+    }
     .wm-meaning-user-label {
       flex: 0 0 auto;
       font-weight: 650;
@@ -1249,8 +1275,9 @@
     }
     .wm-meaning-user-mark {
       flex: 0 0 auto;
+      font-family: var(--font-body);
       font-size: 0.95rem;
-      font-weight: 800;
+      font-weight: 700;
       line-height: 1;
       color: var(--bad);
     }
@@ -1282,8 +1309,9 @@
       top: 50%;
       right: 0.75rem;
       transform: translateY(-50%);
+      font-family: var(--font-body);
       font-size: 1.55rem;
-      font-weight: 800;
+      font-weight: 700;
       line-height: 1;
       color: var(--ok);
     }
@@ -2722,7 +2750,7 @@
       border-radius: 14px;
       background: var(--cta);
       color: var(--on-cta);
-      font-family: var(--font-display);
+      font-family: var(--font-body);
       font-size: 15px;
       font-weight: 700;
       letter-spacing: 0;
@@ -4553,7 +4581,7 @@ THE SOFTWARE.
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261223-cta2').catch((err) => {
+    import('./js/wort2-app.js?v=20261223-marks2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
