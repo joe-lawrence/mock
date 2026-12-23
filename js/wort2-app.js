@@ -4971,10 +4971,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
       }
       const strip = document.getElementById('meaning-user-strip');
       if (strip) {
-        strip.classList.remove('is-shown', 'is-visible', 'is-arrive-mc', 'is-arrive-type', 'is-ok');
+        strip.classList.remove('is-shown', 'is-visible', 'is-arrive-mc', 'is-arrive-type');
       }
-      const markEl = document.getElementById('meaning-user-mark');
-      if (markEl) markEl.textContent = '✗';
       const userText = document.getElementById('meaning-user-text');
       if (userText) {
         userText.textContent = '';
@@ -5776,43 +5774,44 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
       };
       showMeaningScoreGlyph(card.wordObj);
 
-      // One-line note above the answer key: “Your answer: … ✓” or “… ✗”.
+      // Wrong: one-line “Your answer: … ✗”. Correct: no strip — answer key, note, and ✓.
       const strip = document.getElementById('meaning-user-strip');
       const textEl = document.getElementById('meaning-user-text');
       const reasonEl = document.getElementById('meaning-user-reason');
       const markEl = document.getElementById('meaning-user-mark');
       const answerKey = document.getElementById('meaning-answer-key');
       const given = String(userAnswer ?? '').trim() || '—';
-      if (textEl) {
-        textEl.textContent = given;
-        textEl.classList.add('wm-word-scroll');
-      }
-      if (reasonEl) {
-        if (reason) {
-          reasonEl.textContent = reason;
-          reasonEl.classList.remove('hidden');
-        } else {
-          reasonEl.textContent = '';
-          reasonEl.classList.add('hidden');
-        }
-      }
-      if (markEl) markEl.textContent = correct ? '✓' : '✗';
       if (correct) {
+        if (strip) {
+          strip.classList.remove('is-shown', 'is-visible', 'is-arrive-mc', 'is-arrive-type');
+        }
         answerKey?.classList.add('is-ok');
-        strip?.classList.add('is-ok');
       } else {
         answerKey?.classList.remove('is-ok');
-        strip?.classList.remove('is-ok');
+        if (textEl) {
+          textEl.textContent = given;
+          textEl.classList.add('wm-word-scroll');
+        }
+        if (reasonEl) {
+          if (reason) {
+            reasonEl.textContent = reason;
+            reasonEl.classList.remove('hidden');
+          } else {
+            reasonEl.textContent = '';
+            reasonEl.classList.add('hidden');
+          }
+        }
+        if (markEl) markEl.textContent = '✗';
+        if (strip) {
+          strip.classList.remove('is-visible', 'is-arrive-mc', 'is-arrive-type');
+          strip.classList.add('is-shown');
+          strip.classList.add(arrive === 'mc' ? 'is-arrive-mc' : 'is-arrive-type');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => strip.classList.add('is-visible'));
+          });
+        }
+        scheduleWordScroll(textEl || strip);
       }
-      if (strip) {
-        strip.classList.remove('is-visible', 'is-arrive-mc', 'is-arrive-type');
-        strip.classList.add('is-shown');
-        strip.classList.add(arrive === 'mc' ? 'is-arrive-mc' : 'is-arrive-type');
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => strip.classList.add('is-visible'));
-        });
-      }
-      scheduleWordScroll(textEl || strip);
 
       // Answer key: flag / plural SVG + form, citation under karaoke.
       const answerLine = document.getElementById('meaning-answer-line');
