@@ -88,6 +88,8 @@
       --bg-spot-1: rgba(47, 111, 237, 0.06);
       --bg-spot-2: rgba(42, 143, 98, 0.05);
       --on-ink: #ffffff;
+      --cta: #6e7682;
+      --on-cta: #ffffff;
       --amber: #b45309;
       --amber-soft: rgba(180, 130, 40, 0.14);
       --font-display: "Sora", system-ui, sans-serif;
@@ -123,6 +125,8 @@
       --bg-spot-1: rgba(91, 143, 255, 0.09);
       --bg-spot-2: rgba(58, 175, 122, 0.07);
       --on-ink: #12151a;
+      --cta: #6e7682;
+      --on-cta: #ffffff;
       --amber: #e6c35c;
       --amber-soft: rgba(220, 170, 60, 0.16);
     }
@@ -472,7 +476,9 @@
       left: 0;
       top: calc(100% + 0.35rem);
       z-index: 40;
-      min-width: 11.5rem;
+      min-width: 13.75rem;
+      max-height: min(88dvh, 36rem);
+      overflow: auto;
       padding: 0.4rem;
       border-radius: 0.85rem;
       background: var(--surface);
@@ -519,6 +525,66 @@
     .wm-brand-menu-panel button[role="menuitemcheckbox"]:hover,
     .wm-brand-menu-panel button[role="menuitemradio"]:hover {
       background: var(--surface-2);
+    }
+    .wm-menu-clear {
+      display: grid;
+      gap: 0.2rem;
+      padding: 0.1rem 0 0.2rem;
+    }
+    .wm-menu-clear.hidden,
+    #clear-scores-type-wrap.hidden { display: none !important; }
+    .wm-menu-clear-warn,
+    .wm-menu-clear-type {
+      margin: 0.1rem 0.5rem 0.25rem;
+      font-size: 0.72rem;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+    .wm-menu-clear button {
+      display: flex;
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border: 0;
+      border-radius: 0.55rem;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wm-menu-clear button:hover,
+    .wm-menu-clear button.is-on { background: var(--surface-2); }
+    .wm-menu-clear button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .wm-menu-checkline {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.45rem;
+      padding: 0.35rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+    .wm-menu-clear input[type="text"] {
+      width: calc(100% - 1.1rem);
+      margin: 0 0.55rem 0.25rem;
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+    }
+    #btn-clear-scores-go {
+      justify-content: center;
+      margin-top: 0.15rem;
+      background: color-mix(in srgb, #b42318 12%, var(--surface));
+      color: #b42318;
     }
     .wm-brand-menu-panel .wm-menu-field {
       display: grid;
@@ -1321,9 +1387,9 @@
       transform: scale(0.98);
     }
     .wm-meaning-override #btn-meaning-override-miss {
-      background: var(--ink);
-      color: var(--on-ink);
-      border-color: var(--ink);
+      background: var(--cta);
+      color: var(--on-cta);
+      border-color: var(--cta);
     }
     .bank-meaning-pill {
       font-size: 0.65rem;
@@ -2125,6 +2191,27 @@
       color: var(--faint);
       transition: transform 0.15s ease;
     }
+    .word-list-mode {
+      display: flex;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+    .word-list-mode button {
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 0.28rem 0.7rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .word-list-mode button.is-on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--on-ink);
+    }
     .bank-deck-chevron-icon {
       width: 0.75rem;
       height: 0.75rem;
@@ -2338,11 +2425,17 @@
 
     #word-bank-modal {
       background: rgba(18, 21, 26, 0.45) !important;
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
     }
     #word-bank-modal > div {
       background: var(--surface) !important;
       border-color: var(--line) !important;
       color: var(--ink) !important;
+    }
+    #word-bank-modal.is-list-sheet > div {
+      height: 85dvh;
+      max-height: 85dvh;
     }
     #word-bank-modal h2,
     #word-bank-modal .text-zinc-900 {
@@ -2546,11 +2639,16 @@
       color: var(--muted);
       margin-right: 2px;
     }
-    .setup-packs-toggle strong { font-size: 13px; }
-    .setup-packs-toggle span { color: var(--muted); font-size: 12px; font-family: var(--font-mono, ui-monospace, monospace); }
+    .setup-packs-toggle strong { font-size: 15px; }
+    .setup-packs-toggle span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
     .setup-pack-stats {
-      margin: 0;
-      padding: 0 6px 4px 6px;
+      margin: 6px 0 0;
+      padding: 6px 6px 0;
+      border-top: 1px solid var(--line);
       color: var(--muted);
       font-size: 12px;
       line-height: 1.4;
@@ -2558,16 +2656,190 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      min-height: 58px;
     }
-    .setup-pack-stats.hidden, #pack-grid.hidden { display: none; }
+    .setup-pack-stats .score-glyph,
+    .setup-pack-stats-glyph {
+      width: 50px;
+      height: 50px;
+      flex-shrink: 0;
+    }
+    #pack-grid.hidden { display: none !important; }
     #pack-grid.setup-tree {
-      max-height: 280px;
+      flex: 1;
+      min-height: 0;
+      max-height: none;
       overflow: auto;
       background: transparent;
       border: 0;
       padding: 0;
       display: block;
     }
+    #brand-menu-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(18, 21, 26, 0.28);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+    #brand-menu-backdrop.hidden { display: none !important; }
+    #intro-screen.setup-screen {
+      position: relative;
+      overflow: hidden;
+      gap: 0.45rem;
+    }
+    .setup-main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    #intro-screen .setup-packs {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+    .setup-footer {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      padding-top: 0.15rem;
+    }
+    .setup-footer.hidden { display: none; }
+    .wm-cta,
+    #btn-config-game,
+    #setup-start-btn,
+    #btn-meaning-gotit {
+      box-sizing: border-box;
+      height: 48px;
+      min-height: 48px;
+      padding: 0 1rem;
+      border: 0;
+      border-radius: 14px;
+      background: var(--cta);
+      color: var(--on-cta);
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #btn-config-game,
+    #btn-meaning-gotit { width: 100%; }
+    #setup-start-btn { flex: 1; }
+    #btn-config-game,
+    #setup-start-btn,
+    #btn-meaning-gotit { gap: 0.45rem; }
+    #btn-config-game svg,
+    #setup-start-btn svg,
+    #btn-meaning-gotit svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .setup-config-back,
+    .setup-sprint {
+      box-sizing: border-box;
+      height: 48px;
+      min-height: 48px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 14px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .setup-config-back {
+      flex: 0 0 3.1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .setup-config-back svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .setup-config-sheet {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+    .setup-config-sheet.hidden,
+    #setup-packs-panel.hidden { display: none !important; }
+    .setup-config-sheet .setup-packs-head {
+      padding: 2px 6px 8px;
+    }
+    .setup-config-sheet .setup-packs-head strong { font-size: 15px; }
+    .setup-config-sheet #setup-config-summary {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .setup-config-sheet .setup-practice {
+      flex: 1;
+      min-height: 0;
+      margin: 0;
+      overflow: auto;
+      border-radius: 0;
+      padding: 0.15rem 0.15rem 0.35rem;
+      background: transparent;
+      color: var(--ink);
+      gap: 0.55rem;
+    }
+    .setup-config-sheet .setup-practice-summary,
+    .setup-config-sheet .setup-active-cap,
+    .setup-config-sheet .setup-practice-meta,
+    .setup-config-sheet .setup-order-hint {
+      color: var(--ink);
+      font-size: 15px;
+    }
+    .setup-config-sheet .setup-active-cap,
+    .setup-config-sheet .setup-order-hint,
+    .setup-config-sheet .setup-practice-meta {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .setup-config-sheet .setup-rail {
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    .setup-config-sheet .setup-rail button {
+      color: var(--ink);
+      font-size: 15px;
+      padding: 0.55rem 0.2rem;
+    }
+    .setup-config-sheet .setup-rail button.is-on {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .setup-config-sheet .setup-rail.order button { white-space: normal; line-height: 1.2; }
+    .setup-config-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .setup-config-actions .setup-sprint {
+      border-color: var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0 12px;
+    }
+    .setup-config-actions .setup-sprint.hidden { display: none; }
     .setup-tree-group { border-top: 1px solid var(--line); }
     .setup-tree-group:first-child { border-top: 0; }
     .setup-tree-toggle, .setup-tree-pack {
@@ -2584,23 +2856,23 @@
       grid-template-columns: 18px 1fr auto;
       gap: 6px;
       padding: 8px 6px;
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
     }
-    .setup-tree-toggle .caret { color: var(--muted); font-size: 11px; }
+    .setup-tree-toggle .caret { color: var(--muted); font-size: 12px; }
     .setup-tree-toggle small, .setup-tree-pack small {
       color: var(--muted);
       font-family: var(--font-mono, ui-monospace, monospace);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
     }
     .setup-tree-children { padding: 0 0 6px 18px; }
     .setup-tree-pack {
       grid-template-columns: 18px 1fr auto;
       gap: 6px;
-      padding: 6px;
+      padding: 7px 6px;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: 15px;
       position: relative;
       touch-action: manipulation;
       -webkit-user-select: none;
@@ -2698,6 +2970,41 @@
       cursor: pointer;
     }
     .setup-start:disabled, .setup-sprint:disabled { opacity: 0.42; cursor: not-allowed; }
+    #setup-sprint-btn {
+      height: 48px;
+      min-height: 48px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      padding: 0 12px;
+    }
+    .setup-config-sheet .setup-practice,
+    .setup-config-sheet .setup-practice.meaning,
+    .setup-config-sheet .setup-practice.gender,
+    .setup-config-sheet .setup-practice.case,
+    .setup-config-sheet .setup-practice.plurals {
+      background: transparent;
+      color: var(--ink);
+    }
+    .setup-config-sheet .setup-practice-summary { color: var(--ink); font-size: 15px; }
+    .setup-config-sheet .setup-active-cap,
+    .setup-config-sheet .setup-order-hint,
+    .setup-config-sheet .setup-practice-meta { color: var(--muted); font-size: 13px; }
+    .setup-config-sheet .setup-rail {
+      background: var(--surface-2);
+      border-color: var(--line);
+    }
+    .setup-config-sheet .setup-rail button {
+      color: var(--ink);
+      font-size: 15px;
+    }
+    .setup-config-sheet .setup-rail button.is-on {
+      background: var(--surface);
+      color: var(--ink);
+    }
     .score-glyph {
       border: 0;
       background: transparent;
@@ -3175,15 +3482,32 @@
       z-index: 30;
     }
     .app-topbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.55rem 0.75rem 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      padding: 0.55rem 0.75rem 0.4rem;
       background: color-mix(in srgb, var(--surface) 82%, transparent);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
+    }
+    .app-topbar-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.45rem;
+    }
+    #app-status-line {
+      margin: 0;
+      min-height: 1.15em;
+      padding: 0 0.15rem;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .app-nav-pills {
       justify-self: end;
@@ -3459,22 +3783,22 @@
     </div>
   </div>
 
+  <div id="brand-menu-backdrop" class="hidden" hidden></div>
+
   <div id="app-chrome">
     <header class="app-topbar">
+      <div class="app-topbar-row">
       <div class="wm-brand-menu">
         <button
           type="button"
           id="wort-brand-menu-btn"
           class="wm-brand-menu-btn"
+          aria-label="Menu"
           aria-expanded="false"
           aria-haspopup="true"
           aria-controls="wort-brand-menu-panel"
         >
           <div class="wm-mark w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs">WM</div>
-          <div>
-            <h1 class="wm-display text-base font-semibold tracking-tight leading-none">WortMatch</h1>
-            <p id="intro-build-line" class="text-[10px] font-medium mt-0.5 truncate" style="color:var(--muted);max-width:8.5rem">German grammar sort</p>
-          </div>
         </button>
         <div id="wort-brand-menu-panel" class="wm-brand-menu-panel" role="menu" hidden>
           <p class="wm-menu-label">Appearance</p>
@@ -3515,6 +3839,29 @@
           <button type="button" role="menuitem" id="btn-local-backup-restore">Restore from file</button>
           <input id="local-backup-file" type="file" accept="application/json,.json" hidden />
           <p id="sync-menu-status" class="wm-menu-status"><span class="sync-status-text">Backup idle</span></p>
+          <hr class="wm-menu-sep" />
+          <p class="wm-menu-label">Scores</p>
+          <button type="button" role="menuitem" id="btn-menu-clear-scores" aria-expanded="false" aria-controls="menu-clear-scores">Clear scores…</button>
+          <div id="menu-clear-scores" class="wm-menu-clear hidden">
+            <p class="wm-menu-clear-warn">This erases saved scores. It cannot be undone.</p>
+            <p class="wm-menu-label">Scope</p>
+            <button type="button" data-clear-scope="selected">Selected packs</button>
+            <button type="button" data-clear-scope="all">Every word</button>
+            <p class="wm-menu-label">Skill</p>
+            <button type="button" data-clear-skill="all">All skills</button>
+            <button type="button" data-clear-skill="sort">Sort</button>
+            <button type="button" data-clear-skill="meaning">Meaning</button>
+            <button type="button" data-clear-skill="plurals">Plurals</button>
+            <label class="wm-menu-checkline">
+              <input id="clear-scores-ack" type="checkbox" />
+              <span>I understand these scores will be erased</span>
+            </label>
+            <div id="clear-scores-type-wrap" class="hidden">
+              <p class="wm-menu-clear-type">Type CLEAR to confirm every word.</p>
+              <input id="clear-scores-type" type="text" autocomplete="off" spellcheck="false" placeholder="CLEAR" />
+            </div>
+            <button type="button" id="btn-clear-scores-go" disabled>Clear scores</button>
+          </div>
         </div>
       </div>
       <nav class="app-nav-pills" role="tablist" aria-label="Main navigation">
@@ -3522,6 +3869,8 @@
         <button type="button" class="app-nav-pill" id="nav-progress" data-tab="progress">Progress</button>
         <button type="button" class="app-nav-pill" id="nav-words" data-tab="words">Words</button>
       </nav>
+      </div>
+      <p id="app-status-line" role="status" aria-live="polite">Loading…</p>
     </header>
   </div>
 
@@ -3566,52 +3915,72 @@
   <!-- ===================================================================== -->
   <!-- SCREEN 1: SETUP                                                       -->
   <!-- ===================================================================== -->
-  <section id="intro-screen" class="wm-screen justify-between px-4 py-3 overflow-y-auto thin-scroll is-setup-hidden">
-    <div class="flex items-center justify-between gap-2 pt-0.5">
-      <button type="button" id="btn-setup-home" class="wm-btn-ghost px-2.5 py-1 text-xs">Practice</button>
-      <h2 class="wm-display text-base font-semibold tracking-tight" id="setup-page-title">Meaning</h2>
-    </div>
-    <p id="sync-status-line" class="sync-status-line" aria-live="polite"><span class="sync-status-text">Backup: local only</span></p>
-
-    <div class="setup-deck-seg" role="tablist" aria-label="Deck type">
-      <button type="button" id="deck-smart">Smart</button>
-      <button type="button" id="deck-packs" class="is-on">Packs</button>
-    </div>
-    <div id="smart-deck-list" class="smart-deck-list hidden"></div>
-
-    <div class="setup-packs">
-      <div class="setup-packs-head">
-        <button type="button" class="setup-packs-toggle" id="packs-toggle" aria-expanded="false" aria-controls="pack-grid">
-          <strong>Packs</strong>
-          <span id="pack-selection-summary">1 selected</span>
-        </button>
-        <button type="button" class="setup-clear-btn" id="btn-clear-pack-selection">Clear</button>
+  <section id="intro-screen" class="wm-screen setup-screen px-4 py-2 is-setup-hidden">
+    <div class="setup-main">
+      <div class="flex items-center justify-between gap-2 pt-0.5">
+        <button type="button" id="btn-setup-home" class="wm-btn-ghost px-2.5 py-1 text-xs">Practice</button>
+        <h2 class="wm-display text-base font-semibold tracking-tight" id="setup-page-title">Meaning</h2>
       </div>
-      <div id="pack-stats" class="setup-pack-stats"></div>
-      <div id="pack-grid" class="setup-tree hidden" role="tree" aria-label="Pack tree"></div>
-    </div>
+      <div class="setup-packs" id="setup-packs-panel">
+        <div class="setup-packs-head">
+          <button type="button" class="setup-packs-toggle" id="packs-toggle" aria-expanded="true" aria-controls="pack-grid">
+            <strong>Packs</strong>
+            <span id="pack-selection-summary">1 selected</span>
+          </button>
+          <button type="button" class="setup-clear-btn" id="btn-clear-pack-selection">Clear</button>
+        </div>
+        <div id="pack-grid" class="setup-tree" role="tree" aria-label="Pack tree"></div>
+        <div id="pack-stats" class="setup-pack-stats"></div>
+      </div>
 
-    <div class="setup-scores">
-      <button type="button" class="setup-scores-toggle" id="scores-toggle" aria-expanded="false" aria-controls="scores-clear-panel">Scores</button>
-      <div id="scores-clear-panel" class="setup-scores-panel hidden">
-        <p class="setup-scores-label">Clear scores for selected packs</p>
-        <div class="setup-scores-actions">
-          <button type="button" data-clear-scores="selected:all">All</button>
-          <button type="button" data-clear-scores="selected:sort">Sort</button>
-          <button type="button" data-clear-scores="selected:meaning">Meaning</button>
-          <button type="button" data-clear-scores="selected:plurals">Plurals</button>
+      <div id="setup-config-sheet" class="setup-packs setup-config-sheet hidden" aria-hidden="true">
+        <div class="setup-packs-head">
+          <strong>Game</strong>
+          <span id="setup-config-summary">Meaning</span>
         </div>
-        <p class="setup-scores-label">Clear scores for every word</p>
-        <div class="setup-scores-actions">
-          <button type="button" data-clear-scores="all:all">All</button>
-          <button type="button" data-clear-scores="all:sort">Sort</button>
-          <button type="button" data-clear-scores="all:meaning">Meaning</button>
-          <button type="button" data-clear-scores="all:plurals">Plurals</button>
-        </div>
+        <div id="setup-practice" class="setup-practice meaning"></div>
       </div>
     </div>
 
-    <div id="setup-practice" class="setup-practice meaning"></div>
+    <!--
+The MIT License (MIT)
+
+Copyright (c) 2019-2024 The Bootstrap Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+    <div class="setup-footer" id="setup-footer-config">
+      <button type="button" class="wm-cta" id="btn-config-game">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-sliders" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M11.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M9.05 3a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0V3zM4.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M2.05 8a2.5 2.5 0 0 1 4.9 0H16v1H6.95a2.5 2.5 0 0 1-4.9 0H0V8zm9.45 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m-2.45 1a2.5 2.5 0 0 1 4.9 0H16v1h-2.05a2.5 2.5 0 0 1-4.9 0H0v-1z"/></svg>
+        <span>Config Game …</span>
+      </button>
+    </div>
+    <div class="setup-footer setup-config-actions hidden" id="setup-footer-start">
+      <button type="button" class="setup-config-back" id="btn-config-back" aria-label="Back">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-chevron-left" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/></svg>
+      </button>
+      <button type="button" class="setup-start wm-cta" id="setup-start-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-rocket-takeoff-fill" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.17 9.53c2.307-2.592 3.278-4.684 3.641-6.218.21-.887.214-1.58.16-2.065a3.6 3.6 0 0 0-.108-.563 2 2 0 0 0-.078-.23V.453c-.073-.164-.168-.234-.352-.295a2 2 0 0 0-.16-.045 4 4 0 0 0-.57-.093c-.49-.044-1.19-.03-2.08.188-1.536.374-3.618 1.343-6.161 3.604l-2.4.238h-.006a2.55 2.55 0 0 0-1.524.734L.15 7.17a.512.512 0 0 0 .433.868l1.896-.271c.28-.04.592.013.955.132.232.076.437.16.655.248l.203.083c.196.816.66 1.58 1.275 2.195.613.614 1.376 1.08 2.191 1.277l.082.202c.089.218.173.424.249.657.118.363.172.676.132.956l-.271 1.9a.512.512 0 0 0 .867.433l2.382-2.386c.41-.41.668-.949.732-1.526zm.11-3.699c-.797.8-1.93.961-2.528.362-.598-.6-.436-1.733.361-2.532.798-.799 1.93-.96 2.528-.361s.437 1.732-.36 2.531Z"/><path d="M5.205 10.787a7.6 7.6 0 0 0 1.804 1.352c-1.118 1.007-4.929 2.028-5.054 1.903-.126-.127.737-4.189 1.839-5.18.346.69.837 1.35 1.411 1.925"/></svg>
+        <span>Start Game!</span>
+      </button>
+      <button type="button" class="setup-sprint hidden" id="setup-sprint-btn">Sprint</button>
+    </div>
 
     <div class="hidden">
       <button id="btn-start-game" type="button">Sort</button>
@@ -3624,12 +3993,7 @@
     <div class="hidden">
       <button id="btn-open-bank-intro" type="button">Words</button>
       <span id="tier-summary-pill">0/0/0</span>
-    </div>
-
-    <div class="pb-1">
-      <p id="intro-pool-breakdown" class="text-center text-[10px]" style="color:var(--faint)">
-        0 Mastered · 0 Learned · 0 New
-      </p>
+      <p id="intro-pool-breakdown">0 Mastered · 0 Learned · 0 New</p>
     </div>
   </section>
   </div>
@@ -3669,6 +4033,10 @@
       <input id="words-tab-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search word or meaning…"
         class="w-full rounded-xl border px-3 py-2 text-sm outline-none"
         style="color:var(--ink);border-color:var(--line-strong);background:var(--surface)" />
+      <div id="words-tab-mode" class="word-list-mode" role="group" aria-label="Word list grouping">
+        <button type="button" data-word-list-mode="pack" class="is-on" aria-pressed="true">By Pack</button>
+        <button type="button" data-word-list-mode="word" aria-pressed="false">By Word</button>
+      </div>
       <p id="words-tab-count" class="home-foot" style="text-align:left;margin:0.45rem 0">Tap a deck · tap a word for dictionary</p>
       <div id="words-tab-list" class="wm-selectable space-y-1.5"></div>
     </div>
@@ -3828,8 +4196,9 @@
         </div>
       </div>
       <div id="meaning-gotit-actions" class="hidden">
-        <button id="btn-meaning-gotit" type="button" class="w-full py-3 px-4 rounded-full text-sm font-bold transition active:scale-[0.99]" style="background:var(--ink);color:var(--on-ink)">
-          Next question
+        <button id="btn-meaning-gotit" type="button" class="wm-cta">
+          <span>Next question</span>
+          <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" class="bi bi-chevron-right" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></svg>
         </button>
       </div>
       <div id="meaning-override-actions" class="hidden wm-meaning-override">
@@ -4065,6 +4434,10 @@
             class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-400"
             style="color:var(--ink)" />
         </div>
+        <div id="bank-list-mode" class="word-list-mode" role="group" aria-label="Word list grouping">
+          <button type="button" data-word-list-mode="pack" class="is-on" aria-pressed="true">By Pack</button>
+          <button type="button" data-word-list-mode="word" aria-pressed="false">By Word</button>
+        </div>
         <!-- Legacy filters kept in DOM for state sync; hidden in lean bank UI -->
         <div id="bank-filters-pack-sort" class="hidden flex items-center gap-2">
           <label class="sr-only" for="bank-pack-filter">Pack</label>
@@ -4152,8 +4525,8 @@
   <script>
     (function () {
       function show(msg) {
-        var line = document.getElementById('intro-build-line');
-        if (line) line.textContent = 'German grammar sort · ' + msg;
+        var line = document.getElementById('app-status-line');
+        if (line) line.textContent = msg;
       }
       window.__wortShowBootError = show;
       // file:// cannot load ES modules in Safari
@@ -4180,7 +4553,7 @@
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261222-nav11').catch((err) => {
+    import('./js/wort2-app.js?v=20261223-cta2').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));

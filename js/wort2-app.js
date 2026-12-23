@@ -77,8 +77,8 @@ import {
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
 
 document.documentElement.dataset.wortBoot = 'loading';
-const __wortBootLine = document.getElementById('intro-build-line');
-if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading…';
+const __wortBootLine = document.getElementById('app-status-line');
+if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
 
     // Immediately clear stuck overlays (Safari can leave `hidden`+`flex` visible).
     ['translation-popover', 'session-report-modal', 'word-bank-modal', 'pack-skyline-modal', 'confirm-toast', 'sync-blocking-overlay', 'sync-seed-modal', 'pool-exhausted-panel'].forEach((id) => {
@@ -232,6 +232,34 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     /** Sentinel pack id for the dynamic global My Pack. */
     const USER_PACK_ID = 'user';
     const VOCAB_BY_ID = new Map(VOCAB_DATA.map((w) => [w.id, w]));
+    const PLURAL_ID_BY_NOUN = new Map();
+    for (const w of VOCAB_DATA) {
+      if (w.domain === 'plurals' && w.genderSourceId) PLURAL_ID_BY_NOUN.set(w.genderSourceId, w.id);
+    }
+
+    /** Meaning scores live on the noun row; plural rows point at that noun. */
+    function meaningCanonId(wordId) {
+      const word = VOCAB_BY_ID.get(wordId);
+      return word?.genderSourceId || wordId;
+    }
+
+    function meaningCanonWord(word) {
+      if (word?.domain === 'plurals' && word.genderSourceId) {
+        return VOCAB_BY_ID.get(word.genderSourceId) || word;
+      }
+      return word;
+    }
+
+    function skillScoreId(wordId, skill) {
+      const word = VOCAB_BY_ID.get(wordId);
+      if (!word || !wordId) return wordId;
+      if (skill === 'meaning' || skill === 'meaningType') return word.genderSourceId || wordId;
+      if (skill === 'pluralRecognize' || skill === 'pluralProduce') {
+        if (word.domain === 'plurals') return wordId;
+        return PLURAL_ID_BY_NOUN.get(wordId) || wordId;
+      }
+      return wordId;
+    }
 
     let wort2Sync = null;
     let syncStatusInfo = {
@@ -494,8 +522,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       const text = formatSyncStatus(syncStatusInfo);
       const visual = syncVisualState(syncStatusInfo);
-      paintSyncStatusTarget(document.getElementById('sync-status-line'), text, visual);
       paintSyncStatusTarget(document.getElementById('sync-menu-status'), text, visual);
+      paintHeaderStatus();
       paintSyncStatusTarget(document.getElementById('sync-session-status'), text, visual);
       paintPlaySyncButtons(visual);
       if (syncStatusInfo.phase === 'choosing') {
@@ -700,14 +728,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function syncNoteCurrentScore(wordId, skill) {
       if (!wort2Sync || !wordId || !skill) return;
       let value = 0;
-      if (skill === 'sort') value = appState.scores[wordId] ?? 0;
-      else if (skill === 'meaning') value = appState.meaningScores[wordId] ?? 0;
-      else if (skill === 'meaningType') value = appState.meaningTypeScores[wordId] ?? 0;
-      else if (skill === 'pluralRecognize') value = appState.pluralRecognizeScores[wordId] ?? 0;
-      else if (skill === 'pluralProduce') value = appState.pluralProduceScores[wordId] ?? 0;
-      else if (skill === 'picture') value = appState.pictureScores[wordId] ?? 0;
+      const scoreId = skillScoreId(wordId, skill);
+      if (skill === 'sort') value = appState.scores[scoreId] ?? 0;
+      else if (skill === 'meaning') value = appState.meaningScores[scoreId] ?? 0;
+      else if (skill === 'meaningType') value = appState.meaningTypeScores[scoreId] ?? 0;
+      else if (skill === 'pluralRecognize') value = appState.pluralRecognizeScores[scoreId] ?? 0;
+      else if (skill === 'pluralProduce') value = appState.pluralProduceScores[scoreId] ?? 0;
+      else if (skill === 'picture') value = appState.pictureScores[scoreId] ?? 0;
       else return;
-      wort2Sync.noteScore(wordId, skill, value);
+      wort2Sync.noteScore(scoreId, skill, value);
     }
     const MAX_SCORE = SRS_MAX_SCORE;
     const GRADUATION_RATIO = SRS_GRADUATION_RATIO; // 75% Learned marks a pack complete
@@ -741,6 +770,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       sortMode: 'srs',   // 'low' | 'srs' | 'oldest' — word order within selected packs
       setupDeckType: 'packs', // 'packs' | 'smart'
       setupSmartId: 'hot',    // 'hot' | 'cold' | 'wrong'
+      setupSmartIds: [],      // selected dynamic packs
       soundEnabled: true,
       speechEnabled: true,
       streak: 0,
@@ -788,8 +818,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let bankSmartId = null;
     /** Domain used by a pack word-list preview. `all` means My Pack across domains. */
     let bankPackDomain = null;
-    let setupPacksOpen = false;
-    const setupOpenGroups = new Set(['A1']);
+    let setupPacksOpen = true;
+    let setupConfigOpen = false;
+    const setupOpenGroups = new Set(['Dynamic Packs', 'A1']);
     let setupScoreGlyph = 'petals';
     let setupPractice = 'meaning';
     let appTab = 'practice';
@@ -797,6 +828,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let progressLane = 'read';
     let wordsTabQuery = '';
     let wordsTabExpandedPackId = null;
+    let wordListGroupMode = 'pack'; // 'pack' | 'word'
     const BANK_PAGE_SIZE = 40;
     /** One-shot Bank → practice: force these into the next generateRound(). */
     let practiceFocus = null;     // { focusId, relatedIds: string[] } | null
@@ -1410,14 +1442,40 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
       // Migrate: Learned+ meaning scores already left first-look behind.
       VOCAB_DATA.forEach((item) => {
-        const ms = appState.meaningScores?.[item.id];
+        const canon = item.genderSourceId || item.id;
+        const nounScore = appState.meaningScores?.[canon];
+        const rowScore = appState.meaningScores?.[item.id];
+        if (item.genderSourceId && typeof rowScore === 'number') {
+          appState.meaningScores[canon] = Math.max(Number(nounScore) || 0, rowScore);
+        }
+        const typeNoun = appState.meaningTypeScores?.[canon];
+        const typeRow = appState.meaningTypeScores?.[item.id];
+        if (item.genderSourceId && typeof typeRow === 'number') {
+          appState.meaningTypeScores[canon] = Math.max(Number(typeNoun) || 0, typeRow);
+        }
+        if (item.genderSourceId && appState.meaningBootstrapped?.[item.id]) {
+          appState.meaningBootstrapped[canon] = true;
+        }
+        if (item.genderSourceId && appState.meaningLastSeenAt?.[item.id]) {
+          appState.meaningLastSeenAt[canon] = Math.max(
+            Number(appState.meaningLastSeenAt[canon]) || 0,
+            Number(appState.meaningLastSeenAt[item.id]) || 0,
+          );
+        }
+        const ms = appState.meaningScores?.[canon];
         if (typeof ms === 'number' && ms >= 3) {
-          appState.meaningBootstrapped[item.id] = true;
+          appState.meaningBootstrapped[canon] = true;
         }
       });
       appState.sortMode = normalizeSortMode(appState.sortMode);
-      if (appState.setupDeckType !== 'smart') appState.setupDeckType = 'packs';
       if (!['hot', 'cold', 'wrong'].includes(appState.setupSmartId)) appState.setupSmartId = 'hot';
+      if (!Array.isArray(appState.setupSmartIds) || (!appState.setupSmartIds.length && appState.setupDeckType === 'smart')) {
+        appState.setupSmartIds =
+          appState.setupDeckType === 'smart' ? [appState.setupSmartId] : [];
+      }
+      appState.setupSmartIds = ['hot', 'cold', 'wrong'].filter((id) => appState.setupSmartIds.includes(id));
+      appState.setupDeckType = appState.setupSmartIds.length ? 'smart' : 'packs';
+      if (appState.setupSmartIds.length) appState.setupSmartId = appState.setupSmartIds[0];
 
       PACK_DOMAINS.forEach((dom) => {
         const validIds = new Set((LEVEL_DEFINITIONS[dom] || []).map((l) => l.id));
@@ -2616,8 +2674,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return out;
     }
 
+    function selectedSmartIds() {
+      const ids = Array.isArray(appState.setupSmartIds) ? appState.setupSmartIds : [];
+      return ['hot', 'cold', 'wrong'].filter((id) => ids.includes(id));
+    }
+
     function smartDeckActive() {
-      return appState.setupDeckType === 'smart';
+      return selectedSmartIds().length > 0;
+    }
+
+    function setSelectedSmartIds(ids) {
+      appState.setupSmartIds = ['hot', 'cold', 'wrong'].filter((id) => ids.includes(id));
+      appState.setupDeckType = appState.setupSmartIds.length ? 'smart' : 'packs';
+      if (appState.setupSmartIds.length) appState.setupSmartId = appState.setupSmartIds[0];
     }
 
     function setupAllPackWords() {
@@ -2627,12 +2696,12 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function setupScopeWords() {
-      if (smartDeckActive() && !setupSelectedKeys().size) return setupAllPackWords();
+      if (smartDeckActive()) return setupAllPackWords();
       return setupSelectedWords();
     }
 
     function packSetForPool(domain) {
-      if (smartDeckActive() && !setupSelectedKeys().size) {
+      if (smartDeckActive()) {
         return new Set(
           normalizeSelectedPackList([
             ...(LEVEL_DEFINITIONS[domain] || []).map((level) => level.id),
@@ -2643,34 +2712,55 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return getSelectedPackSet(domain);
     }
 
+    function smartDeckCount(smartId) {
+      return applySmartDeckFilter(setupUniqueWords(setupAllPackWords()), {
+        forMeaning: setupPractice === 'meaning',
+        smartIds: [smartId],
+      }).length;
+    }
+
+    function smartDeckRowsHtml() {
+      const mode = setupPractice === 'meaning' ? 'meaning' : 'sort';
+      return SMART_DECKS[mode]
+        .map((deck) => {
+          const on = selectedSmartIds().includes(deck.id);
+          return `<button type="button" class="setup-tree-pack${on ? ' is-on' : ''}" role="treeitem" aria-selected="${on}" data-smart="${deck.id}" title="Tap to select · long-press for words">
+            <span class="setup-tree-check" aria-hidden="true">${on ? '✓' : ''}</span>
+            <span>${escapeBankHtml(deck.title)}</span>
+            <small>${smartDeckCount(deck.id)}</small>
+          </button>`;
+        })
+        .join('');
+    }
+
     function lastPracticeAt(wordId, forMeaning) {
+      const meaningId = meaningCanonId(wordId);
       if (forMeaning) {
-        return appState.meaningLastSeenAt?.[wordId] || appState.lastSeenAt?.[wordId] || 0;
+        return appState.meaningLastSeenAt?.[meaningId] || appState.lastSeenAt?.[wordId] || 0;
       }
-      return appState.lastSeenAt?.[wordId] || appState.meaningLastSeenAt?.[wordId] || 0;
+      return appState.lastSeenAt?.[wordId] || appState.meaningLastSeenAt?.[meaningId] || 0;
     }
 
     function wordHasRecentMiss(wordId, forMeaning) {
+      const meaningId = meaningCanonId(wordId);
       if (forMeaning) {
         return !!(
-          appState.meaningLastMissAt?.[wordId] ||
-          typeof appState.meaningLastMissRound?.[wordId] === 'number' ||
+          appState.meaningLastMissAt?.[meaningId] ||
+          typeof appState.meaningLastMissRound?.[meaningId] === 'number' ||
           appState.lastMissAt?.[wordId]
         );
       }
       return !!(
         appState.lastMissAt?.[wordId] ||
         typeof appState.lastMissRound?.[wordId] === 'number' ||
-        appState.meaningLastMissAt?.[wordId]
+        appState.meaningLastMissAt?.[meaningId]
       );
     }
 
-    function applySmartDeckFilter(pool, { forMeaning = false } = {}) {
-      if (!smartDeckActive() || !pool?.length) return pool || [];
+    function smartDeckWords(pool, smartId, forMeaning) {
       const getScore = forMeaning
         ? (id) => meaningLaneScore(id)
         : (id) => appState.scores?.[id] ?? 0;
-      const smartId = appState.setupSmartId;
       if (smartId === 'hot') {
         const working = selectLearningWorkingSetIds(pool, getScore, LEARNING_WORKING_SET_CAP);
         return pool.filter((w) => working.has(w.id));
@@ -2687,8 +2777,28 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return ranked.slice(0, Math.min(18, ranked.length));
     }
 
+    function applySmartDeckFilter(pool, { forMeaning = false, smartIds = null } = {}) {
+      if (!pool?.length) return pool || [];
+      const ids = smartIds || (smartDeckActive() ? selectedSmartIds() : []);
+      if (!ids.length) return pool;
+      const seen = new Set();
+      const out = [];
+      for (const smartId of ids) {
+        for (const word of smartDeckWords(pool, smartId, forMeaning)) {
+          const key = word.genderSourceId || word.id;
+          if (seen.has(key) || seen.has(word.id)) continue;
+          seen.add(key);
+          seen.add(word.id);
+          out.push(word);
+        }
+      }
+      return out;
+    }
+
     function setupPracticeWords(practiceId = setupPractice) {
-      return applySmartDeckFilter(setupUniqueWords(setupScopeWords()), {
+      const scoped = setupUniqueWords(setupScopeWords());
+      const words = practiceId === 'meaning' ? scoped.map((w) => meaningCanonWord(w)) : scoped;
+      return applySmartDeckFilter(setupUniqueWords(words), {
         forMeaning: practiceId === 'meaning',
       });
     }
@@ -2725,7 +2835,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function meaningTypeEligibleWords(words) {
-      return (words || []).filter((w) => (appState.meaningScores?.[w.id] ?? 0) >= 3);
+      return (words || []).filter((w) => (appState.meaningScores?.[meaningCanonId(w.id)] ?? 0) >= 3);
     }
 
     function meaningLaneWords(words) {
@@ -2760,8 +2870,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function meaningLaneScore(wordId) {
-      if (meaningFocus() === 'type') return appState.meaningTypeScores?.[wordId] ?? 0;
-      return appState.meaningScores?.[wordId] ?? 0;
+      const scoreId = meaningCanonId(wordId);
+      if (meaningFocus() === 'type') return appState.meaningTypeScores?.[scoreId] ?? 0;
+      return appState.meaningScores?.[scoreId] ?? 0;
     }
 
     function sessionCountsMeaningSkill(skill) {
@@ -2772,7 +2883,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function typeFocusUnlocked(words = setupEligibleWords('meaning')) {
-      return (words || []).some((w) => (appState.meaningScores?.[w.id] ?? 0) >= 3);
+      return (words || []).some((w) => (appState.meaningScores?.[meaningCanonId(w.id)] ?? 0) >= 3);
     }
 
     function setupProgressScore(word, practiceId = setupPractice) {
@@ -2841,12 +2952,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function wordScoreVector(id) {
+      const meaningId = skillScoreId(id, 'meaning');
+      const pluralId = skillScoreId(id, 'pluralRecognize');
       return [
         appState.scores?.[id] ?? 0,
-        appState.meaningScores?.[id] ?? 0,
-        appState.meaningTypeScores?.[id] ?? 0,
-        appState.pluralRecognizeScores?.[id] ?? 0,
-        appState.pluralProduceScores?.[id] ?? 0,
+        appState.meaningScores?.[meaningId] ?? 0,
+        appState.meaningTypeScores?.[meaningId] ?? 0,
+        appState.pluralRecognizeScores?.[pluralId] ?? 0,
+        appState.pluralProduceScores?.[pluralId] ?? 0,
       ];
     }
 
@@ -2876,7 +2989,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const id = word?.id;
       if (!id) return false;
       return !!(
-        appState.meaningLastSeenAt?.[id] ||
+        appState.meaningLastSeenAt?.[meaningCanonId(id)] ||
         appState.lastSeenAt?.[id] ||
         appState.introduced?.[id]
       );
@@ -3149,7 +3262,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         const prev = byKey.get(key);
         if (!prev || (prev.domain === 'plurals' && w.domain !== 'plurals')) byKey.set(key, w);
       }
-      return [...byKey.values()];
+      return [...byKey.values()].map((w) => meaningCanonWord(w));
     }
 
     function needsBootstrapSprint(domain) {
@@ -3192,7 +3305,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     let audioCtx = null;
     let cachedEnglishVoice = null;
     let cachedGermanVoice = null;
-    const APP_STATUS_OK = 'German grammar sort · js ok nav-shell1';
+    let headerStatusMsg = 'Loading JS…';
+    let headerStatusSticky = false;
     let speechUnlocked = false;
     let speakAfterCancel = false;
     let piperSpeakGen = 0;
@@ -3251,18 +3365,42 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }, 4200);
     }
 
-    /** Top-left brand subtitle + floating pill (download / ready / speaking). */
-    function setAppStatus(msg, { sticky = false } = {}) {
-      const bootLine = document.getElementById('intro-build-line');
-      if (bootLine) {
-        bootLine.textContent = msg || APP_STATUS_OK;
+    function paintHeaderStatus() {
+      const line = document.getElementById('app-status-line');
+      if (!line) return;
+      if (headerStatusMsg) {
+        line.textContent = headerStatusMsg;
+        return;
       }
+      line.textContent = formatSyncStatus(syncStatusInfo);
+    }
+
+    /** Header status line, plus the in-play status line and floating pill. */
+    function setAppStatus(msg, { sticky = false } = {}) {
+      headerStatusMsg = msg || '';
+      headerStatusSticky = !!sticky && !!msg;
+      paintHeaderStatus();
       const gameLine = document.getElementById('game-status-line');
       if (gameLine) {
         gameLine.textContent = msg || '';
       }
-      if (msg) setVoiceStatus(msg);
-      else if (!sticky) setVoiceStatus('');
+      if (document.body.classList.contains('is-playing')) {
+        if (msg) setVoiceStatus(msg);
+        else if (!sticky) setVoiceStatus('');
+      } else {
+        setVoiceStatus('');
+      }
+      if (msg && !sticky) {
+        if (voiceStatusTimer) clearTimeout(voiceStatusTimer);
+        voiceStatusTimer = setTimeout(() => {
+          if (!headerStatusSticky && headerStatusMsg === msg) {
+            headerStatusMsg = '';
+            paintHeaderStatus();
+          }
+          setVoiceStatus('');
+          voiceStatusTimer = null;
+        }, 4200);
+      }
     }
 
     function piperProgressLabel(info) {
@@ -4710,7 +4848,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // 4b. MEANING MODE (SEPARATE SCORE LANE)
     // =========================================================================
     function getMeaningScore(wordId) {
-      return appState.meaningScores[wordId] ?? 0;
+      return appState.meaningScores[meaningCanonId(wordId)] ?? 0;
     }
 
     function skillScoreMap(skill) {
@@ -4725,7 +4863,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function getSkillScore(wordId, skill) {
       const map = skillScoreMap(skill);
       if (!map || typeof map !== 'object') return 0;
-      return map[wordId] ?? 0;
+      return map[skillScoreId(wordId, skill)] ?? 0;
     }
 
     function skillForMeaningCard(card = meaningState?.card) {
@@ -4786,9 +4924,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function isMeaningBootstrapped(wordId) {
       if (!wordId) return false;
-      if (appState.meaningBootstrapped?.[wordId]) return true;
+      const scoreId = meaningCanonId(wordId);
+      if (appState.meaningBootstrapped?.[scoreId]) return true;
       // Learned+ implies first-look already happened.
-      return getMeaningScore(wordId) >= 3;
+      return getMeaningScore(scoreId) >= 3;
     }
 
     function markMeaningBootstrapped(wordId) {
@@ -4796,7 +4935,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!appState.meaningBootstrapped || typeof appState.meaningBootstrapped !== 'object') {
         appState.meaningBootstrapped = {};
       }
-      appState.meaningBootstrapped[wordId] = true;
+      appState.meaningBootstrapped[meaningCanonId(wordId)] = true;
     }
 
     function startMeaningSession() {
@@ -5525,21 +5664,23 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const nowTs = Date.now();
       const roundN = (appState.roundsPlayed ?? 0) + 1;
       appState.roundsPlayed = roundN;
-      appState.meaningLastSeenAt[wordObj.id] = nowTs;
+      const seenId = meaningCanonId(wordObj.id);
+      appState.meaningLastSeenAt[seenId] = nowTs;
       if (!correct) {
-        appState.meaningLastMissAt[wordObj.id] = nowTs;
-        appState.meaningLastMissRound[wordObj.id] = roundN;
+        appState.meaningLastMissAt[seenId] = nowTs;
+        appState.meaningLastMissRound[seenId] = roundN;
       }
     }
 
     function applyMeaningScoreDelta(wordObj, correct, { silent = false } = {}) {
       const skill = skillForMeaningCard();
       const map = skillScoreMap(skill);
+      const scoreId = skillScoreId(wordObj.id, skill);
       const prev = getSkillScore(wordObj.id, skill);
       const next = correct
         ? Math.min(MAX_SCORE, prev + 1)
         : Math.max(0, prev - 1);
-      map[wordObj.id] = next;
+      map[scoreId] = next;
       recordMeaningExposure(wordObj, correct);
       if (!silent) {
         queueMeaningResultSound(correct ? 'correct' : 'wrong');
@@ -5554,9 +5695,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function setMeaningScoreAbsolute(wordObj, nextScore, { correct, play } = {}) {
       const skill = skillForMeaningCard();
       const map = skillScoreMap(skill);
+      const scoreId = skillScoreId(wordObj.id, skill);
       const prev = getSkillScore(wordObj.id, skill);
       const next = Math.max(0, Math.min(MAX_SCORE, nextScore));
-      map[wordObj.id] = next;
+      map[scoreId] = next;
       recordMeaningExposure(wordObj, !!correct);
       if (play === 'correct' || play === 'wrong') queueMeaningResultSound(play);
       else if (play === 'sort') playSound('sort');
@@ -8736,8 +8878,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function progressLaneScore(lane, wordId) {
-      if (lane === 'type') return appState.meaningTypeScores?.[wordId] ?? 0;
-      if (lane === 'read') return appState.meaningScores?.[wordId] ?? 0;
+      if (lane === 'type') return appState.meaningTypeScores?.[meaningCanonId(wordId)] ?? 0;
+      if (lane === 'read') return appState.meaningScores?.[meaningCanonId(wordId)] ?? 0;
       return appState.scores?.[wordId] ?? 0;
     }
 
@@ -8861,6 +9003,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         setupPractice = 'gender';
       }
       appState.setupPractice = setupPractice;
+      setSetupConfigOpen(false);
       saveState();
       showScreen('intro');
     }
@@ -8874,32 +9017,27 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const statsEl = document.getElementById('pack-stats');
       const toggle = document.getElementById('packs-toggle');
       if (packSummary) {
-        packSummary.textContent = selected.size
-          ? `${selected.size} selected`
-          : smartDeckActive()
-            ? 'All packs'
-            : '0 selected';
+        const selectedCount = smartDeckActive() ? selectedSmartIds().length : selected.size;
+        packSummary.textContent = `${selectedCount} selected`;
       }
       const clearSelection = document.getElementById('btn-clear-pack-selection');
-      if (clearSelection) clearSelection.disabled = selected.size === 0;
-      const selectedScoreButtons = document.querySelectorAll('[data-clear-scores^="selected:"]');
-      selectedScoreButtons.forEach((btn) => {
-        btn.disabled = selected.size === 0;
-      });
+      if (clearSelection) clearSelection.disabled = selected.size === 0 && !smartDeckActive();
       if (toggle) toggle.setAttribute('aria-expanded', String(setupPacksOpen));
+      syncMenuClearScores();
       const unique = setupUniqueWords(setupSelectedWords());
       const progressWords = setupProgressPool(setupPractice);
       const packProgress = countSetupProgress(progressWords);
       const progressName = setupProgressLabel();
       if (statsEl) {
-        statsEl.classList.toggle('hidden', setupPacksOpen);
         const packWord = selected.size === 1 ? 'pack' : 'packs';
-        const summary = selected.size
-          ? `${selected.size} ${packWord} · ${progressWords.length} words · ${progressName}: ${packProgress.learned + packProgress.mastered} learned · ${packProgress.mastered} mastered`
-          : smartDeckActive()
-            ? `All packs · ${progressWords.length} words · ${progressName}: ${packProgress.learned + packProgress.mastered} learned · ${packProgress.mastered} mastered`
+        const summary = smartDeckActive()
+          ? `${selectedSmartIds().length} selected · ${progressWords.length} words · ${progressName}: ${packProgress.learned + packProgress.mastered} learned · ${packProgress.mastered} mastered`
+          : selected.size
+            ? `${selected.size} ${packWord} · ${progressWords.length} words · ${progressName}: ${packProgress.learned + packProgress.mastered} learned · ${packProgress.mastered} mastered`
             : 'No packs selected';
-        const aggregate = selected.size ? scoreGlyphHtml(averageDisplayScore(unique), 42) : '';
+        const aggregate = smartDeckActive() || selected.size
+          ? scoreGlyphHtml(averageDisplayScore(setupUniqueWords(setupScopeWords())), 42)
+          : '<span class="setup-pack-stats-glyph" aria-hidden="true"></span>';
         statsEl.innerHTML = `<span>${summary}</span>${aggregate}`;
         statsEl.title = `${progressName} progress for the selected packs. Learned includes Mastered.`;
       }
@@ -8907,9 +9045,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const scroll = packGrid.scrollTop;
       packGrid.className = 'setup-tree thin-scroll';
       packGrid.classList.toggle('hidden', !setupPacksOpen);
-      packGrid.innerHTML = SETUP_GROUPS.map(([group, label]) => {
+      const dynamicOpen = setupOpenGroups.has('Dynamic Packs');
+      const dynamicOn = selectedSmartIds().length;
+      const dynamicGroup = `<div class="setup-tree-group" role="treeitem" aria-expanded="${dynamicOpen}">
+          <button type="button" class="setup-tree-toggle" data-group="Dynamic Packs">
+            <span class="caret">${dynamicOpen ? '▾' : '▸'}</span>
+            <span>Dynamic Packs</span>
+            <small>${dynamicOn ? `${dynamicOn}/` : ''}3</small>
+          </button>
+          ${dynamicOpen ? `<div class="setup-tree-children" role="group">${smartDeckRowsHtml()}</div>` : ''}
+        </div>`;
+      packGrid.innerHTML = dynamicGroup + SETUP_GROUPS.map(([group, label]) => {
         const list = packs.filter((p) => p.group === group);
-        const active = list.filter((p) => selected.has(p.key)).length;
+        const active = smartDeckActive() ? 0 : list.filter((p) => selected.has(p.key)).length;
         const open = setupOpenGroups.has(group);
         return `<div class="setup-tree-group" role="treeitem" aria-expanded="${open}">
           <button type="button" class="setup-tree-toggle" data-group="${escapeBankHtml(group)}">
@@ -8921,7 +9069,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             open
               ? `<div class="setup-tree-children" role="group">${list
                   .map((pack) => {
-                    const on = selected.has(pack.key);
+                    const on = !smartDeckActive() && selected.has(pack.key);
                     const hint =
                       pack.key === 'user'
                         ? 'Tap to toggle · long-press to browse selected words'
@@ -8944,47 +9092,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return smartDeckActive() || setupSelectedKeys().size > 0;
     }
 
-    function renderSmartDecks() {
-      const list = document.getElementById('smart-deck-list');
-      const smartBtn = document.getElementById('deck-smart');
-      const packsBtn = document.getElementById('deck-packs');
-      if (smartBtn) smartBtn.classList.toggle('is-on', smartDeckActive());
-      if (packsBtn) packsBtn.classList.toggle('is-on', !smartDeckActive());
-      if (!list) return;
-      list.classList.toggle('hidden', !smartDeckActive());
-      if (!smartDeckActive()) {
-        list.innerHTML = '';
-        return;
-      }
-      const mode = setupPractice === 'meaning' ? 'meaning' : 'sort';
-      const forMeaning = mode === 'meaning';
-      const scoped = setupUniqueWords(setupScopeWords());
-      const decks = SMART_DECKS[mode];
-      list.innerHTML = decks
-        .map((deck) => {
-          const prev = appState.setupSmartId;
-          appState.setupSmartId = deck.id;
-          let count = 0;
-          try {
-            count = applySmartDeckFilter(scoped, { forMeaning }).length;
-          } finally {
-            appState.setupSmartId = prev;
-          }
-          const on = appState.setupSmartId === deck.id;
-          return `<button type="button" class="smart-deck-card${on ? ' is-selected' : ''}" data-smart="${deck.id}" title="Tap to select · long-press for words">
-            <span class="smart-deck-left">
-              <span class="smart-icon">${SMART_ICONS[deck.id]}</span>
-              <span>
-                <span class="smart-deck-title">${escapeBankHtml(deck.title)}</span>
-                <span class="smart-deck-sub">${escapeBankHtml(deck.sub)}</span>
-              </span>
-            </span>
-            <span class="smart-deck-tag">${count}</span>
-          </button>`;
-        })
-        .join('');
-    }
-
     function renderSetupPractice() {
       const hero = document.getElementById('setup-practice');
       if (!hero) return;
@@ -9002,7 +9109,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         for (const w of eligible) if (mix[w.trait] != null) mix[w.trait] += 1;
         meta = `<span class="mix">Akk ${mix.Akk} · Dat ${mix.Dat}${mix.Zwei ? ` · Both ${mix.Zwei}` : ''}</span>`;
       }
-      const current = SETUP_PRACTICES.find((p) => p.id === setupPractice) || SETUP_PRACTICES[0];
       const gamesOff = !setupCanPractice();
       if (setupPractice === 'meaning' && meaningFocus() === 'type' && !typeFocusUnlocked(eligible)) {
         appState.meaningFocus = 'mix';
@@ -9036,11 +9142,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const packWord = selected.size === 1 ? 'pack' : 'packs';
       const mode = SORT_MODES.has(appState.sortMode) ? appState.sortMode : 'srs';
       const scopeLabel = smartDeckActive()
-        ? selected.size
-          ? `${selected.size} ${packWord} · ${eligible.length} words`
-          : `All packs · ${eligible.length} words`
+        ? `${selectedSmartIds().length} selected · ${eligible.length} words`
         : `${selected.size} ${packWord} · ${eligible.length} words`;
       hero.className = `setup-practice ${setupPractice}`;
+      const configSummary = document.getElementById('setup-config-summary');
+      if (configSummary) {
+        const practiceName = SETUP_PRACTICES.find((p) => p.id === setupPractice)?.title || 'Game';
+        configSummary.textContent = practiceName;
+      }
       hero.innerHTML = `
         <p class="setup-practice-summary">${scopeLabel}</p>
         ${activeCapLine}
@@ -9059,17 +9168,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         </div>
         <p class="setup-order-hint">${escapeBankHtml(SORT_MODE_CAPTIONS[mode] || '')}</p>
         <div class="setup-practice-meta">${meta}</div>
-        <div class="setup-cta">
-          <button type="button" class="setup-start" id="setup-start-btn" ${note ? 'disabled' : ''}>
-            <span>Start ${escapeBankHtml(current.title)}</span>
-          </button>
-          ${
-            setupPractice === 'gender'
-              ? `<button type="button" class="setup-sprint" id="setup-sprint-btn" ${note ? 'disabled' : ''}>Sprint</button>`
-              : ''
-          }
-        </div>
       `;
+      const startBtn = document.getElementById('setup-start-btn');
+      if (startBtn) startBtn.disabled = !!note;
+      const sprintBtn = document.getElementById('setup-sprint-btn');
+      if (sprintBtn) {
+        sprintBtn.classList.toggle('hidden', setupPractice !== 'gender');
+        sprintBtn.disabled = !!setupMissingNote('gender');
+      }
     }
 
     function prepareSetupPractice(practice) {
@@ -9089,7 +9195,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     function updateHeaderAndLegend() {
       ensureSetupPackKeys();
       renderSetupTree();
-      renderSmartDecks();
       renderSetupPractice();
       renderPracticeHome();
       renderProgressTab();
@@ -9413,6 +9518,25 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       if (!btn || !panel) return;
       panel.hidden = !open;
       btn.setAttribute('aria-expanded', String(!!open));
+      const backdrop = document.getElementById('brand-menu-backdrop');
+      if (backdrop) {
+        backdrop.hidden = !open;
+        backdrop.classList.toggle('hidden', !open);
+      }
+      if (!open) resetMenuClearScores();
+    }
+
+    function setSetupConfigOpen(open) {
+      setupConfigOpen = !!open;
+      const packs = document.getElementById('setup-packs-panel');
+      const sheet = document.getElementById('setup-config-sheet');
+      const footerConfig = document.getElementById('setup-footer-config');
+      const footerStart = document.getElementById('setup-footer-start');
+      packs?.classList.toggle('hidden', setupConfigOpen);
+      sheet?.classList.toggle('hidden', !setupConfigOpen);
+      sheet?.setAttribute('aria-hidden', setupConfigOpen ? 'false' : 'true');
+      footerConfig?.classList.toggle('hidden', setupConfigOpen);
+      footerStart?.classList.toggle('hidden', !setupConfigOpen);
     }
 
     function syncSortModeUI() {
@@ -9693,14 +9817,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       let packPress = null;
       let suppressPackClick = false;
       tree.addEventListener('contextmenu', (ev) => {
-        if (ev.target.closest('[data-pack]')) ev.preventDefault();
+        if (ev.target.closest('[data-pack], [data-smart]')) ev.preventDefault();
       });
       tree.addEventListener('pointerdown', (ev) => {
-        const packBtn = ev.target.closest('[data-pack]');
+        const packBtn = ev.target.closest('[data-pack], [data-smart]');
         if (!packBtn) return;
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         packPress = {
-          key: packBtn.dataset.pack,
+          key: packBtn.dataset.pack || null,
+          smart: packBtn.dataset.smart || null,
           id: ev.pointerId,
           x: ev.clientX,
           y: ev.clientY,
@@ -9726,7 +9851,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (packPress.timer) clearTimeout(packPress.timer);
         if (packPress.long) {
           suppressPackClick = true;
-          openSetupPackWords(packPress.key);
+          if (packPress.smart) openSetupSmartWords(packPress.smart);
+          else openSetupPackWords(packPress.key);
+          setTimeout(() => {
+            suppressPackClick = false;
+          }, 400);
         }
         packPress = null;
       };
@@ -9751,12 +9880,26 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           renderSetupTree();
           return;
         }
+        const smartBtn = ev.target.closest('[data-smart]');
+        if (smartBtn) {
+          const id = smartBtn.dataset.smart;
+          const next = new Set(selectedSmartIds());
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          setSelectedSmartIds([...next]);
+          saveState();
+          updateHeaderAndLegend();
+          return;
+        }
         const packBtn = ev.target.closest('[data-pack]');
         if (!packBtn) return;
         ensureSetupPackKeys();
         const key = packBtn.dataset.pack;
         const next = new Set(appState.setupPackKeys || []);
-        if (next.has(key)) next.delete(key);
+        if (smartDeckActive()) {
+          setSelectedSmartIds([]);
+          next.add(key);
+        } else if (next.has(key)) next.delete(key);
         else next.add(key);
         appState.setupPackKeys = [...next];
         syncSelectedPacksFromSetup();
@@ -9795,25 +9938,35 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         updateHeaderAndLegend();
         return;
       }
-      if (ev.target.closest('#setup-start-btn')) {
-        if (setupMissingNote(setupPractice)) return;
-        prepareSetupPractice(setupPractice);
-        void guardPlayWithPeerSync(() => {
-          if (setupPractice === 'meaning') {
-            document.getElementById('btn-start-meaning')?.click();
-          } else {
-            document.getElementById('btn-start-game')?.click();
-          }
-        });
-        return;
-      }
-      if (ev.target.closest('#setup-sprint-btn')) {
-        if (setupMissingNote('gender')) return;
-        prepareSetupPractice('gender');
-        void guardPlayWithPeerSync(() => {
-          document.getElementById('btn-bootstrap-intro')?.click();
-        });
-      }
+    });
+
+    function startConfiguredGame() {
+      if (setupMissingNote(setupPractice)) return;
+      prepareSetupPractice(setupPractice);
+      void guardPlayWithPeerSync(() => {
+        if (setupPractice === 'meaning') {
+          document.getElementById('btn-start-meaning')?.click();
+        } else {
+          document.getElementById('btn-start-game')?.click();
+        }
+      });
+    }
+
+    document.getElementById('btn-config-game')?.addEventListener('click', () => {
+      setSetupConfigOpen(true);
+    });
+    document.getElementById('btn-config-back')?.addEventListener('click', () => {
+      setSetupConfigOpen(false);
+    });
+    document.getElementById('setup-start-btn')?.addEventListener('click', () => {
+      startConfiguredGame();
+    });
+    document.getElementById('setup-sprint-btn')?.addEventListener('click', () => {
+      if (setupMissingNote('gender')) return;
+      prepareSetupPractice('gender');
+      void guardPlayWithPeerSync(() => {
+        document.getElementById('btn-bootstrap-intro')?.click();
+      });
     });
 
     function openSetupPackWords(key) {
@@ -9832,23 +9985,19 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     }
 
     function smartDeckWordIds(smartId = appState.setupSmartId) {
-      const prev = appState.setupSmartId;
-      appState.setupSmartId = smartId;
-      try {
-        return new Set(
-          applySmartDeckFilter(setupUniqueWords(setupScopeWords()), {
-            forMeaning: setupPractice === 'meaning',
-          }).map((w) => w.id),
-        );
-      } finally {
-        appState.setupSmartId = prev;
-      }
+      return new Set(
+        applySmartDeckFilter(setupUniqueWords(setupAllPackWords()), {
+          forMeaning: setupPractice === 'meaning',
+          smartIds: [smartId],
+        }).map((w) => w.id),
+      );
     }
 
     function openSetupSmartWords(smartId) {
       if (!['hot', 'cold', 'wrong'].includes(smartId)) return;
-      appState.setupDeckType = 'smart';
-      appState.setupSmartId = smartId;
+      const next = new Set(selectedSmartIds());
+      next.add(smartId);
+      setSelectedSmartIds([...next]);
       saveState();
       updateHeaderAndLegend();
       openWordBank({ smart: smartId });
@@ -10268,6 +10417,8 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('bank-filters-tier')?.classList.add('hidden');
       document.getElementById('bank-modal-footer')?.classList.toggle('hidden', grouped);
       document.getElementById('bank-pack-score-actions')?.classList.toggle('hidden', bankViewMode !== 'pack');
+      const listSheet = bankViewMode === 'full' || bankViewMode === 'selected' || bankViewMode === 'smart';
+      elBankModal.classList.toggle('is-list-sheet', listSheet);
     }
 
     function closeWordBank() {
@@ -10497,12 +10648,52 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         if (!words.length) continue;
         out.push({ pack, words });
         for (const w of words) {
-          if (seen.has(w.id)) continue;
-          seen.add(w.id);
+          const key = w.genderSourceId || w.id;
+          if (seen.has(key)) continue;
+          seen.add(key);
           count += 1;
         }
       }
       return { decks: out, count };
+    }
+
+    function listingWords(opts = {}) {
+      const listed = listingDecks(opts);
+      const seen = new Set();
+      const words = [];
+      for (const deck of listed.decks) {
+        for (const word of deck.words) {
+          const shown = word.genderSourceId ? (VOCAB_BY_ID.get(word.genderSourceId) || word) : word;
+          const key = shown.genderSourceId || shown.id;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          words.push(shown);
+        }
+      }
+      words.sort((a, b) => String(a.word).localeCompare(String(b.word), 'de'));
+      return { words, count: words.length };
+    }
+
+    function wordListCountText(count) {
+      if (wordListGroupMode === 'word') return `${count} words · tap a word for dictionary`;
+      return `${count} words · tap a deck · tap a word for dictionary`;
+    }
+
+    function syncWordListModeButtons() {
+      document.querySelectorAll('[data-word-list-mode]').forEach((btn) => {
+        const on = btn.dataset.wordListMode === wordListGroupMode;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function flatListingHtml({ words, showRemoveForUser = false, emptyText = 'No words match.' }) {
+      if (!words.length) {
+        return `<div class="rounded-xl border border-dashed p-4 text-center text-xs" style="border-color:var(--line);color:var(--muted)">${escapeBankHtml(emptyText)}</div>`;
+      }
+      return words
+        .map((word) => wordRowHtml(word, { showRemove: showRemoveForUser && isInUserPack(word.id) }))
+        .join('');
     }
 
     function groupedListingHtml({ decks, expandedPackId, showRemoveForUser = false, emptyText = 'No words match.' }) {
@@ -10536,12 +10727,20 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       const list = document.getElementById('words-tab-list');
       const countEl = document.getElementById('words-tab-count');
       if (!list) return;
+      syncWordListModeButtons();
+      if (wordListGroupMode === 'word') {
+        const listed = listingWords({ query: wordsTabQuery });
+        if (countEl) countEl.textContent = wordListCountText(listed.count);
+        list.innerHTML = flatListingHtml({ words: listed.words });
+        bindWordListing(list);
+        return;
+      }
       const listed = listingDecks({ query: wordsTabQuery });
       if (wordsTabQuery && wordsTabExpandedPackId == null && listed.decks.length) {
         wordsTabExpandedPackId = listed.decks[0].pack.key;
       }
       if (countEl) {
-        countEl.textContent = `${listed.count} words · tap a deck · tap a word for dictionary`;
+        countEl.textContent = wordListCountText(listed.count);
       }
       list.innerHTML = groupedListingHtml({
         decks: listed.decks,
@@ -10557,13 +10756,21 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
     function renderWordBank() {
       if (!elBankList) return;
+      syncWordListModeButtons();
       if (bankViewMode === 'full') {
+        if (wordListGroupMode === 'word') {
+          const listed = listingWords({ query: bankQuery });
+          if (elBankCountLine) elBankCountLine.textContent = wordListCountText(listed.count);
+          elBankList.innerHTML = flatListingHtml({ words: listed.words });
+          bindWordListing(elBankList);
+          return;
+        }
         const listed = listingDecks({ query: bankQuery });
         if (bankQuery && bankExpandedPackId == null && listed.decks.length) {
           bankExpandedPackId = listed.decks[0].pack.key;
         }
         if (elBankCountLine) {
-          elBankCountLine.textContent = `${listed.count} words · tap a deck · tap a word for dictionary`;
+          elBankCountLine.textContent = wordListCountText(listed.count);
         }
         elBankList.innerHTML = groupedListingHtml({
           decks: listed.decks,
@@ -10585,22 +10792,30 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       }
 
       if (bankViewMode === 'smart') {
-        const keys = [...setupSelectedKeys()];
-        const listed = listingDecks({
+        const listOpts = {
           query: bankQuery,
-          packKeys: keys.length ? keys : null,
+          packKeys: null,
           wordIds: [...smartDeckWordIds(bankSmartId || appState.setupSmartId)],
-        });
+        };
+        const emptyText = bankQuery ? 'No words match.' : 'No words in this smart deck.';
+        if (wordListGroupMode === 'word') {
+          const listed = listingWords(listOpts);
+          if (elBankCountLine) elBankCountLine.textContent = wordListCountText(listed.count);
+          elBankList.innerHTML = flatListingHtml({ words: listed.words, emptyText });
+          bindWordListing(elBankList);
+          return;
+        }
+        const listed = listingDecks(listOpts);
         if (bankQuery && bankExpandedPackId == null && listed.decks.length) {
           bankExpandedPackId = listed.decks[0].pack.key;
         }
         if (elBankCountLine) {
-          elBankCountLine.textContent = `${listed.count} words · tap a deck · tap a word for dictionary`;
+          elBankCountLine.textContent = wordListCountText(listed.count);
         }
         elBankList.innerHTML = groupedListingHtml({
           decks: listed.decks,
           expandedPackId: bankExpandedPackId,
-          emptyText: bankQuery ? 'No words match.' : 'No words in this smart deck.',
+          emptyText,
         });
         bindWordListing(elBankList, {
           onPackToggle: (key) => {
@@ -10613,13 +10828,32 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
 
       if (bankViewMode === 'selected') {
         const keys = [...setupSelectedKeys()];
-        const listed = listingDecks({ query: bankQuery, packKeys: keys.length ? keys : null });
+        const listedOpts = { query: bankQuery, packKeys: keys.length ? keys : null };
+        const showRemove = keys.includes('user');
+        const removeOpts = {
+          onUserPackRemove: (id) => {
+            confirmRemoveFromUserPack(id, () => {
+              updateHeaderAndLegend();
+              renderWordBank();
+            });
+          },
+        };
+        if (wordListGroupMode === 'word') {
+          const listed = listingWords(listedOpts);
+          if (elBankCountLine) elBankCountLine.textContent = wordListCountText(listed.count);
+          elBankList.innerHTML = flatListingHtml({
+            words: listed.words,
+            showRemoveForUser: showRemove,
+          });
+          bindWordListing(elBankList, removeOpts);
+          return;
+        }
+        const listed = listingDecks(listedOpts);
         if (bankQuery && bankExpandedPackId == null && listed.decks.length) {
           bankExpandedPackId = listed.decks[0].pack.key;
         }
-        const showRemove = keys.includes('user');
         if (elBankCountLine) {
-          elBankCountLine.textContent = `${listed.count} words · tap a deck · tap a word for dictionary`;
+          elBankCountLine.textContent = wordListCountText(listed.count);
         }
         elBankList.innerHTML = groupedListingHtml({
           decks: listed.decks,
@@ -10631,12 +10865,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
             bankExpandedPackId = bankExpandedPackId === key ? null : key;
             renderWordBank();
           },
-          onUserPackRemove: (id) => {
-            confirmRemoveFromUserPack(id, () => {
-              updateHeaderAndLegend();
-              renderWordBank();
-            });
-          },
+          ...removeOpts,
         });
         return;
       }
@@ -10718,13 +10947,14 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
           else if (appState.introduced) delete appState.introduced[id];
         }
         if (skill === 'all' || skill === 'meaning') {
-          appState.meaningScores[id] = 0;
-          appState.meaningTypeScores[id] = 0;
-          if (appState.meaningBootstrapped) delete appState.meaningBootstrapped[id];
-          if (appState.meaningLastMissAt) delete appState.meaningLastMissAt[id];
-          if (appState.meaningLastMissRound) delete appState.meaningLastMissRound[id];
-          if (appState.meaningLastSeenAt) delete appState.meaningLastSeenAt[id];
-          if (appState.meaningUserAliases) delete appState.meaningUserAliases[id];
+          const meaningId = meaningCanonId(id);
+          appState.meaningScores[meaningId] = 0;
+          appState.meaningTypeScores[meaningId] = 0;
+          if (appState.meaningBootstrapped) delete appState.meaningBootstrapped[meaningId];
+          if (appState.meaningLastMissAt) delete appState.meaningLastMissAt[meaningId];
+          if (appState.meaningLastMissRound) delete appState.meaningLastMissRound[meaningId];
+          if (appState.meaningLastSeenAt) delete appState.meaningLastSeenAt[meaningId];
+          if (appState.meaningUserAliases) delete appState.meaningUserAliases[meaningId];
         }
         if (skill === 'all' || skill === 'plurals') {
           appState.pluralRecognizeScores[id] = 0;
@@ -10753,7 +10983,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       return 'all';
     }
 
-    function confirmClearScores(scopeLabel, ids, skill) {
+    function confirmClearScores(scopeLabel, ids, skill, afterClear) {
       if (!ids.length) return;
       const skillLabel = skillClearLabel(skill);
       const what = skill === 'all' ? 'all scores' : `${skillLabel} scores`;
@@ -10761,39 +10991,122 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         message: `Clear ${what} for ${scopeLabel}?`,
         yesLabel: 'Clear',
         noLabel: 'Cancel',
-        onYes: () => clearScoresForIds(ids, skill),
+        onYes: () => {
+          clearScoresForIds(ids, skill);
+          if (typeof afterClear === 'function') afterClear();
+        },
       });
     }
 
+    let menuClearScope = '';
+    let menuClearSkill = '';
+    let menuClearOpen = false;
+
+    function selectedClearIds() {
+      return scoreIdsForWords(setupUniqueWords(setupSelectedWords()));
+    }
+
+    function resetMenuClearScores() {
+      menuClearOpen = false;
+      menuClearScope = '';
+      menuClearSkill = '';
+      document.getElementById('menu-clear-scores')?.classList.add('hidden');
+      document.getElementById('btn-menu-clear-scores')?.setAttribute('aria-expanded', 'false');
+      const ack = document.getElementById('clear-scores-ack');
+      if (ack) ack.checked = false;
+      const typed = document.getElementById('clear-scores-type');
+      if (typed) typed.value = '';
+      syncMenuClearScores();
+    }
+
+    function syncMenuClearScores() {
+      const selectedBtn = document.querySelector('[data-clear-scope="selected"]');
+      const selectedIds = selectedClearIds();
+      if (selectedBtn) selectedBtn.disabled = selectedIds.length === 0;
+      document.querySelectorAll('[data-clear-scope]').forEach((btn) => {
+        btn.classList.toggle('is-on', btn.dataset.clearScope === menuClearScope);
+      });
+      document.querySelectorAll('[data-clear-skill]').forEach((btn) => {
+        btn.classList.toggle('is-on', btn.dataset.clearSkill === menuClearSkill);
+      });
+      document.getElementById('clear-scores-type-wrap')?.classList.toggle('hidden', menuClearScope !== 'all');
+      const ack = !!document.getElementById('clear-scores-ack')?.checked;
+      const typed = String(document.getElementById('clear-scores-type')?.value || '').trim();
+      const typeOk = menuClearScope !== 'all' || typed === 'CLEAR';
+      const scopeOk = menuClearScope === 'all' || (menuClearScope === 'selected' && selectedIds.length > 0);
+      const go = document.getElementById('btn-clear-scores-go');
+      if (go) go.disabled = !(menuClearOpen && scopeOk && menuClearSkill && ack && typeOk);
+    }
+
+    function revealClearScoresGo() {
+      const go = document.getElementById('btn-clear-scores-go');
+      if (go && !go.disabled) go.scrollIntoView({ block: 'nearest' });
+    }
+
+    document.getElementById('btn-menu-clear-scores')?.addEventListener('click', () => {
+      menuClearOpen = !menuClearOpen;
+      document.getElementById('menu-clear-scores')?.classList.toggle('hidden', !menuClearOpen);
+      document.getElementById('btn-menu-clear-scores')?.setAttribute('aria-expanded', String(menuClearOpen));
+      if (!menuClearOpen) resetMenuClearScores();
+      else {
+        syncMenuClearScores();
+        document.getElementById('menu-clear-scores')?.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    document.getElementById('menu-clear-scores')?.addEventListener('click', (ev) => {
+      const scopeBtn = ev.target.closest('[data-clear-scope]');
+      if (scopeBtn && !scopeBtn.disabled) {
+        menuClearScope = scopeBtn.dataset.clearScope;
+        syncMenuClearScores();
+        revealClearScoresGo();
+        return;
+      }
+      const skillBtn = ev.target.closest('[data-clear-skill]');
+      if (skillBtn) {
+        menuClearSkill = skillBtn.dataset.clearSkill;
+        syncMenuClearScores();
+        revealClearScoresGo();
+      }
+    });
+    document.getElementById('clear-scores-ack')?.addEventListener('change', () => {
+      syncMenuClearScores();
+      revealClearScoresGo();
+    });
+    document.getElementById('clear-scores-type')?.addEventListener('input', () => {
+      syncMenuClearScores();
+      revealClearScoresGo();
+    });
+    document.getElementById('btn-clear-scores-go')?.addEventListener('click', () => {
+      if (!menuClearScope || !['all', 'sort', 'meaning', 'plurals'].includes(menuClearSkill)) return;
+      const ack = !!document.getElementById('clear-scores-ack')?.checked;
+      const typed = String(document.getElementById('clear-scores-type')?.value || '').trim();
+      if (!ack) return;
+      if (menuClearScope === 'all' && typed !== 'CLEAR') return;
+      const skill = menuClearSkill;
+      if (menuClearScope === 'selected') {
+        const ids = selectedClearIds();
+        if (!ids.length) return;
+        confirmClearScores('the selected packs', ids, skill, () => setWortBrandMenuOpen(false));
+        return;
+      }
+      if (menuClearScope === 'all') {
+        confirmClearScores(
+          'every word',
+          VOCAB_DATA.filter((w) => !w.rootOnly).map((w) => w.id),
+          skill,
+          () => setWortBrandMenuOpen(false),
+        );
+      }
+    });
+
     document.getElementById('btn-clear-pack-selection')?.addEventListener('click', () => {
       ensureSetupPackKeys();
-      if (!appState.setupPackKeys?.length) return;
+      if (!appState.setupPackKeys?.length && !smartDeckActive()) return;
       appState.setupPackKeys = [];
+      setSelectedSmartIds([]);
       syncSelectedPacksFromSetup();
       saveState();
       updateHeaderAndLegend();
-    });
-
-    let scoresPanelOpen = false;
-    document.getElementById('scores-toggle')?.addEventListener('click', () => {
-      scoresPanelOpen = !scoresPanelOpen;
-      document.getElementById('scores-clear-panel')?.classList.toggle('hidden', !scoresPanelOpen);
-      document.getElementById('scores-toggle')?.setAttribute('aria-expanded', String(scoresPanelOpen));
-    });
-
-    document.getElementById('scores-clear-panel')?.addEventListener('click', (ev) => {
-      const btn = ev.target.closest('[data-clear-scores]');
-      if (!btn || btn.disabled) return;
-      const [scope, skill] = String(btn.dataset.clearScores || '').split(':');
-      if (!['all', 'sort', 'meaning', 'plurals'].includes(skill)) return;
-      if (scope === 'selected') {
-        const words = setupUniqueWords(setupSelectedWords());
-        confirmClearScores('the selected packs', scoreIdsForWords(words), skill);
-        return;
-      }
-      if (scope === 'all') {
-        confirmClearScores('every word', VOCAB_DATA.filter((w) => !w.rootOnly).map((w) => w.id), skill);
-      }
     });
 
     document.getElementById('bank-pack-score-actions')?.addEventListener('click', (ev) => {
@@ -10878,86 +11191,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
       document.getElementById('hero-meaning')?.addEventListener('click', () => openPracticeSetup('meaning'));
       document.getElementById('hero-sort')?.addEventListener('click', () => openPracticeSetup('sort'));
       document.getElementById('btn-setup-home')?.addEventListener('click', () => {
+        setSetupConfigOpen(false);
         practicePage = 'home';
         appTab = 'practice';
         showScreen('intro');
       });
-      document.getElementById('deck-smart')?.addEventListener('click', () => {
-        appState.setupDeckType = 'smart';
-        saveState();
-        updateHeaderAndLegend();
-      });
-      document.getElementById('deck-packs')?.addEventListener('click', () => {
-        appState.setupDeckType = 'packs';
-        saveState();
-        updateHeaderAndLegend();
-      });
-      const smartList = document.getElementById('smart-deck-list');
-      if (smartList) {
-        let smartPress = null;
-        let suppressSmartClick = false;
-        smartList.addEventListener('contextmenu', (ev) => {
-          if (ev.target.closest('[data-smart]')) ev.preventDefault();
-        });
-        smartList.addEventListener('pointerdown', (ev) => {
-          const card = ev.target.closest('[data-smart]');
-          if (!card) return;
-          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-          suppressSmartClick = false;
-          smartPress = {
-            id: card.dataset.smart,
-            pointerId: ev.pointerId,
-            x: ev.clientX,
-            y: ev.clientY,
-            long: false,
-            timer: setTimeout(() => {
-              if (!smartPress) return;
-              smartPress.long = true;
-              smartPress.timer = null;
-            }, LONG_PRESS_MS),
-          };
-        });
-        smartList.addEventListener('pointermove', (ev) => {
-          if (!smartPress || smartPress.pointerId !== ev.pointerId || !smartPress.timer) return;
-          const dx = ev.clientX - smartPress.x;
-          const dy = ev.clientY - smartPress.y;
-          if (dx * dx + dy * dy > 36) {
-            clearTimeout(smartPress.timer);
-            smartPress.timer = null;
-          }
-        });
-        const endSmartPress = (ev) => {
-          if (!smartPress || smartPress.pointerId !== ev.pointerId) return;
-          if (smartPress.timer) clearTimeout(smartPress.timer);
-          if (smartPress.long) {
-            suppressSmartClick = true;
-            openSetupSmartWords(smartPress.id);
-            setTimeout(() => {
-              suppressSmartClick = false;
-            }, 400);
-          }
-          smartPress = null;
-        };
-        smartList.addEventListener('pointerup', endSmartPress);
-        smartList.addEventListener('pointercancel', (ev) => {
-          if (!smartPress || smartPress.pointerId !== ev.pointerId) return;
-          if (smartPress.timer) clearTimeout(smartPress.timer);
-          smartPress = null;
-        });
-        smartList.addEventListener('click', (ev) => {
-          if (suppressSmartClick) {
-            suppressSmartClick = false;
-            ev.preventDefault();
-            ev.stopPropagation();
-            return;
-          }
-          const card = ev.target.closest('[data-smart]');
-          if (!card) return;
-          appState.setupSmartId = card.dataset.smart;
-          saveState();
-          updateHeaderAndLegend();
-        });
-      }
       document.getElementById('progress-lanes')?.addEventListener('click', (ev) => {
         const btn = ev.target.closest('[data-lane]');
         if (!btn) return;
@@ -10972,6 +11210,16 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
         wordsTabExpandedPackId = null;
         renderWordsTab();
       });
+      document.querySelectorAll('[data-word-list-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.wordListMode === 'word' ? 'word' : 'pack';
+          if (wordListGroupMode === next) return;
+          wordListGroupMode = next;
+          syncWordListModeButtons();
+          renderWordsTab();
+          if (!elBankModal.classList.contains('hidden')) renderWordBank();
+        });
+      });
     }
 
     // =========================================================================
@@ -10979,8 +11227,9 @@ if (__wortBootLine) __wortBootLine.textContent = 'German grammar sort · loading
     // =========================================================================
     function bootWortMatch() {
       document.documentElement.dataset.wortBoot = 'nav-shell1';
-      const bootLine = document.getElementById('intro-build-line');
-      if (bootLine) bootLine.textContent = 'German grammar sort';
+      headerStatusMsg = '';
+      headerStatusSticky = false;
+      paintHeaderStatus();
       let themePref = 'system';
       try {
         themePref = localStorage.getItem('schnapp-theme') || 'system';
