@@ -216,6 +216,13 @@
     .wm-screen.is-active {
       display: flex !important;
     }
+    /* overflow-y:auto computes overflow-x to auto. After the score flower
+       lands, the burst canvas sticks out of the cue card and a classic
+       horizontal scrollbar paints as a grey bar above the answer. */
+    #meaning-screen > main {
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
 
     #btn-primary-action.hidden,
     #translation-popover.hidden,
@@ -4564,7 +4571,7 @@ THE SOFTWARE.
     }
   </script>
   <script type="module">
-    import('./js/wort2-app.js?v=20261223-marks3').catch((err) => {
+    import('./js/wort2-app.js?v=20261223-marks4').catch((err) => {
       const msg = (err && (err.message || String(err))) || 'import failed';
       if (typeof window.__wortShowBootError === 'function') {
         window.__wortShowBootError(msg.slice(0, 100));
