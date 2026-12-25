@@ -185,6 +185,20 @@ export function oldestScoreWeight(lastSeenAt, now = Date.now()) {
 }
 
 /**
+ * Shuffle ties, then lowest score first.
+ * Used by "Lower scores first" so a session walks weak words before mastered ones.
+ */
+export function orderByLowestScore(pool, getScore, random = Math.random) {
+  const decorated = (pool || []).map((item) => ({
+    item,
+    score: typeof getScore === 'function' ? getScore(item?.id) ?? 0 : 0,
+    tie: random(),
+  }));
+  decorated.sort((a, b) => a.score - b.score || a.tie - b.tie);
+  return decorated.map((row) => row.item);
+}
+
+/**
  * Sort deal weight. Live modes: low / srs / oldest.
  * Legacy focus / sequential / unfinished remain for sims.
  */

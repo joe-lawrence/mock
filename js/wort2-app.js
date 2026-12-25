@@ -71,7 +71,8 @@ import {
       groupContiguousRuns,
       SPOTLIGHT_WEIGHT_COVERAGE,
       oldestScoreWeight,
-    } from './wort2-srs.js?v=srs5';
+      orderByLowestScore,
+    } from './wort2-srs.js?v=srs6';
     import { createWort2Sync } from './wort2-sync.js?v=sync11';
     import { createSessionRosette } from './wort2-session-rosette.js?v=rosette11';
     const { VOCAB_DATA, LEVEL_DEFINITIONS, DICTIONARY } = buildWort2Vocab();
@@ -2875,6 +2876,15 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
       return appState.meaningScores?.[scoreId] ?? 0;
     }
 
+    /** Score "Lower scores first" walks in Meaning: the weaker Mix skill, else the focused skill. */
+    function meaningLowOrderScore(wordId) {
+      const read = getMeaningScore(wordId);
+      const type = getSkillScore(wordId, 'meaningType');
+      if (meaningFocus() === 'type') return type;
+      if (meaningFocus() === 'mix' && read >= 3) return Math.min(read, type);
+      return read;
+    }
+
     function sessionCountsMeaningSkill(skill) {
       const focus = meaningFocus();
       if (focus === 'read') return skill === 'meaning';
@@ -4167,6 +4177,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
         ? getMeaningSetupPool()
         : getActiveWorkingPool(domain, { forMeaning: true });
       const pool = meaningLaneWords(rawPool);
+      // Lower-scores-first has to see every weak word in the selection.
+      // The Learning cap keeps all Learned+ items and drops most score-0/1/2
+      // words, so mastered cards were showing up while weaker scores waited.
+      if (appState.sortMode === 'low') return pool;
       const workingSetIds = selectLearningWorkingSetIds(
         pool,
         (id) => meaningLaneScore(id),
@@ -4897,6 +4911,10 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
     function buildMeaningQueue(domain) {
       const pool = getMeaningDealPool(domain);
       if (pool.length === 0) return [];
+      const n = Math.min(MEANING_SESSION_LENGTH, pool.length);
+      if (appState.sortMode === 'low') {
+        return orderByLowestScore(pool, (id) => meaningLowOrderScore(id)).slice(0, n);
+      }
       // Mix first-look bootstrap with steady MC/type so calibration happens
       // throughout the session (not front-loaded).
       const remaining = pool.map((w) => ({
@@ -4904,7 +4922,6 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
         weight: Math.max(0.05, meaningPickWeight(w))
       }));
       const picked = [];
-      const n = Math.min(MEANING_SESSION_LENGTH, remaining.length);
       while (picked.length < n && remaining.length > 0) {
         const total = remaining.reduce((s, row) => s + row.weight, 0);
         let r = Math.random() * total;
@@ -5220,7 +5237,11 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
       } else if (!bootstrapped && score < 3) {
         format = 'bootstrap';
       } else {
-        inverted = Math.random() < meaningInvertChance(score);
+        if (appState.sortMode === 'low' && typeScore !== score) {
+          inverted = typeScore < score;
+        } else {
+          inverted = Math.random() < meaningInvertChance(score);
+        }
         const skillScore = inverted ? typeScore : score;
         format = getTier(skillScore) === 'mastered' ? 'type' : 'mc';
       }
