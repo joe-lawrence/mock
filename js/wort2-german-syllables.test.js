@@ -61,6 +61,16 @@ describe("germanOrthSyllables", () => {
     assert.deepEqual(germanOrthSyllables("typisch"), ["ty", "pisch"]);
   });
 
+  it("treats ou as a single nucleus in loanwords", () => {
+    assert.deepEqual(germanOrthSyllables("Tourist"), ["Tou", "rist"]);
+    assert.deepEqual(germanOrthSyllables("Journalismus"), [
+      "Jour",
+      "na",
+      "lis",
+      "mus",
+    ]);
+  });
+
   it("keeps sch / ch clusters in the following onset", () => {
     assert.deepEqual(germanOrthSyllables("Tasche"), ["Ta", "sche"]);
     assert.deepEqual(germanOrthSyllables("Küche"), ["Kü", "che"]);
@@ -111,6 +121,71 @@ describe("germanOrthSyllables", () => {
 
   it("peels -tion as its own beat", () => {
     assert.deepEqual(germanOrthSyllables("Station"), ["Sta", "tion"]);
+    assert.deepEqual(germanOrthSyllables("Aktion"), ["Ak", "tion"]);
+    assert.deepEqual(germanOrthSyllables("Nation"), ["Na", "tion"]);
+  });
+
+  it("peels -tionen / -sionen as tio/sio + nen", () => {
+    assert.deepEqual(germanOrthSyllables("Aktionen"), ["Ak", "tio", "nen"]);
+    assert.deepEqual(germanOrthSyllables("Nationen"), ["Na", "tio", "nen"]);
+    assert.deepEqual(germanOrthSyllables("Informationen"), [
+      "In",
+      "for",
+      "ma",
+      "tio",
+      "nen",
+    ]);
+    assert.deepEqual(germanOrthSyllables("Diskussionen"), [
+      "Dis",
+      "kus",
+      "sio",
+      "nen",
+    ]);
+  });
+
+  it("does not peel be- across ei/eu diphthongs", () => {
+    assert.deepEqual(germanOrthSyllables("Beutel"), ["Beu", "tel"]);
+    assert.deepEqual(germanOrthSyllables("Beipack"), ["Bei", "pack"]);
+    assert.deepEqual(germanOrthSyllables("beenden"), ["be", "en", "den"]);
+    assert.deepEqual(germanOrthSyllables("beantworten"), [
+      "be",
+      "ant",
+      "wor",
+      "ten",
+    ]);
+  });
+
+  it("keeps native Becken unprefixed and splits Café on é", () => {
+    assert.deepEqual(germanOrthSyllables("Becken"), ["Be", "cken"]);
+    assert.deepEqual(germanOrthSyllables("Café"), ["Ca", "fé"]);
+  });
+
+  it("splits hyphenated compound prefixes without leftover hyphens", () => {
+    assert.deepEqual(
+      germanOrthSyllables("S-Bahn", {
+        compound: { prefix: "S-", rootWord: "Bahn" },
+      }),
+      ["S", "Bahn"]
+    );
+    assert.deepEqual(
+      germanOrthSyllables("Check-in-Schalter", {
+        compound: { prefix: "Check-in-", rootWord: "Schalter" },
+      }),
+      ["Check", "in", "Schal", "ter"]
+    );
+  });
+
+  it("recursively syllabifies a nested compound root", () => {
+    assert.deepEqual(
+      germanOrthSyllables("Bushaltestelle", {
+        compound: {
+          prefix: "Bus",
+          rootWord: "Haltestelle",
+          rootCompound: { prefix: "Halte", rootWord: "Stelle" },
+        },
+      }),
+      ["Bus", "hal", "te", "stel", "le"]
+    );
   });
 
   it("splits -ieren via nuclei (ie diphthong)", () => {
@@ -165,6 +240,15 @@ describe("karaokeSyllablesForPhrase", () => {
     );
     assert.equal(bequem[0].stress, false);
     assert.equal(bequem[1].stress, true);
+  });
+
+  it("stresses the tio beat of -tionen plurals", () => {
+    const beats = karaokeSyllablesForPhrase("die Aktionen");
+    assert.deepEqual(
+      beats.map((b) => b.text),
+      ["die", "Ak", "tio", "nen"]
+    );
+    assert.equal(beats[2].stress, true);
   });
 
   it("keeps initial stress on denylisted native stems (geben / gehen)", () => {

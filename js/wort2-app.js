@@ -6,7 +6,7 @@ import {
       stopPiperAudio,
       isPiperReady,
     } from './piper-tts.js?v=wort2-piper-4';
-    import { buildWort2Vocab } from './wort2-vocab.js?v=base-roots1';
+    import { buildWort2Vocab } from './wort2-vocab.js?v=20261226-pron2';
     import {
       getExampleSentence,
       buildDictionaryReadings,
@@ -47,12 +47,12 @@ import {
       playKaraokeFlow,
       clearKaraokeTimers,
     } from './wort2-karaoke-flow.js?v=20261127-karaoke';
-    import { karaokeSyllablesForPhrase } from './wort2-german-syllables.js?v=20261205-syl2';
+    import { karaokeSyllablesForPhrase } from './wort2-german-syllables.js?v=20261226-syl4';
     import {
       annotateBeatsWithPhonetics,
       phoneticHintForBeats,
-    } from './wort2-german-phonetics.js?v=20261205-phon1';
-    import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261221-ov2';
+    } from './wort2-german-phonetics.js?v=20261226-phon3';
+    import { PHONETIC_OVERRIDES } from './wort2-phonetic-overrides.js?v=20261226-ov4';
     import {
       MAX_SCORE as SRS_MAX_SCORE,
       GRADUATION_RATIO as SRS_GRADUATION_RATIO,
@@ -6596,6 +6596,7 @@ if (__wortBootLine) __wortBootLine.textContent = 'Loading JS…';
         node.textContent = usePhonetic
           ? beat.phonetic || beat.text
           : beat.text;
+        node.classList.toggle('has-stress', !!beat.stress);
       });
     }
 

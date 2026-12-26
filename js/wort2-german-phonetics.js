@@ -75,6 +75,8 @@ export function respellSyllable(syllable, opts = {}) {
   // Peeled loanword suffixes
   if (lower === "tion") return stress ? "TSYOHN" : "tsyohn";
   if (lower === "sion") return stress ? "ZYOHN" : "zyohn";
+  if (lower === "tio") return stress ? "TSYOH" : "tsyoh";
+  if (lower === "sio") return stress ? "ZYOH" : "zyoh";
 
   // Unstressed inseparable prefixes (Ge-schäft → guh-SHEHFT, ver-ste-hen → fair-SHTAY-hen)
   if (isFirst && !stress && UNSTRESSED_PREFIX_PHONETICS[lower]) {
@@ -167,6 +169,11 @@ export function respellSyllable(syllable, opts = {}) {
     }
     if (rest.startsWith("ie")) {
       out += "ee";
+      i += 2;
+      continue;
+    }
+    if (rest.startsWith("ou")) {
+      out += "oo";
       i += 2;
       continue;
     }
@@ -327,7 +334,12 @@ export function annotateBeatsWithPhonetics(beats, opts = {}) {
           phonetic: respellSyllable(beat.text, { article: true }),
         };
       }
-      return { ...beat, phonetic: String(overrideParts[bodyPos++]) };
+      const phonetic = String(overrideParts[bodyPos++]);
+      return {
+        ...beat,
+        phonetic,
+        stress: /[A-Z]/.test(phonetic),
+      };
     });
   }
 
@@ -376,6 +388,13 @@ export function phoneticHintForBeats(beats, opts = {}) {
       .filter((b) => b.article)
       .map((b) => respellSyllable(b.text, { article: true }));
     const bodyStr = rawOverride.trim();
+    return articles.length ? `${articles.join(" ")} ${bodyStr}` : bodyStr;
+  }
+  if (Array.isArray(rawOverride) && rawOverride.length) {
+    const articles = beats
+      .filter((b) => b.article)
+      .map((b) => respellSyllable(b.text, { article: true }));
+    const bodyStr = rawOverride.map((part) => String(part)).join("-");
     return articles.length ? `${articles.join(" ")} ${bodyStr}` : bodyStr;
   }
 

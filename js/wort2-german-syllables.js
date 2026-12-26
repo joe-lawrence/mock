@@ -3,7 +3,7 @@
  * Pedagogical approximation (not a full Duden hyphenator).
  */
 
-const VOWEL_RE = /[aeiouyäöü]/i;
+const VOWEL_RE = /[aeiouyäöüé]/i;
 
 /**
  * Clusters that stay wholly in the following onset (Duden-ish).
@@ -47,6 +47,8 @@ const PEEL_SUFFIXES = [
   "lich",
   "chen",
   "lein",
+  "tionen",
+  "sionen",
   "tion",
   "sion",
 ];
@@ -86,6 +88,7 @@ const INITIAL_STRESS_DENYLIST = new Set([
   "geste",
   "gestern",
   "berlin",
+  "becken",
 ]);
 
 const ARTICLE_RE =
@@ -128,7 +131,7 @@ function findNuclei(word) {
     }
     let end = i + 1;
     const two = w.slice(i, i + 2).toLowerCase();
-    if (["ai", "ei", "au", "eu", "äu", "ie", "oi", "oy"].includes(two)) {
+    if (["ai", "ei", "au", "eu", "äu", "ie", "oi", "oy", "ou"].includes(two)) {
       end = i + 2;
     } else if (
       end < w.length &&
@@ -181,6 +184,13 @@ function peelUnstressedPrefix(raw) {
     ) {
       continue;
     }
+    // Keep ei/eu together: Beutel → Beu-tel, Beipack → Bei-pack.
+    // Do not block real prefixes such as be-enden / be-antworten.
+    const preLast = pre[pre.length - 1];
+    const restFirst = rest[0].toLowerCase();
+    if (preLast === "e" && (restFirst === "i" || restFirst === "u")) {
+      continue;
+    }
     return { pre: raw.slice(0, pre.length), rest };
   }
   return null;
@@ -205,17 +215,26 @@ function syllabifyToken(token) {
 
   // Peel a productive suffix when the stem still has a vowel.
   for (const suf of PEEL_SUFFIXES) {
-    if (raw.length <= suf.length + 2) continue;
+    const shortLoanSuffix =
+      suf === "tion" || suf === "sion" || suf === "tionen" || suf === "sionen";
+    // Short -tion nouns (Aktion, Nation) are length suffix+2; keep the old
+    // +2 guard for native suffixes so tiny stems are not over-peeled.
+    if (raw.length <= suf.length + (shortLoanSuffix ? 1 : 2)) continue;
     if (!raw.toLowerCase().endsWith(suf)) continue;
     const stem = raw.slice(0, -suf.length);
     if (!findNuclei(stem).length) continue;
     const stemSyls = syllabifyTokenCore(stem);
     const sufSurface = raw.slice(stem.length); // preserve casing of suffix
     // -tion/-sion are one karaoke beat (Sta-tion), not ti-on hiatus.
-    const sufSyls =
-      suf === "tion" || suf === "sion"
-        ? [sufSurface]
-        : syllabifyTokenCore(sufSurface);
+    // -tionen/-sionen keep the loan nucleus together (Ak-tio-nen).
+    let sufSyls;
+    if (suf === "tion" || suf === "sion") {
+      sufSyls = [sufSurface];
+    } else if (suf === "tionen" || suf === "sionen") {
+      sufSyls = [sufSurface.slice(0, 3), sufSurface.slice(3)];
+    } else {
+      sufSyls = syllabifyTokenCore(sufSurface);
+    }
     if (stemSyls.length && sufSyls.length) {
       return [...stemSyls, ...sufSyls];
     }
@@ -308,9 +327,34 @@ function resolveCompoundParts(raw, compound) {
 }
 
 /**
+ * Split a compound segment on hyphens, then syllabify each piece.
+ * Nested compound metadata applies to the last hyphen piece only.
+ * @param {string} segment
+ * @param {{ prefix?: string, rootWord?: string, linker?: string, rootCompound?: object } | null} [compound]
+ * @returns {string[]}
+ */
+function syllabifyCompoundSegment(segment, compound = null) {
+  const raw = String(segment || "");
+  if (!raw) return [];
+  const pieces = raw.split(/-+/).filter(Boolean);
+  if (!pieces.length) return [];
+  if (pieces.length === 1 && !raw.includes("-")) {
+    return compound
+      ? germanOrthSyllables(pieces[0], { compound })
+      : syllabifyToken(pieces[0]);
+  }
+  return pieces.flatMap((part, i) => {
+    const nested = compound && i === pieces.length - 1 ? compound : null;
+    return nested
+      ? germanOrthSyllables(part, { compound: nested })
+      : syllabifyToken(part);
+  });
+}
+
+/**
  * Orthographic syllables for a German lemma (or compound / multi-word phrase).
  * @param {string} word
- * @param {{ compound?: { prefix?: string, rootWord?: string, linker?: string } | null }} [opts]
+ * @param {{ compound?: { prefix?: string, rootWord?: string, linker?: string, rootCompound?: object } | null }} [opts]
  * @returns {string[]}
  */
 export function germanOrthSyllables(word, opts = {}) {
@@ -331,8 +375,11 @@ export function germanOrthSyllables(word, opts = {}) {
   const compoundParts = resolveCompoundParts(raw, compound);
   if (compoundParts) {
     return [
-      ...syllabifyToken(compoundParts.pre),
-      ...syllabifyToken(compoundParts.root),
+      ...syllabifyCompoundSegment(compoundParts.pre),
+      ...syllabifyCompoundSegment(
+        compoundParts.root,
+        compound?.rootCompound || null
+      ),
     ];
   }
 
@@ -353,6 +400,11 @@ function stressIndexForLemma(body, lemma) {
   if (n <= 1) return 0;
 
   const lower = String(lemma || "").toLowerCase();
+
+  // -tionen / -sionen: stress the tio/sio beat (second-to-last).
+  if ((lower.endsWith("tionen") || lower.endsWith("sionen")) && n >= 2) {
+    return n - 2;
+  }
 
   // -tion / -sion peel: stress the suffix beat (last).
   if (lower.endsWith("tion") || lower.endsWith("sion")) {

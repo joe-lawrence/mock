@@ -15,6 +15,7 @@ describe("respellSyllable", () => {
     assert.equal(respellSyllable("Woh", { stress: true, isFirst: true }), "VOH");
     assert.equal(respellSyllable("Buch", { stress: true, isFirst: true, isLast: true }), "BOOKH");
     assert.equal(respellSyllable("ich", { stress: true, isFirst: true, isLast: true }), "IHY");
+    assert.equal(respellSyllable("Tou", { stress: true, isFirst: true }), "TOO");
   });
 
   it("distinguishes back-vowel ch (kh) vs front-vowel ch (hy) across syllables", () => {
@@ -61,6 +62,10 @@ describe("annotateBeatsWithPhonetics & phoneticHintForBeats", () => {
     assert.equal(
       phoneticHintForBeats(karaokeSyllablesForPhrase("Station")),
       "shtah-TSYOHN"
+    );
+    assert.equal(
+      phoneticHintForBeats(karaokeSyllablesForPhrase("Aktionen")),
+      "ahk-TSYOH-nen"
     );
     assert.equal(
       phoneticHintForBeats(karaokeSyllablesForPhrase("studieren")),
@@ -118,7 +123,7 @@ describe("annotateBeatsWithPhonetics & phoneticHintForBeats", () => {
   it("respects opts.phoneticOverrides dictionary (array and string)", () => {
     const overrides = {
       vase: ["VAH", "zuh"],
-      museum: "moo-ZAY-oom",
+      museum: ["moo", "ZAY-oom"],
     };
     const vaseBeats = annotateBeatsWithPhonetics(
       karaokeSyllablesForPhrase("die Vase"),
@@ -133,6 +138,19 @@ describe("annotateBeatsWithPhonetics & phoneticHintForBeats", () => {
         phoneticOverrides: overrides,
       }),
       "dahs moo-ZAY-oom"
+    );
+  });
+
+  it("syncs chip stress from uppercase override parts", () => {
+    const beats = annotateBeatsWithPhonetics(
+      karaokeSyllablesForPhrase("das Hotel"),
+      { phoneticOverrides: { hotel: "ho-TEL" } }
+    );
+    assert.equal(beats[1].stress, false);
+    assert.equal(beats[2].stress, true);
+    assert.deepEqual(
+      beats.map((b) => b.phonetic),
+      ["dahs", "ho", "TEL"]
     );
   });
 

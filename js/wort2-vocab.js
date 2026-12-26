@@ -823,6 +823,8 @@ export const COMPOUND_BREAKDOWNS = {
   'Schließfach': { prefix: 'Schließ', rootWord: 'Fach' },
   'Waschbecken': { prefix: 'Wasch', rootWord: 'Becken' },
   'Fahrrad': { prefix: 'Fahr', rootWord: 'Rad' },
+  'Frühstück': { prefix: 'Früh', rootWord: 'Stück' },
+  'Zapfanlage': { prefix: 'Zapf', rootWord: 'Anlage' },
 };
 
 /**
@@ -979,57 +981,8 @@ export function buildWort2Vocab() {
     }
   });
 
-  // Link each compound word to its root word ID & split metadata
-  const breakdowns = mergedCompoundBreakdowns();
-  const nounByWordLower = new Map();
-  VOCAB_DATA.filter(w => w.domain === 'nouns').forEach(w => {
-    const key = w.word.toLowerCase();
-    if (!nounByWordLower.has(key) || w.isRoot) {
-      nounByWordLower.set(key, w);
-    }
-  });
-
-  VOCAB_DATA.forEach(w => {
-    if (w.domain !== 'nouns') return;
-    const spec = breakdowns[w.word];
-    if (spec) {
-      const rootObj = nounByWordLower.get(spec.rootWord.toLowerCase());
-      w.compound = {
-        prefix: spec.prefix,
-        rootWord: spec.rootWord,
-        rootTrait: rootObj ? rootObj.trait : w.trait,
-        rootId: rootObj ? rootObj.id : null
-      };
-    }
-  });
-
-  // Reverse index: root word → compounds that end with it (for "Builds:" hints).
-  // Prefer hand-authored examples first, then shorter / alphabetical dataset fills.
-  const compoundsByRoot = new Map();
-  Object.entries(breakdowns).forEach(([compoundWord, spec]) => {
-    const key = spec.rootWord.toLowerCase();
-    if (!compoundsByRoot.has(key)) compoundsByRoot.set(key, []);
-    compoundsByRoot.get(key).push(compoundWord);
-  });
-  VOCAB_DATA.forEach(w => {
-    if (w.domain !== 'nouns') return;
-    const builds = compoundsByRoot.get(w.word.toLowerCase());
-    if (builds && builds.length) {
-      const authoredFirst = [];
-      const rest = [];
-      for (const surface of builds) {
-        if (Object.prototype.hasOwnProperty.call(COMPOUND_BREAKDOWNS, surface)) {
-          authoredFirst.push(surface);
-        } else {
-          rest.push(surface);
-        }
-      }
-      rest.sort((a, b) => a.length - b.length || a.localeCompare(b, 'de'));
-      w.buildsCompounds = [...authoredFirst, ...rest];
-    }
-  });
-
   // Planned A1/A2, scene, and pattern words that were not already in the corpus.
+  // Insert before compound linking so planned compounds receive breakdown metadata.
   const plannedKeys = new Set(
     VOCAB_DATA.filter((w) => w.domain === 'nouns').map((w) => `${w.pos || 'noun'}:${w.word}`)
   );
@@ -1058,6 +1011,66 @@ export function buildWort2Vocab() {
     }
     if (pos !== 'noun') entry.sortExempt = true;
     VOCAB_DATA.push(entry);
+  });
+
+  // Link each compound word to its root word ID & split metadata
+  const breakdowns = mergedCompoundBreakdowns();
+  const nounByWordLower = new Map();
+  VOCAB_DATA.filter(w => w.domain === 'nouns').forEach(w => {
+    const key = w.word.toLowerCase();
+    if (!nounByWordLower.has(key) || w.isRoot) {
+      nounByWordLower.set(key, w);
+    }
+  });
+
+  VOCAB_DATA.forEach(w => {
+    if (w.domain !== 'nouns') return;
+    const spec = breakdowns[w.word];
+    if (spec) {
+      const rootObj = nounByWordLower.get(spec.rootWord.toLowerCase());
+      const rootSpec = breakdowns[spec.rootWord];
+      w.compound = {
+        prefix: spec.prefix,
+        rootWord: spec.rootWord,
+        rootTrait: rootObj ? rootObj.trait : w.trait,
+        rootId: rootObj ? rootObj.id : null,
+        ...(rootSpec
+          ? {
+              rootCompound: {
+                prefix: rootSpec.prefix,
+                rootWord: rootSpec.rootWord,
+                ...(rootSpec.linker ? { linker: rootSpec.linker } : {}),
+              },
+            }
+          : {}),
+      };
+    }
+  });
+
+  // Reverse index: root word → compounds that end with it (for "Builds:" hints).
+  // Prefer hand-authored examples first, then shorter / alphabetical dataset fills.
+  const compoundsByRoot = new Map();
+  Object.entries(breakdowns).forEach(([compoundWord, spec]) => {
+    const key = spec.rootWord.toLowerCase();
+    if (!compoundsByRoot.has(key)) compoundsByRoot.set(key, []);
+    compoundsByRoot.get(key).push(compoundWord);
+  });
+  VOCAB_DATA.forEach(w => {
+    if (w.domain !== 'nouns') return;
+    const builds = compoundsByRoot.get(w.word.toLowerCase());
+    if (builds && builds.length) {
+      const authoredFirst = [];
+      const rest = [];
+      for (const surface of builds) {
+        if (Object.prototype.hasOwnProperty.call(COMPOUND_BREAKDOWNS, surface)) {
+          authoredFirst.push(surface);
+        } else {
+          rest.push(surface);
+        }
+      }
+      rest.sort((a, b) => a.length - b.length || a.localeCompare(b, 'de'));
+      w.buildsCompounds = [...authoredFirst, ...rest];
+    }
   });
 
   // Partition sortable Noun Gender words into packs (~6 per gender when supply allows).
